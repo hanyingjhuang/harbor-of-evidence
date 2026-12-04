@@ -44,7 +44,7 @@ Walk by clicking the ground or with WASD and the arrow keys. Click a person to t
 | `village-talk.js` | Conversation and quest rules, shared by the browser and the checker |
 | `village-people.js` | Villagers, daily schedules, small talk, carryable tools |
 | `village-case-*.js` | One household story per original case |
-| `village-map.js`, `village-build.js` | The village layout and its 3D construction |
+| `village-map.js`, `village-build.js`, `village-districts.js` | The village layout, its 3D construction, and the town and land beyond its old edges |
 | `village-sky.js` | Daylight, night and daily weather from the village clock |
 | `world.js`, `harbor-*.js` | Renderer, surface patterns, detailed furniture and vehicles, people, boats, animals and software fallback |
 | `game.js` | Clock, conversations, notebook, saving |

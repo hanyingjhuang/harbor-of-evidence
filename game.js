@@ -530,7 +530,7 @@ function drawMap() {
   const me = engine?.where?.(); if (!me || !mini) return;
   const dpr = window.devicePixelRatio || 1, size = mini.clientWidth || 160, px = Math.round(size * dpr);
   if (mini.width !== px) { mini.width = mini.height = px; }
-  if (!mapTried && engine.mapImage) { mapTried = true; mapArt = engine.mapImage(2048); }
+  if (!mapTried && engine.mapImage) { mapTried = true; mapArt = engine.mapImage(4096); }
   const c = mini.getContext('2d'), B = L.bounds, k = px / mapView;
   const sx = x => px / 2 + (x - me.x) * k, sy = z => px / 2 + (z - me.z) * k;
   c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#5c8d99'; c.fillRect(0, 0, px, px);

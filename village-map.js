@@ -3,7 +3,7 @@
 (function(root){
 'use strict';
 const P=Math.PI,E=P/2,W=-P/2,N=P,S=0;
-const bounds={x0:-142,x1:142,z0:-76,z1:62};
+const bounds={x0:-340,x1:340,z0:-230,z1:62};
 
 // Buildings. front is the side that faces its street or yard: n, s, e or w.
 // arcade is the depth of the covered walkway (騎樓) inside the footprint.

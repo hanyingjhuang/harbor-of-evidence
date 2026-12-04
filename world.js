@@ -540,7 +540,7 @@ function navigation(colliders,B={x0:-25,x1:25,z0:-18,z1:18},nogo=[]){
  }
  function foot(x,z,r=.26){return blocked(x,z,r,.22)||blocked(x,z,r,.55)||blocked(x,z,r,.9)||blocked(x,z,r,1.22)||blocked(x,z,r,1.53)}
  function view(x,z,r,y){for(const c of nearby(x,z))if(c.radius>.32&&hits(c,x,z,r,y))return true;return false}
- for(let j=0;j<height;j++)for(let i=0;i<width;i++)free[j*width+i]=foot(x0+i*step,z0+j*step)?0:1;
+ for(let j=0;j<height;j++)for(let i=0;i<width;i++){const x=x0+i*step,z=z0+j*step;free[j*width+i]=!nearby(x,z).length&&x>B.x0+.3&&x<B.x1-.3&&z>B.z0+.3&&z<B.z1-.3&&!nogo.some(g=>x>g.x0-.3&&x<g.x1+.3&&z>g.z0-.3&&z<g.z1+.3)?1:foot(x,z)?0:1}
  const point=n=>({x:x0+(n%width)*step,z:z0+Math.floor(n/width)*step});
  function id(x,z){return clamp(Math.round((z-z0)/step),0,height-1)*width+clamp(Math.round((x-x0)/step),0,width-1)}
  function nearest(x,z){let i=id(x,z);if(free[i])return i;let best=-1,cost=Infinity;const cx=i%width,cz=Math.floor(i/width);
@@ -636,7 +636,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  const staticData=new Map(),rooms=[],doors=[],seats=[],climbs=[],secrets=new Map(),colliders=[],actors=stations.map((s,i)=>({...s,tempo:.90+Array.from(s.name||String(i)).reduce((a,c)=>a+c.codePointAt(0),0)%19/100,index:i,heading:s.heading||0,phase:i,gait:0,scale:s.scale||1}));
  const player={x:0,z:7.6,index:0,heading:Math.PI,phase:0,gait:0,scale:1,working:0,jump:{state:'ground',y:0,vy:0,age:0,compression:0,airPose:0,progress:0}},track={x:player.x,z:player.z,y:0};
  let objectId=-1;const objects=new Map();
- let capture=null;const protos=new Map(),instances=[];
+ let capture=null,captureLite=false;const protos=new Map(),instances=[];
  const writer=shapeWriter(opt=>{if(capture)return capture;const key=(opt.roof||'')+'|'+(opt.material==='glass'?'glass':'solid')+'|'+objectId+'|'+(opt.wind?'wind':'');
    if(!staticData.has(key))staticData.set(key,[]);return staticData.get(key)
  },(x,y,z,w,h,d,ry)=>{if(capture)return;colliders.push({x,z,objectId,bottom:y-h/2,top:y+h/2,w:w/2,d:d/2,ca:Math.cos(ry),sa:Math.sin(ry),radius:Math.hypot(w,d)/2})},
@@ -653,19 +653,23 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    secret:(id,x,z,activate,verb)=>secrets.set(id,{x,z,activate,verb}),beginObject:i=>objectId=i,endObject:()=>objectId=-1,room:(id,minX,maxX,minZ,maxZ)=>rooms.push({id,minX,maxX,minZ,maxZ}),
    spawn:(x,z)=>{player.x=track.x=x;player.z=track.z=z},
    // An invisible low barrier, e.g. along a quay edge, that stops walking without hiding the view.
-   block:(x,z,w,d,ry=0,h=1.2)=>colliders.push({x,z,objectId:-1,bottom:0,top:h,w:w/2,d:d/2,ca:Math.cos(ry),sa:Math.sin(ry),radius:Math.hypot(w,d)/2}),
+   block:(x,z,w,d,ry=0,h=1.2)=>capture||colliders.push({x,z,objectId:-1,bottom:0,top:h,w:w/2,d:d/2,ca:Math.cos(ry),sa:Math.sin(ry),radius:Math.hypot(w,d)/2}),
    // Ground nobody walks on (a flooded rice paddy): blocks at every height, gives no footing, never stops the camera.
-   nogo:(x0,x1,z0,z1)=>nogo.push({x0,x1,z0,z1}),
+   nogo:(x0,x1,z0,z1)=>capture||nogo.push({x0,x1,z0,z1}),
    // Lettering on a sign face: {x,y,z,ry,w,h,lines:[中文,English,日本語],bg,fg,vertical,serif,glow,roof}; ry turns the face like a heading.
-   label:spec=>labels.push(spec),
+   label:spec=>capture||labels.push(spec),
    door:(x,z,heading,width,id)=>doors.push({x,z,heading,width,id,open:0}),
    station:(i,x,z,heading=0)=>{if(actors[i])Object.assign(actors[i],{x,z,heading,homeAngle:heading})},
    // A model drawn once and placed many times. build(lite) draws it at the origin facing +z; lite is
    // the lighter version used farther away and by the software renderer.
-   model:(name,build,opt={})=>{if(protos.has(name))return;const full=[],lite=[];capture=full;build(false);capture=lite;build(true);capture=null;protos.set(name,{full,lite,near:opt.near||26,far:opt.far||95})},
+   // While a model is being captured, placement-only calls (colliders, labels, copies) are ignored.
+   capturing:()=>capture?(captureLite?'lite':'full'):'',
+   model:(name,build,opt={})=>{if(protos.has(name))return;const full=[];let lite=[];capture=full;captureLite=false;build(false);if(opt.shareLite)lite=full;else{capture=lite;captureLite=true;build(true)}capture=null;
+     if(opt.tint){const t=rgb(opt.tint);for(const arr of opt.shareLite?[full]:[full,lite])for(let j=0;j<arr.length;j+=11)if(Math.abs(arr[j+6]-t[0])+Math.abs(arr[j+7]-t[1])+Math.abs(arr[j+8]-t[2])<.004){arr[j+6]=arr[j+7]=arr[j+8]=1;arr[j+10]=1}}
+     protos.set(name,{full,lite,near:opt.near||26,far:opt.far||95})},
    instance:(name,x,y,z,heading=0,tint='#ffffff',roof='')=>{if(protos.has(name))instances.push({name,x,y,z,heading,tint:rgb(tint),roof:roof||''})},
    // Furniture that a body bumps into, cleared like drawn furniture where a seat or doorway needs room.
-   solid:(x,z,w,d,ry=0,h=.9)=>furniture.push({x,z,objectId:-1,bottom:0,top:h,w:w/2,d:d/2,ca:Math.cos(ry),sa:Math.sin(ry),radius:Math.hypot(w,d)/2})});
+   solid:(x,z,w,d,ry=0,h=.9)=>capture||furniture.push({x,z,objectId:-1,bottom:0,top:h,w:w/2,d:d/2,ca:Math.cos(ry),sa:Math.sin(ry),radius:Math.hypot(w,d)/2})});
  // Without instanced drawing (software renderer, old GPUs) every copy becomes ordinary geometry.
  const instancing=gl&&!softwareRenderer?gl.getExtension('ANGLE_instanced_arrays'):null;
  if(!instancing)for(const t of instances){const src=protos.get(t.name).lite,c=Math.cos(t.heading),s=Math.sin(t.heading),key=t.roof+'|solid|-1|';
@@ -693,7 +697,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  }staticData.clear();
  const instGroups=[];
  if(instancing){const models=new Map();
-   for(const [name,p] of protos){const full=buf(p.full),lite=buf(p.lite),box=boundsOf(p.full);models.set(name,{full,lite,near:p.near,far:p.far,radius:Math.max(...box.map(Math.abs))})}
+   for(const [name,p] of protos){const full=buf(p.full),lite=p.lite===p.full?full:buf(p.lite),box=boundsOf(p.full);models.set(name,{full,lite,near:p.near,far:p.far,radius:Math.max(...box.map(Math.abs))})}
    const cells=new Map();for(const t of instances){const k=t.name+'|'+t.roof+'|'+Math.floor(t.x/32)+','+Math.floor(t.z/32);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(t)}
    for(const [k,list] of cells){const model=models.get(list[0].name),data=new Float32Array(list.length*7),r=model.radius;
      list.forEach((t,i)=>data.set([t.x,t.y,t.z,t.heading,...t.tint],i*7));
@@ -940,6 +944,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  // Draws the whole village from straight above, once, in steady midday light, for the map.
  function mapImage(px){
    if(!gl||softwareRenderer||!main)return null;
+   px=Math.min(px,gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
    const w=px,h=Math.round(px*(bounds.z1-bounds.z0)/(bounds.x1-bounds.x0)),hx=(bounds.x1-bounds.x0)/2,hz=(bounds.z1-bounds.z0)/2,xc=bounds.x0+hx,zc=bounds.z0+hz;
    const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
@@ -958,6 +963,13 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
      gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(main.u.uMap,0);
      gl.uniform1i(main.u.uActor,0);gl.uniform1f(main.u.uWork,0);
      for(const m of meshes){if(m.type==='glass'||m.objectId>=0)continue;gl.uniform1i(main.u.uWind,0);useMesh(main,m);gl.drawArrays(gl.TRIANGLES,0,m.count)}
+     // Copies of models (houses, trees, vehicles) belong on the map too, in their light version.
+     if(instancing&&instGroups.length){const li=main.a.aInst,lt=main.a.aTint;gl.uniform1i(main.u.uInst,1);
+       for(const g of instGroups){if(g.roof)continue;useMesh(main,g.model.lite);gl.bindBuffer(gl.ARRAY_BUFFER,g.id);
+         if(li!==undefined){gl.enableVertexAttribArray(li);enabled.add(li);gl.vertexAttribPointer(li,4,gl.FLOAT,false,28,0);instancing.vertexAttribDivisorANGLE(li,1)}
+         if(lt!==undefined){gl.enableVertexAttribArray(lt);enabled.add(lt);gl.vertexAttribPointer(lt,3,gl.FLOAT,false,28,16);instancing.vertexAttribDivisorANGLE(lt,1)}
+         instancing.drawArraysInstancedANGLE(gl.TRIANGLES,0,g.model.lite.count,g.n)}
+       for(const l of [li,lt])if(l!==undefined){instancing.vertexAttribDivisorANGLE(l,0);gl.disableVertexAttribArray(l);enabled.delete(l)}gl.uniform1i(main.u.uInst,0)}
      resetAttributes();
      const pixels=new Uint8Array(w*h*4);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
      out=document.createElement('canvas');out.width=w;out.height=h;const c=out.getContext('2d'),img=c.createImageData(w,h);
@@ -970,17 +982,25 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  // Sign lettering: real text drawn once into one texture, then mapped onto thin quads over the boards.
  function makeLabels(list){
    if(!gl||softwareRenderer||!list.length)return [];
-   const S=2048,cv=document.createElement('canvas');cv.width=cv.height=S;const c=cv.getContext('2d');
+   const S=2048,cv=document.createElement('canvas');cv.width=S;let SH=S;
    const sans='"PingFang TC","Noto Sans TC","Noto Sans CJK TC","Microsoft JhengHei","Heiti TC",sans-serif',serif='"Songti TC","Noto Serif TC","Noto Serif CJK TC","PMingLiU","MingLiU",serif',latin='"Helvetica Neue",Arial,'+sans;
    let sx=0,sy=0,row=0;const groups=new Map();
    // Tallest first, packed in shelves, so every sign fits at about 128 texels per meter.
-   const sized=list.map(L=>{const ppm=Math.min(128,1900/Math.max(L.w,L.h));return {L,pw:Math.ceil(L.w*ppm),ph:Math.ceil(L.h*ppm)}}).sort((a,b)=>b.ph-a.ph);
-   makeLabels.skipped=0;
+   // Signs beyond the old village shrink first (down to 40%); the old village's keep full sharpness unless even that fails.
+   // The texture grows to twice the height (2048 x 4096) before any lettering shrinks.
+   const outer=L=>L.x<-146||L.x>146||L.z<-76,tall=gl.getParameter(gl.MAX_TEXTURE_SIZE)>=4096;
+   let sized=[],scale=1;
+   const pack=(own,far)=>{sized=list.map(L=>{const ppm=Math.min(128,1900/Math.max(L.w,L.h))*(outer(L)?far:own);return {L,pw:Math.ceil(L.w*ppm),ph:Math.ceil(L.h*ppm)}}).sort((a,b)=>b.ph-a.ph);
+     let x=0,y=0,r=0;for(const q of sized){if(x+q.pw>S){x=0;y+=r+6;r=0}if(y+q.ph>SH)return false;x+=q.pw+6;r=Math.max(r,q.ph)}return true};
+   if(!pack(1,1)&&tall)SH=2*S;
+   for(let attempt=0;attempt<20&&!pack(scale>=.4?1:scale/.4,Math.max(scale,.4)*(scale>=.4?1:scale/.4));attempt++)scale*=.9;
+   cv.height=SH;const c=cv.getContext('2d');
+   makeLabels.skipped=0;makeLabels.scale=scale;
    for(const {L,pw,ph} of sized){
      if(sx+pw>S){sx=0;sy+=row+6;row=0}
-     if(sy+ph>S){makeLabels.skipped++;continue}
+     if(sy+ph>SH){makeLabels.skipped++;continue}
      paintLabel(c,L,sx,sy,pw,ph,L.serif?serif:sans,latin);
-     const u0=(sx+.5)/S,u1=(sx+pw-.5)/S,v0=(sy+.5)/S,v1=(sy+ph-.5)/S;
+     const u0=(sx+.5)/S,u1=(sx+pw-.5)/S,v0=(sy+.5)/SH,v1=(sy+ph-.5)/SH;
      const rx=Math.cos(L.ry),rz=-Math.sin(L.ry),nx=Math.sin(L.ry),nz=Math.cos(L.ry),hw=L.w/2,hh=L.h/2,P=(a,b)=>[L.x+rx*a,L.y+b,L.z+rz*a];
      const corners=[[P(-hw,-hh),u0,v1],[P(hw,-hh),u1,v1],[P(hw,hh),u1,v0],[P(-hw,hh),u0,v0]];
      const key=(L.roof||'')+'|'+(L.glow?1:0);if(!groups.has(key))groups.set(key,{v:[],t:[],roof:L.roof||'',glow:Boolean(L.glow)});const g=groups.get(key);
@@ -1523,7 +1543,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    seated(){return Boolean(pose?.seat)},
    actor(i){const a=actors[i];return a&&{x:a.x,z:a.z,hidden:Boolean(a.hidden),room:roomAt(a.x,a.z)}},
    holdPose(action){player.action=action||'idle'},
-   labelsSkipped(){return makeLabels.skipped},
+   labelsSkipped(){return makeLabels.skipped},labelScale(){return makeLabels.scale},
    blockedAt(x,z,r=.22){return nav.blocked(x,z,r,.3)},
    mapImage,
    stop(){if(stopped)return;stopped=true;if(alternate){alternate.stop();return}clean()}};

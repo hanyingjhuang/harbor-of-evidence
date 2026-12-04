@@ -129,7 +129,8 @@ window.buildVillage = function buildVillage(api) {
 
   // ---------- Ground, sea and roads ----------
   // The original village. The world's bounds now reach further; the outskirts are built at the end.
-  const B = {x0: -82, x1: 82, z0: L.bounds.z0, z1: L.bounds.z1};
+  // The old village keeps its old north edge; the land beyond it is built in village-districts.js.
+  const B = {x0: -82, x1: 82, z0: -76, z1: L.bounds.z1};
   slab(B.x0 - 260, B.x1 + 260, -1.05, -1.0, 30, 520, '#4f7d84', look('water'));
   slab(B.x0 - 260, B.x1 + 260, -1.05, -1.0, -520, B.z0, '#55733f', look('ground'));
   slab(B.x0, -80.3, -.06, 0, B.z0, 30, '#8d8a6b', look('grass'));
@@ -835,7 +836,7 @@ window.buildVillage = function buildVillage(api) {
   }
   // Distant hills behind the village.
   for (let k = 0; k < 14; k++) {
-    const x = -320 + k * 50 + rnd() * 20, z = -170 - rnd() * 90, h = 40 + rnd() * 60;
+    const x = -320 + k * 50 + rnd() * 20, z = -330 - rnd() * 90, h = 40 + rnd() * 60;
     ellipsoid(x, 0, z, 60 + rnd() * 40, h, 50 + rnd() * 30, pick(['#5d7457', '#61795c', '#57705a', '#68805f']), look('leaf', {segments: 14}));
   }
   ellipsoid(260, -2, 200, 60, 18, 26, '#6b7f66', look('leaf', {segments: 12}));
@@ -1174,24 +1175,44 @@ window.buildVillage = function buildVillage(api) {
       api.block(cx, cz, 2, 2, 0, 1.4);
     }
   }
+  // The north bank: a retaining wall at z -74.6, a planted top at 2.6 m, and a grass slope down to the
+  // town behind it at z -99. Roads pass through it in cuts with walls of their own.
+  const BANK = {zf: -74.6, h: 2.6, back: -95, foot: -99}, CUTS = [[-21.5, -15.5], [11, 16.5], [31, 37], [-114, -109.4], [87, 91.5]];
+  const inCut = (x, pad = 0) => CUTS.some(([a, b]) => x > a - pad && x < b + pad);
+  const outsideCuts = (xa, xb) => { const out = []; let a = xa; for (const [c, d] of CUTS.filter(([c, d]) => d > xa && c < xb).sort((u, v) => u[0] - v[0])) { if (c > a) out.push([a, c]); a = Math.max(a, d); } if (a < xb) out.push([a, xb]); return out; };
+  function bankBody(xa, xb, top = '#66734a') {
+    const {zf, h, back, foot} = BANK;
+    for (const [a, b] of outsideCuts(xa, xb)) {
+      slab(a, b, 0, h, zf - .8, zf, '#a7a497', look('stone'));
+      for (let y = .65; y < h; y += .65) slab(a, b, y - .015, y + .015, zf + .004, zf + .012, '#8f8c80', look('stone'));
+      slab(a, b, h - .1, h, back, zf - .8, top, look('ground'));
+      mesh([a, h, back, b, h, back, b, 0, foot, a, 0, foot], [0, 1, 2, 0, 2, 3], '#6c7a4b', look('grass'));
+      api.block((a + b) / 2, (zf + foot) / 2, b - a, zf - foot, 0, h);
+    }
+    for (const [a, b] of CUTS) if (b > xa && a < xb) {
+      // The cut: a paved lane between two stone walls the height of the bank.
+      slab(a, b, 0, .02, foot, zf, '#5b5e5b', look('asphalt'));
+      for (const x of [a, b]) { slab(x - .2, x + .2, 0, h + .3, foot, zf, '#a29e92', look('stone')); slab(x - .25, x + .25, h + .3, h + .42, foot, zf, '#8f8b80', look('stone')); }
+    }
+  }
   {
     // North: a stone retaining wall with weep pipes and stains, a bamboo slope above it.
     const zf = -74.6, h = 2.6;
-    slab(B.x0 - 4, B.x1 + 4, 0, h, zf - .8, zf, '#a7a497', look('stone'));
-    for (let y = .65; y < h; y += .65) slab(B.x0 - 4, B.x1 + 4, y - .015, y + .015, zf + .004, zf + .012, '#8f8c80', look('stone'));
+    bankBody(B.x0 - 4, B.x1 + 4, '#66734a');
     for (let x = B.x0 + 1.5; x < B.x1; x += 3) {
+      if (inCut(x, .5)) continue;
       cone(x, .9, zf + .12, .06, .06, .26, '#3b3d3a', look('metal', {segments: 8, rx: Math.PI / 2}));
       slab(x - .1, x + .1, .1, .85, zf + .005, zf + .01, '#6f7466', look('stone'));
     }
-    slab(B.x0 - 4, B.x1 + 4, h - .1, h, -95, zf - .8, '#66734a', look('ground'));
-    api.block(0, zf - .4, B.x1 - B.x0 + 8, .8, 0, 2.6);
     for (let x = B.x0 + 1; x < B.x1; x += 2.8) {
+      mute = inCut(x, 2.2);
       if (rnd() < .55) casuarina(x + (rnd() - .5), -77 - rnd() * 3, 8 + rnd() * 4, h);
       else for (let k = 0; k < 8; k++) { const bx = x + (rnd() - .5) * 2, bz = -76.5 - rnd() * 3, bh = 5 + rnd() * 3;
         rod([bx, h, bz], [bx + (rnd() - .5) * 1.2, h + bh, bz + (rnd() - .5) * 1.2], .04, .03, '#7f9a52', 'wood', 5, true);
         ellipsoid(bx + (rnd() - .5) * 1.2, h + bh * .8, bz + (rnd() - .5), .8, 1.2, .8, pick(['#6b8a3f', '#5f7d39']), look('leaf', {segments: 7, wind: true})); }
+      mute = false;
     }
-    for (let x = B.x0 + 2; x < B.x1 - 1; x += 3.3) if (x < 14 || x > 34) silvergrass(x + rnd(), zf + .6 + rnd() * .5, 1 + rnd() * .5);
+    for (let x = B.x0 + 2; x < B.x1 - 1; x += 3.3) if (x < 14 || x > 34) { mute = inCut(x, 1.2); silvergrass(x + rnd(), zf + .6 + rnd() * .5, 1 + rnd() * .5); mute = false; }
   }
 
   // ---------- More houses: a row set back behind front yards along the north road ----------
@@ -1262,7 +1283,7 @@ window.buildVillage = function buildVillage(api) {
   // ---------- Beyond the old edge: the river and the station quarter to the west, farms to the east ----------
   // The outskirts draw from their own random sequence, so nothing built above moves.
   seed = 5550123;
-  const WB = L.bounds;
+  const WB = {...L.bounds, z0: -76};
   // A parked car facing `h` (0 faces +z), with an optional roof sign.
   function car(x, z, h, col, roofSign) {
     HP.place(api, 'car', x, z, h, {color: col, taxi: roofSign ? 1 : undefined});
@@ -1289,21 +1310,20 @@ window.buildVillage = function buildVillage(api) {
     lamps.push([x + face * 1.2, 5.6, z, 2.2]);
   }
   // The north retaining wall and the slope above it, carried on past the old village.
-  function northWall(xa, xb, skip = () => false) {
-    const zf = -74.6, h = 2.6;
-    slab(xa, xb, 0, h, zf - .8, zf, '#a7a497', look('stone'));
-    for (let y = .65; y < h; y += .65) slab(xa, xb, y - .015, y + .015, zf + .004, zf + .012, '#8f8c80', look('stone'));
+  function northWall(xa, xb, skip0 = () => false) {
+    const zf = -74.6, h = 2.6, skip = x => skip0(x) || inCut(x, 1.5);
+    bankBody(xa, xb, '#66734a');
     for (let x = xa + 1.5; x < xb; x += 3) if (!skip(x)) { cone(x, .9, zf + .12, .06, .06, .26, '#3b3d3a', look('metal', {segments: 8, rx: Math.PI / 2})); slab(x - .1, x + .1, .1, .85, zf + .005, zf + .01, '#6f7466', look('stone')); }
-    slab(xa, xb, h - .1, h, -95, zf - .8, '#66734a', look('grass'));
-    api.block((xa + xb) / 2, zf - .4, xb - xa, .8, 0, 2.6);
     for (let x = xa + 1; x < xb; x += 2.8) {
-      if (skip(x)) continue;
+      if (skip0(x)) continue;
+      mute = inCut(x, 1.5);
       if (rnd() < .5) casuarina(x + (rnd() - .5), -77 - rnd() * 3, 8 + rnd() * 4, h);
       else for (let k = 0; k < 8; k++) { const bx = x + (rnd() - .5) * 2, bz = -76.5 - rnd() * 3, bh = 5 + rnd() * 3;
         rod([bx, h, bz], [bx + (rnd() - .5) * 1.2, h + bh, bz + (rnd() - .5) * 1.2], .04, .03, '#7f9a52', 'wood', 5, true);
         ellipsoid(bx + (rnd() - .5) * 1.2, h + bh * .8, bz + (rnd() - .5), .8, 1.2, .8, pick(['#6b8a3f', '#5f7d39']), look('leaf', {segments: 7, wind: true})); }
+      mute = false;
     }
-    for (let x = xa + 2; x < xb - 1; x += 3.3) if (!skip(x)) silvergrass(x + rnd(), zf + .6 + rnd() * .5, 1 + rnd() * .5);
+    for (let x = xa + 2; x < xb - 1; x += 3.3) if (!skip0(x)) { mute = inCut(x, 1.2); silvergrass(x + rnd(), zf + .6 + rnd() * .5, 1 + rnd() * .5); mute = false; }
   }
 
   // ----- 汐尾溪: the river beyond the west levee, and the bridge that carries the main road over it -----
@@ -1386,9 +1406,12 @@ window.buildVillage = function buildVillage(api) {
   {
     // Ballast, sleepers and rails from the tunnel under the hill to the buffer stop.
     const tz0 = -74.6, tz1 = 23.5;
-    slab(-141.6, -136.6, 0, .22, tz0, tz1, '#8a857c', look('stone'));
-    for (let z = tz0 + .3; z < tz1; z += .6) slab(-140.3, -137.7, .22, .3, z - .11, z + .11, '#8d8a83', look('stone'));
-    for (const x of [-139.53, -138.47]) slab(x - .035, x + .035, .3, .44, tz0, tz1, '#6d6a66', look('metal'));
+    // The track runs in two pieces either side of the level crossing at z -62 to -56 (village-districts.js).
+    for (const [a, b] of [[tz0, -62], [-56, tz1]]) {
+      slab(-141.6, -136.6, 0, .22, a, b, '#8a857c', look('stone'));
+      for (let z = a + .3; z < b; z += .6) slab(-140.3, -137.7, .22, .3, z - .11, z + .11, '#8d8a83', look('stone'));
+      for (const x of [-139.53, -138.47]) slab(x - .035, x + .035, .3, .44, a, b, '#6d6a66', look('metal'));
+    }
     // Buffer stop: a steel frame with a red and white board.
     for (const x of [-139.53, -138.47]) rod([x, .3, tz1], [x, 1.2, tz1 - .9], .06, .06, '#5d5f5c', 'metal', 6);
     slab(-140, -138, .8, 1.25, tz1 - .1, tz1 + .05, '#c8312a', look('metal'));
@@ -1425,7 +1448,7 @@ window.buildVillage = function buildVillage(api) {
     for (const z of [-27.02, 25.82]) { slab(-140.3, -137.7, 2.3, 3.2, z - .02, z + .02, '#2d3538', look('glass')); box(-139, 1.3, z, 1.6, .25, .06, '#e8e2cf', look('lamp')); }
     api.block(-139, -1, 3.4, 54, 0, 4);
     // Fences keep people off the track.
-    for (const [za, zb] of [[-74.6, -30], [22, 26]]) {
+    for (const [za, zb] of [[-74.6, -62.5], [-55.5, -30], [22, 26]]) {
       for (let z = za; z <= zb; z += 2.5) rod([-134.4, 0, z], [-134.4, 1.6, z], .03, .03, '#7c827f', 'metal', 6);
       for (const y of [.4, 1.55]) rod([-134.4, y, za], [-134.4, y, zb], .02, .02, '#7c827f', 'metal', 4);
       slab(-134.42, -134.38, .4, 1.55, za, zb, '#9aa19e', look('metal', {material: 'glass'}));
@@ -1835,6 +1858,10 @@ window.buildVillage = function buildVillage(api) {
     api.endObject();
   }
   api.spawn(L.spots.arrive.x, L.spots.arrive.z);
+  // ---------- Beyond the old edges: the town, the port, the hamlets and the coast (village-districts.js) ----------
+  window.buildVillageDistricts?.(api, {box, cone, ellipsoid, mesh, slab, quad, rod, wall, grille, sign, look, solid, rnd, pick, HP, BANK, CUTS,
+    shophouse, gableRoof, casuarina, silvergrass, tuft, shrub, palm, broadTree, bamboo, bougainvillea, pot, crate, foam, scooter, stool, table,
+    roundTable, chair, shelf, car, streetLamp, waterTank, lamps, setMute: v => { mute = v; }, seed: v => v === undefined ? seed : (seed = v)});
 };
 
 // Vehicles that drive through, built at the origin facing +Z: a scooter with its rider, and the

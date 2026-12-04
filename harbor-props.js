@@ -635,6 +635,81 @@
     K.put(tube(curve([[.36, .18, .1], [.49, .16, .05], [.5, .1, -.15]], 3), .008, s_(6)), '#d8d6cf', 'metal');
   }};
 
+  // A park bench: two cast-iron side frames with scrolled arms, three seat slats and two back slats.
+  models.bench = {color: '#8a5a36', foot: [1.7, .62, .5], build(K, lite) {
+    const s_ = lod(lite), IRON = '#2f3330';
+    for (const x of [-.72, .72]) {
+      K.put(tube(curve([[x, 0, .2], [x, .2, .16], [x, .42, .1], [x, .45, -.05], [x, .52, -.2], [x, .9, -.28]], 6), .022, s_(6)), IRON, 'metal');
+      K.put(tube(curve([[x, 0, -.24], [x, .25, -.2], [x, .42, -.12]], 4), .022, s_(6)), IRON, 'metal');
+      K.put(tube(curve([[x, .45, -.2], [x, .62, -.05], [x, .64, .15], [x, .58, .25], [x, .52, .22]], 6), .02, s_(6)), IRON, 'metal');
+    }
+    for (let k = 0; k < 3; k++) K.put(rbox(1.62, .035, .11, .012, lite ? 1 : 2), TINT, 'grain', {at: [0, .44, .12 - k * .13]});
+    for (let k = 0; k < 2; k++) K.put(rbox(1.62, .1, .03, .012, lite ? 1 : 2), TINT, 'grain', {at: [0, .62 + k * .16, -.24 - k * .03], m: rx(-.22)});
+  }};
+
+  // A city bus: a rounded body with a window band, doors, wheels in arches and a lit route sign.
+  models.bus = {color: '#2f7a5e', foot: [2.5, 11, 3.2], block: true, build(K, lite) {
+    const s_ = lod(lite), L = 11, W = 2.48;
+    K.put(rbox(W, 1.25, L, .12, lite ? 2 : 4), TINT, 'metal', {at: [0, .95, 0]});
+    K.put(rbox(W, 1.45, L, .16, lite ? 2 : 4), '#eef0ec', 'metal', {at: [0, 2.3, 0]});
+    for (const s of [-1, 1]) {
+      K.put(rbox(.02, 1.05, L - 1.4, .01, 1), '#1f2a30', 'metal', {at: [s * (W / 2 + .004), 2.25, -.3]});
+      if (!lite) for (let z = -4.6; z < 4.5; z += 1.3) K.put(rbox(.03, 1.08, .06, .01, 1), '#e9ebe7', 'metal', {at: [s * (W / 2 + .008), 2.25, z]});
+      for (const z of [3.4, -3.2]) {
+        K.put(torus(.42, .1, s_(28), lite ? 5 : 8, {sy: 1.6}), TIRE, 'fabric', {at: [s * 1.08, .5, z], m: ry(Math.PI / 2)});
+        K.put(lathe([[0, -.13], [.3, -.13], [.3, .13], [0, .13]], s_(20)), '#b9bcbd', 'metal', {at: [s * 1.08, .5, z], m: rz(Math.PI / 2)});
+      }
+    }
+    K.put(rbox(.03, 2.2, 1.1, .01, 1), '#26343b', 'metal', {at: [W / 2 + .006, 1.45, 4.3]});
+    K.put(rbox(.03, 2.2, 1.1, .01, 1), '#26343b', 'metal', {at: [W / 2 + .006, 1.45, -.4]});
+    K.put(rbox(W - .2, 1.3, .03, .02, lite ? 1 : 2), '#22303a', 'metal', {at: [0, 2.15, L / 2 + .004]});
+    K.put(rbox(1.7, .3, .04, .01, 1), '#ffb43a', 'lamp', {at: [0, 3.05, L / 2 + .01]});
+    for (const s of [-1, 1]) { K.put(blob(.16, .09, .03, s_(12), 6), '#f3f2e8', 'lamp', {at: [s * .9, .75, L / 2 + .01]}); K.put(blob(.12, .14, .03, s_(12), 6), '#b51d1d', 'lamp', {at: [s * .95, .9, -L / 2 - .01]}); }
+    K.put(rbox(W - .4, .9, .03, .02, 1), '#22303a', 'metal', {at: [0, 2.3, -L / 2 - .004]});
+    if (!lite) for (const s of [-1, 1]) K.put(tube(curve([[s * 1.2, 2.6, 5.4], [s * 1.45, 2.55, 5.55], [s * 1.5, 2.1, 5.6]], 4), .02, 6), '#2a2c2d', 'metal');
+  }};
+
+  // Taiwan's post boxes: green for ordinary mail, red for express, side by side on one plinth.
+  models.mailbox = {color: '#2c7a3e', foot: [1.1, .5, 1.2], build(K, lite) {
+    const s_ = lod(lite);
+    for (const [x, col] of [[-.28, '#2c7a3e'], [.28, '#c7342b']]) {
+      K.put(rbox(.46, .92, .4, .04, lite ? 1 : 3), col, 'metal', {at: [x, .56, 0]});
+      K.put(blob(.23, .12, .2, s_(16), 6, ([X, Y, Z]) => [X, Math.max(0, Y), Z]), col, 'metal', {at: [x, 1.02, 0]});
+      K.put(rbox(.26, .03, .04, .01, 1), '#1e2422', 'metal', {at: [x, .86, .2]});
+      K.put(rbox(.3, .12, .01, .005, 1), '#f2efe4', 'metal', {at: [x, .66, .202]});
+    }
+    K.put(rbox(1.04, .1, .48, .02, 1), '#8e8b82', 'stone', {at: [0, .05, 0]});
+  }};
+
+  // A fire engine: a red cab with a windscreen and lights, a body with shutter lockers, a ladder on top.
+  models.fireTruck = {color: '#c42a22', foot: [2.4, 8, 3.1], block: true, build(K, lite) {
+    const s_ = lod(lite);
+    K.put(rbox(2.36, 2.0, 2.2, .14, lite ? 2 : 4), TINT, 'metal', {at: [0, 1.55, 2.8]});
+    K.put(rbox(2.3, .9, .03, .04, 1), '#22303a', 'metal', {at: [0, 2.05, 3.905]});
+    K.put(rbox(2.36, 2.2, 5.6, .08, lite ? 2 : 3), TINT, 'metal', {at: [0, 1.65, -1.2]});
+    for (const s of [-1, 1]) {
+      for (let k = 0; k < 3; k++) K.put(rbox(.02, 1.5, 1.6, .02, 1), '#d9d8d2', 'corrugated', {at: [s * 1.185, 1.55, -3.2 + k * 1.75]});
+      for (const z of [2.6, -1.2, -2.8]) {
+        K.put(torus(.42, .1, s_(28), lite ? 5 : 8, {sy: 1.6}), TIRE, 'fabric', {at: [s * 1.02, .5, z], m: ry(Math.PI / 2)});
+        K.put(lathe([[0, -.13], [.28, -.13], [.28, .13], [0, .13]], s_(20)), '#c9cbcc', 'metal', {at: [s * 1.02, .5, z], m: rz(Math.PI / 2)});
+      }
+    }
+    for (const s of [-1, 1]) for (const z of [2.6, -.4]) K.put(rbox(.04, 3.4, .04, .01, 1), '#c9cbcc', 'metal', {at: [s * .45, 2.95, -1.6], m: rx(Math.PI / 2)});
+    if (!lite) for (let k = 0; k < 12; k++) K.put(rbox(.9, .03, .03, .01, 1), '#c9cbcc', 'metal', {at: [0, 2.95, -3.2 + k * .3]});
+    K.put(rbox(1.6, .14, .3, .05, 1), '#e9302a', 'lamp', {at: [0, 2.62, 3.2]});
+    for (const s of [-1, 1]) K.put(blob(.14, .09, .03, s_(12), 6), '#f3f2e8', 'lamp', {at: [s * .85, .95, 3.91]});
+  }};
+
+  // A clipped row of tea bushes, ten meters long: a rounded hedge with an uneven top.
+  models.teaRow = {color: '#4f6e3a', build(K, lite) {
+    const n = lite ? 12 : 40, m = lite ? 10 : 18, rings = [];
+    for (let i = 0; i <= n; i++) {
+      const z = -5 + 10 * i / n, bump = .06 * Math.sin(z * 3.1) + .04 * Math.sin(z * 7.3 + 1), end = Math.min(1, (5 - Math.abs(z)) / .5);
+      rings.push(superRing(0, .42, (.55 + bump) * Math.max(.2, end), (.42 + bump) * Math.max(.3, end), z, m, 2.6, t => t < .5 ? .8 + .4 * t : 1));
+    }
+    K.put(loft(rings, p => p[1] > .7 ? '#5d7f42' : TINT), null, 'leaf');
+  }};
+
   // ---------- Placing ----------
 
   // Draw model `name` at (x, z) facing heading. o.color tints it; o.w/d/h/r size it; o.y lifts it.
@@ -644,6 +719,12 @@
     if (!m) throw Error('Unknown model ' + name);
     const size = ['w', 'd', 'h', 'r', 's', 'legs', 'taxi'].filter(k => o[k] !== undefined).map(k => k + o[k]).join(','), key = name + (size ? ':' + size : '');
     const color = o.color || m.color, lean = name === 'bicycle' ? rz(.07) : null;
+    const inside = api.capturing?.();
+    if (inside) {
+      // Part of a larger model being captured: draw straight into it, at that model's detail.
+      m.build(kit(api, {x, y: o.y, z, ry: heading, m: lean, color, roof: o.roof}), inside === 'lite', o);
+      return;
+    }
     if (api.model && api.instance) {
       api.model(key, lite => m.build(kit(api, {proto: true, m: lean}), lite, o), {near: o.near, far: o.far});
       api.instance(key, x, o.y || 0, z, heading, color, o.roof);
