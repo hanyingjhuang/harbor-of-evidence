@@ -383,6 +383,17 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
     });
     return name;
   }
+  function farmShed() {
+    const C = '#a9aea9', b = {material: 'corrugated'};
+    wall('x', -1.5, -1.8, 1.8, 0, 2.5, .08, C, [], b);
+    wall('x', 1.5, -1.8, 1.8, 0, 2.3, .08, C, [{a: -1.2, b: -.1, lo: 0, hi: 2}, {a: .5, b: 1.3, lo: 1, hi: 1.6, glass: '#7f8f8a'}], b);
+    for (const x of [-1.8, 1.8]) wall('z', x, -1.5, 1.5, 0, 2.3, .08, C, [], b);
+    K.gableRoof(-1.95, 1.95, -1.7, 1.7, 2.35, .35, true, '#7c8a86', {gableColor: C, gableMaterial: 'corrugated'});
+    HP.place(api, 'waterTank', .9, -.6, 0, {y: 2.6});
+    rod([-1.95, 0, 1.6], [-1.85, 1.6, 1.62], .02, .02, '#7a5a3a', 'wood', 5); slab(-2.02, -1.88, 0, .3, 1.55, 1.7, '#8e908c', look('metal'));
+    rod([1.95, 0, 1.6], [1.88, 1.5, 1.62], .02, .02, '#7a5a3a', 'wood', 5);
+    for (let k = 0; k < 3; k++) HP.place(api, 'crate', 1.2 - k * .65, 1.9, 0, {color: pick(['#3f78a8', '#c24b3a', '#e0b23b'])});
+  }
   function sanheyuan(cx, cz, heading = 0) {
     const name = sanheyuanModel(Math.floor(rnd() * 3)), c = Math.cos(heading), s = Math.sin(heading);
     const at = (dx, dz) => [cx + dx * c + dz * s, cz - dx * s + dz * c];
@@ -393,6 +404,15 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
     { const [x, z] = at(-4.2, 9); HP.place(api, 'scooter', x, z, heading + Math.PI / 2, {color: pick(['#8f1f24', '#d8d4c8', '#2d4a68', '#3f8a5a'])}); }
     for (let k = 0; k < 3; k++) { const [x, z] = at(-3 + k * .7, .8); HP.place(api, 'pot', x, z, rnd() * TAU, {color: pick(['#9a5a3e', '#6f7b7a'])}); }
     { const [x, z] = at(4, 4); HP.place(api, 'stool', x, z, rnd() * TAU, {color: '#2f6ab0'}); }
+    { const [x, z] = at(1, 2.6); HP.place(api, 'laundryRack', x, z, heading, {v: Math.floor(rnd() * 3)}); }
+    { const [x, z] = at(3, 7.2); HP.place(api, 'foldTable', x, z, heading, {w: 1.1, d: .7, h: .74, color: '#e9e4d6', legs: '#6f6a60'});
+      for (const [dx, dz, h] of [[-.85, 0, Math.PI / 2], [.85, 0, -Math.PI / 2], [0, .75, Math.PI]]) { const [a, b] = at(3 + dx, 7.2 + dz); HP.place(api, 'chair', a, b, heading + h + (rnd() - .5) * .3); } }
+    { const [x, z] = at(4.3, 10.4); HP.place(api, 'bicycle', x, z, heading + Math.PI / 2 + (rnd() - .5) * .2, {color: pick(['#2f5f8a', '#b33a2e', '#3f8a5a', '#d8d4c8'])}); }
+    { const [x, z] = at(-4.3, 1.3); HP.place(api, 'pot', x, z, 0, {s: 1.9, color: '#6f4a32'}); }
+    if (heading === 0 && rnd() < .7) { slab(cx - 4.2, cx - .4, .04, .05, cz + 4.6, cz + 9.4, '#2f5f9a', look('fabric')); slab(cx - 4, cx - .6, .05, .07, cz + 4.8, cz + 9.2, '#d8b45a', look('grain')); }
+    { const [x, z] = at(13, 6); model('farmShed', farmShed); api.instance?.('farmShed', x, 0, z, heading); api.block(x, z, 3.8, 3.2, heading, 2.6); }
+    { const [x, z] = at(13, 9.6); HP.place(api, 'powerTiller', x, z, heading + Math.PI / 2 + (rnd() - .5) * .4, {color: pick(['#c8462a', '#2f7a4a', '#d89a2a', '#2f5f9a'])}); }
+    { const [x, z] = at(-14, 9); HP.place(api, 'strawStack', x, z, rnd() * TAU); }
     for (const dx of [-8, -3, 3, 8]) { const [x, z] = at(dx, -9); tree('bamboo', x, z); }
     { const [x, z] = at(12, 2); tree(rnd() < .5 ? 'broad' : 'betel', x, z); }
     return at;
@@ -405,6 +425,9 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
       slab(x, x + cw, -.02, .04, z, z + cd, pick(RICE), look('grass'));
       for (const [a, b, c, d] of [[x - .6, x + cw + .6, z - .6, z], [x - .6, x + cw + .6, z + cd, z + cd + .6], [x - .6, x, z, z + cd], [x + cw, x + cw + .6, z, z + cd]]) slab(a, b, 0, .1, c, d, '#93875f', look('ground'));
       api.nogo?.(x + .1, x + cw - .1, z + .1, z + cd - .1);
+      const r = rnd();
+      if (r < .16) HP.place(api, 'scarecrow', x + 2 + rnd() * (cw - 4), z + 2 + rnd() * (cd - 4), (rnd() - .5) * 1.4, {color: pick(['#3f6fa0', '#b33a2e', '#e9e6dc', '#4f8a5a', '#8a6a4a'])});
+      else if (r < .26) HP.place(api, 'irrigationGate', x + 1.2, z + .3, 0, {noFoot: true});
     }
   }
   // Fish ponds (魚塭) with a paddlewheel aerator each.
@@ -538,5 +561,63 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
     ponds(206, 272, -32, -2);
     fields(150, 192, -32, -2, avoid);
     fields(284, 330, -32, -2, avoid);
+  }
+
+  // ---------- Street furniture and utilities across the new land ----------
+  {
+    // Utility poles with three sagging power lines between them; every fourth pole carries a transformer.
+    const sag = (a, b) => { const n = 5, L = Math.hypot(b[0] - a[0], b[2] - a[2]); let p = a;
+      for (let i = 1; i <= n; i++) { const t = i / n, q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - L * .012 * Math.sin(Math.PI * t), a[2] + (b[2] - a[2]) * t]; rod(p, q, .012, .012, '#2b2d2c', 'metal', 3); p = q; } };
+    const poleLine = (pts, skip = () => false) => {
+      pts = pts.filter(([x, z]) => !skip(x, z)); let last = null;
+      pts.forEach(([x, z], k) => {
+        const [nx, nz] = pts[Math.min(k + 1, pts.length - 1)], [px, pz] = pts[Math.max(k - 1, 0)], h = Math.atan2(nx - px, nz - pz);
+        HP.place(api, 'utilityPole', x, z, h, {t: k % 4 === 2 ? 1 : undefined});
+        const tops = [-.95, 0, .95].map(lx => [x + lx * Math.cos(h), 9.17, z - lx * Math.sin(h)]);
+        if (last && Math.hypot(x - last.x, z - last.z) < 50) for (let j = 0; j < 3; j++) sag(last.tops[j], tops[j]);
+        last = {x, z, tops};
+      });
+    };
+    const along = (a, b, step, f) => { const out = []; for (let t = a; t <= b + .01; t += step) out.push(f(t)); return out; };
+    const nearX = (list, d) => (x) => list.some(c => Math.abs(x - c) < d);
+    poleLine(along(-326, -152, 34.8, x => [x, -152.6]), (x) => nearX([-244, -203], 5)(x));
+    poleLine(along(150, 326, 35.2, x => [x, -152.6]), (x) => nearX([198, 278, 230], 5)(x));
+    poleLine(along(-224, -68, 31.2, z => [-247.6, z]), (x, z) => Math.abs(z + 146) < 8);
+    poleLine(along(-326, -152, 34.8, x => [x, -63.4]), (x) => nearX([-244, -280], 5)(x));
+    poleLine(along(152, 326, 34.8, x => [x, .9]), (x) => nearX([198, 278], 5)(x));
+    for (const xr of [194.6, 281.4]) poleLine(along(-224, -8, 36, z => [xr, z]), (x, z) => Math.abs(z + 146) < 8 || Math.abs(z + 39) < 4);
+    poleLine(along(150, 326, 35.2, x => [x, -36.6]), (x) => nearX([198, 278], 5)(x));
+
+    // Bus stops with their name boards.
+    const stop = (x, z, h, name) => {
+      HP.place(api, 'busStop', x, z, h, {color: '#2f6a8a'});
+      const c = Math.cos(h), sn = Math.sin(h), lx = 1.75, lz = .62;
+      api.label?.({x: x + lx * c + lz * sn, y: 2.45, z: z - lx * sn + lz * c, ry: h, w: .56, h: .3, lines: [name, 'BUS STOP'], bg: '#2f6a8a', fg: '#ffffff'});
+    };
+    stop(-285, -153.3, 0, '中正路西'); stop(230, -153.3, 0, '中正路東'); stop(-215, -138.7, Math.PI, '漁港路口');
+    stop(-280, -63.6, 0, '漁村'); stop(238, 11.6, Math.PI, '海岸'); stop(-170, -153.3, 0, '三合院');
+
+    // Fire hydrants on the town sidewalks, the quay and the seafood street.
+    for (const x of [-120, -70, -25, 30, 66, 115]) HP.place(api, 'hydrant', x, -151.65, 0);
+    for (const x of [-125, -45, 5, 60, 125]) HP.place(api, 'hydrant', x, -141.65, Math.PI);
+    for (const x of [-300, -196, -158]) HP.place(api, 'hydrant', x, 15.4, 0);
+    for (const x of [-310, -250, -170]) HP.place(api, 'hydrant', x, -1.2, 0);
+
+    // Waste bins where people wait, sit or buy.
+    for (const [x, z, h] of [[-75.5, -154.6, Math.PI], [10.8, -153.6, 0], [-24.8, -158, Math.PI / 2], [-61.5, -197.2, 0], [53.6, -210.5, -Math.PI / 2],
+      [-266, 15.2, 0], [-219.5, 15.2, 0], [-318, -1.2, 0], [-152, -1.2, 0], [166, 21.5, Math.PI], [246, 21.5, Math.PI], [306, 21.5, Math.PI], [128, -188.8, Math.PI]])
+      HP.place(api, 'bins', x, z, h, {color: pick(['#2f6ab0', '#2f8a4a'])});
+
+    // The quay: life rings on posts, rope coils by the bollards, hand carts and stacks of fish boxes.
+    for (let x = -322; x < -150; x += 24) if (Math.abs(x + 240) > 5) HP.place(api, 'lifeRing', x, 29.05, 0);
+    for (let x = -326; x < -150; x += 12) if (Math.abs(x + 240) > 6 && rnd() < .65) HP.place(api, 'ropeCoil', x + 1.3, 28.6, rnd() * TAU, {color: pick(['#2f6a6a', '#2f5f8a', '#d96a2a', '#e9e2c8'])});
+    for (const [x, z, h] of [[-266.4, 21.5, .2], [-220.2, 20, -.3], [-220.6, 24.5, 1.4], [-296, 24, 2.6]]) HP.place(api, 'handcart', x, z, h, {color: pick(['#4f6f8a', '#3f8a5a'])});
+    for (const x of [-312, -284, -206, -186, -164]) for (let k = 0; k < 6; k++) HP.place(api, rnd() < .6 ? 'foam' : 'crate', x + (k % 3) * .7, 16.4 + Math.floor(k / 3) * .6, 0, {y: (k % 2) * .3, color: pick(['#3f78a8', '#c24b3a', '#e0b23b'])});
+
+    // Fish ponds: a pump shed, a cart, feed sacks; school bicycles inside the gate.
+    model('farmShed', farmShed); api.instance?.('farmShed', 241, 0, -7, 0); api.block(241, -7, 3.8, 3.2, 0, 2.6);
+    HP.place(api, 'handcart', 236.5, -8, .4, {color: '#3f8a5a'});
+    for (let k = 0; k < 5; k++) HP.place(api, 'crate', 238.2 + (k % 3) * .66, -9.6, 0, {y: Math.floor(k / 3) * .3, color: '#c9b98a'});
+    for (let k = 0; k < 8; k++) HP.place(api, 'bicycle', -66 + k * .72, -200.2, 0, {color: pick(['#2f5f8a', '#b33a2e', '#3f8a5a', '#d8d4c8', '#2b2d2c'])});
   }
 };

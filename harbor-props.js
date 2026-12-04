@@ -765,6 +765,201 @@
     }
   }};
 
+  // A concrete utility pole: tapered shaft, a crossarm with three porcelain insulators and braces, a
+  // lower bracket for telephone lines, step bolts and a number plate. o.t adds a pole transformer.
+  // The crossarm runs along local x, so the lines run along local z.
+  models.utilityPole = {color: '#b9b6ad', foot: [.42, .42, 9.6], block: true, build(K, lite, o) {
+    const s_ = lod(lite), STEEL = '#8f9192';
+    K.put(lathe([[0, 0], [.17, 0], [.17, .3], [.15, .32], [.1, 9.4], [0, 9.45]], s_(14)), TINT, 'stone');
+    K.put(rbox(2.1, .1, .1, .01, 1), STEEL, 'metal', {at: [0, 8.9, 0]});
+    const ins = [[0, 0], [.045, 0], [.075, .03], [.045, .06], [.075, .09], [.045, .12], [.07, .15], [.035, .2], [0, .21]];
+    for (const x of [-.95, 0, .95]) K.put(lathe(ins, s_(10)), '#ece8dc', 'stone', {at: [x, 8.95, 0]});
+    for (const s of [-1, 1]) K.put(tube([[0, 8.3, 0], [s * .7, 8.86, 0]], .02, s_(5)), STEEL, 'metal');
+    K.put(rbox(.9, .07, .07, .01, 1), STEEL, 'metal', {at: [0, 7.4, 0]});
+    for (const x of [-.35, .35]) K.put(lathe(ins.slice(0, 5).concat([[0, .1]]), s_(8)), '#2b2d2c', 'fabric', {at: [x, 7.44, 0]});
+    if (!lite) for (let k = 0, y = 2.6; y < 7.2; y += .42, k++) K.put(tube([[0, y, 0], [(k % 2 ? 1 : -1) * .21, y, 0]], .012, 4), '#6c6e6f', 'metal');
+    K.put(rbox(.16, .3, .012, .004, 1), '#f2efe4', 'metal', {at: [0, 2.2, .125]});
+    for (let k = 0; k < 3; k++) K.put(rbox(.11, .018, .006, .002, 1), '#2b2d2c', 'metal', {at: [0, 2.28 - k * .06, .132]});
+    if (o.t) {
+      K.put(lathe([[0, 0], [.26, 0], [.27, .05], [.27, .82], [.23, .9], [0, .93]], s_(18)), '#9ea3a4', 'metal', {at: [0, 6.2, .42]});
+      if (!lite) for (let k = 0; k < 10; k++) { const a = Math.PI * (.15 + .07 * k); K.put(rbox(.012, .6, .07, .004, 1), '#8c9192', 'metal', {at: [Math.cos(a) * .3, 6.62, .42 + Math.sin(a) * .3], m: ry(-a + Math.PI / 2)}); }
+      K.put(rbox(.56, .06, .5, .01, 1), STEEL, 'metal', {at: [0, 6.17, .34]});
+      for (const x of [-.12, .12]) { K.put(lathe(ins, s_(8)), '#ece8dc', 'stone', {at: [x, 7.13, .42]}); K.put(tube([[x, 7.34, .42], [x * 5, 8.4, .2], [x * 7.9, 9.13, 0]], .008, 4, false), '#2b2d2c', 'metal'); }
+      K.put(rbox(.3, .08, .02, .005, 1), '#f2efe4', 'metal', {at: [0, 6.75, .7]});
+    }
+  }};
+
+  // A pillar fire hydrant in red with yellow caps, two side outlets on chains and a front outlet.
+  models.hydrant = {color: '#c7342b', foot: [.42, .42, .9], build(K, lite) {
+    const s_ = lod(lite), Y = '#e8c53a';
+    K.put(lathe([[0, 0], [.2, 0], [.2, .06], [.15, .08], [.13, .12], [.13, .62], [.155, .64], [.155, .7], [.12, .72], [0, .74]], s_(20)), TINT, 'metal');
+    K.put(lathe([[0, 0], [.135, 0], [.14, .05], [.1, .12], [.04, .16], [0, .17]], s_(18)), Y, 'metal', {at: [0, .73, 0]});
+    K.put(lathe([[0, 0], [.03, 0], [.03, .05], [0, .05]], 6), Y, 'metal', {at: [0, .89, 0]});
+    for (const s of [-1, 1]) {
+      K.put(tube([[s * .1, .5, 0], [s * .24, .5, 0]], .055, s_(12)), TINT, 'metal');
+      K.put(lathe([[0, -.03], [.07, -.03], [.075, 0], [.07, .03], [0, .03]], s_(12)), Y, 'metal', {at: [s * .27, .5, 0], m: rz(Math.PI / 2)});
+      K.put(rbox(.03, .045, .045, .005, 1), Y, 'metal', {at: [s * .31, .5, 0]});
+      if (!lite) { const pts = []; for (let i = 0; i <= 8; i++) { const t = i / 8; pts.push([s * (.27 - .14 * t), .46 - .13 * Math.sin(Math.PI * t), .045]); } K.put(tube(pts, .006, 4, false), CHROME, 'metal'); }
+    }
+    K.put(tube([[0, .34, .1], [0, .34, .21]], .06, s_(12)), TINT, 'metal');
+    K.put(lathe([[0, -.03], [.08, -.03], [.085, 0], [.08, .03], [0, .03]], s_(12)), Y, 'metal', {at: [0, .34, .23], m: rx(Math.PI / 2)});
+    for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; K.put(rbox(.03, .03, .03, .006, 1), '#8e908c', 'metal', {at: [Math.cos(a) * .17, .07, Math.sin(a) * .17]}); }
+  }};
+
+  // Two wheeled bins side by side: general waste in dark green, recycling in the copy's color.
+  models.bins = {color: '#2f6ab0', foot: [1.45, .8, 1.15], build(K, lite) {
+    const s_ = lod(lite);
+    for (const [x, col, lidCol] of [[-.37, '#3f5148', '#2f3d36'], [.37, TINT, '#e7c54a']]) {
+      K.put(rbox(.6, .92, .62, .07, lite ? 1 : 3), col, 'prop', {at: [x, .55, 0]});
+      K.put(rbox(.66, .07, .7, .03, lite ? 1 : 2), lidCol, 'prop', {at: [x, 1.05, .02]});
+      K.put(rbox(.3, .03, .05, .01, 1), lidCol, 'prop', {at: [x, 1.02, .37]});
+      K.put(tube([[x - .3, 1.0, -.36], [x + .3, 1.0, -.36]], .025, s_(8)), DARK, 'metal');
+      if (!lite) for (const dx of [-.22, 0, .22]) K.put(rbox(.04, .7, .02, .01, 1), col, 'prop', {at: [x + dx, .55, .315]});
+      K.put(rbox(.3, .22, .01, .01, 1), '#f2efe4', 'prop', {at: [x, .78, .32]});
+      K.put(torus(.07, .028, s_(14), 5), x > 0 ? '#2f8a4a' : '#6b6d6b', 'prop', {at: [x, .78, .328]});
+      for (const s of [-1, 1]) {
+        K.put(torus(.08, .035, s_(16), 6), TIRE, 'fabric', {at: [x + s * .26, .1, -.3], m: ry(Math.PI / 2)});
+        K.put(lathe([[0, -.03], [.06, -.03], [.06, .03], [0, .03]], s_(10)), '#7d807f', 'metal', {at: [x + s * .26, .1, -.3], m: rz(Math.PI / 2)});
+      }
+      K.put(tube([[x - .28, .1, -.3], [x + .28, .1, -.3]], .012, 5), '#7d807f', 'metal');
+    }
+  }};
+
+  // A walk-behind power tiller (耕耘機): engine, fuel tank, air filter, muffler, belt cover,
+  // lugged wheels, long handlebars with grips and levers, and the rotary tiller under its hood.
+  models.powerTiller = {color: '#c8462a', foot: [1.0, 2.3, 1.2], block: true, build(K, lite) {
+    const s_ = lod(lite), Z = .25;
+    K.put(rbox(.48, .4, .52, .06, lite ? 1 : 3), '#3a3c3b', 'metal', {at: [0, .78, .5 + Z]});
+    if (!lite) for (let k = 0; k < 6; k++) K.put(rbox(.5, .02, .3, .005, 1), '#4a4c4b', 'metal', {at: [0, .66 + k * .05, .62 + Z]});
+    K.put(lathe([[0, -.25], [.15, -.25], [.17, -.22], [.17, .22], [.15, .25], [0, .25]], s_(16)), TINT, 'metal', {at: [0, 1.1, .45 + Z], m: rz(Math.PI / 2)});
+    K.put(lathe([[0, 0], [.04, 0], [.04, .05], [0, .05]], 8), DARK, 'metal', {at: [.1, 1.27, .45 + Z]});
+    K.put(lathe([[0, 0], [.1, 0], [.11, .1], [.1, .16], [0, .17]], s_(14)), DARK, 'metal', {at: [-.18, .98, .78 + Z]});
+    K.put(tube([[.2, .8, .7 + Z], [.32, .8, .7 + Z], [.32, .95, .55 + Z]], .045, s_(8)), '#6e6a64', 'metal');
+    K.put(rbox(.04, .5, .62, .03, 1), TINT, 'metal', {at: [.27, .55, .18 + Z]});
+    K.put(rbox(.32, .4, .3, .05, lite ? 1 : 2), TINT, 'metal', {at: [0, .42, .2 + Z]});
+    for (const s of [-1, 1]) {
+      K.put(torus(.29, .075, s_(28), lite ? 5 : 8, {sy: 1.3}), TIRE, 'fabric', {at: [s * .44, .37, .25 + Z], m: ry(Math.PI / 2)});
+      K.put(lathe([[0, -.07], [.22, -.07], [.24, 0], [.22, .07], [0, .07]], s_(18)), TINT, 'metal', {at: [s * .44, .37, .25 + Z], m: rz(Math.PI / 2)});
+      if (!lite) for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; K.put(rbox(.16, .05, .06, .01, 1), TIRE, 'fabric', {at: [s * .44, .37 + Math.sin(a) * .36, .25 + Z + Math.cos(a) * .36], m: rx(-a + (k % 2 ? .4 : -.4))}); }
+    }
+    K.put(tube([[-.44, .37, .25 + Z], [.44, .37, .25 + Z]], .03, s_(8)), '#6e6a64', 'metal');
+    for (const s of [-1, 1]) {
+      K.put(tube(curve([[s * .12, .75, .15 + Z], [s * .2, .85, -.4 + Z], [s * .3, 1.0, -1.05 + Z], [s * .36, 1.04, -1.3 + Z]], 6), .02, s_(7)), '#4a4c4b', 'metal');
+      K.put(tube([[s * .36, 1.04, -1.3 + Z], [s * .38, 1.05, -1.45 + Z]], .028, s_(8)), '#1e1f20', 'fabric');
+      if (!lite) K.put(tube([[s * .33, 1.06, -1.2 + Z], [s * .27, 1.14, -1.32 + Z]], .008, 4), CHROME, 'metal');
+    }
+    K.put(tube([[-.26, .96, -.9 + Z], [.26, .96, -.9 + Z]], .016, s_(6)), '#4a4c4b', 'metal');
+    K.put(rbox(.78, .05, .5, .03, 1), TINT, 'metal', {at: [0, .5, -.5 + Z], m: rx(.2)});
+    for (const s of [-1, 1]) K.put(rbox(.03, .3, .48, .01, 1), TINT, 'metal', {at: [s * .38, .38, -.5 + Z]});
+    if (!lite) for (let k = 0; k < 8; k++) { const x = -.32 + k * .09, a = k * 1.3; K.put(tube(curve([[x, .2, -.5 + Z], [x + .03, .2 + Math.sin(a) * .15, -.5 + Z + Math.cos(a) * .15], [x + .06, .2 + Math.sin(a + .5) * .2, -.5 + Z + Math.cos(a + .5) * .2]], 3), .01, 4, false), '#5a5c5b', 'metal'); }
+  }};
+
+  // A flat hand cart: a plank deck on a steel frame, four caster wheels and a U-shaped push handle.
+  models.handcart = {color: '#4f6f8a', foot: [.8, 1.25, 1.0], build(K, lite) {
+    const s_ = lod(lite);
+    K.put(rbox(.72, .05, 1.12, .015, 1), '#a88a62', 'plank', {at: [0, .26, 0]});
+    if (!lite) for (let k = 1; k < 6; k++) K.put(rbox(.72, .052, .006, .002, 1), '#7e6648', 'plank', {at: [0, .262, -.56 + k * .187]});
+    for (const s of [-1, 1]) K.put(rbox(.03, .05, 1.14, .01, 1), TINT, 'metal', {at: [s * .35, .22, 0]});
+    for (const [x, z] of [[-.28, .45], [.28, .45], [-.28, -.45], [.28, -.45]]) {
+      K.put(rbox(.06, .1, .04, .01, 1), TINT, 'metal', {at: [x, .15, z]});
+      K.put(torus(.06, .025, s_(14), 5), TIRE, 'fabric', {at: [x, .085, z], m: ry(Math.PI / 2)});
+      K.put(lathe([[0, -.02], [.04, -.02], [.04, .02], [0, .02]], 8), '#c9cbcc', 'metal', {at: [x, .085, z], m: rz(Math.PI / 2)});
+    }
+    K.put(tube([[-.33, .27, -.56], [-.33, .95, -.66], [.33, .95, -.66], [.33, .27, -.56]], .016, s_(7), false), TINT, 'metal');
+    K.put(tube([[-.2, .95, -.66], [.2, .95, -.66]], .022, s_(8)), '#1e1f20', 'fabric');
+  }};
+
+  // A life ring in orange with white bands, on a post by the quay, with its throwing line looped.
+  models.lifeRing = {color: '#e8702a', foot: [.28, .28, 1.5], block: true, build(K, lite) {
+    const s_ = lod(lite);
+    K.put(rbox(.1, 1.55, .1, .02, 1), '#e9e6dc', 'metal', {at: [0, .775, 0]});
+    for (const y of [.25, .55]) K.put(rbox(.104, .12, .104, .02, 1), '#c7342b', 'metal', {at: [0, y, 0]});
+    K.put(rbox(.04, .06, .14, .01, 1), '#8e908c', 'metal', {at: [0, 1.42, .08]});
+    K.put(torus(.29, .065, s_(32), lite ? 5 : 10), TINT, 'fabric', {at: [0, 1.12, .12]});
+    for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + Math.PI / 4; K.put(rbox(.14, .07, .15, .03, 1), '#f4f2ec', 'fabric', {at: [Math.cos(a) * .29, 1.12 + Math.sin(a) * .29, .12], m: rz(a + Math.PI / 2)}); }
+    if (!lite) { const pts = []; for (let i = 0; i <= 40; i++) { const a = i / 40 * TAU; pts.push([Math.cos(a) * .36, 1.12 + Math.sin(a) * .36, .12 + .01 * Math.sin(a * 8)]); } K.put(tube(pts, .008, 4, false), '#e9e2c8', 'fabric'); }
+  }};
+
+  // A coil of mooring rope lying flat: stacked turns and a loose end.
+  models.ropeCoil = {color: '#2f6a6a', build(K, lite) {
+    const s_ = lod(lite);
+    for (let k = 0; k < 4; k++) K.put(torus(.3 - k * .035, .03, s_(26), lite ? 4 : 6), TINT, 'fabric', {at: [0, .03 + k * .052, 0], m: rx(Math.PI / 2)});
+    K.put(tube(curve([[.27, .2, 0], [.4, .1, .15], [.55, .03, .1], [.75, .03, .3]], 6), .03, s_(6)), TINT, 'fabric');
+  }};
+
+  // A scarecrow: a pole and crossbar dressed in an old shirt, straw spilling from the cuffs,
+  // a straw head with a painted face and a conical bamboo hat (斗笠).
+  models.scarecrow = {color: '#3f6fa0', build(K, lite) {
+    const s_ = lod(lite), STRAW = '#cdb26a';
+    K.put(tube([[0, 0, 0], [0, 1.95, 0]], .03, s_(6)), '#7a5a3a', 'wood');
+    K.put(tube([[-.62, 1.38, 0], [.62, 1.38, 0]], .025, s_(6)), '#7a5a3a', 'wood');
+    K.put(rbox(.46, .58, .22, .08, lite ? 1 : 3), TINT, 'fabric', {at: [0, 1.14, 0]});
+    K.put(tube([[-.55, 1.38, 0], [.55, 1.38, 0]], .075, s_(10)), TINT, 'fabric');
+    if (!lite) for (let k = 0; k < 4; k++) K.put(rbox(.03, .03, .02, .01, 1), '#e9e6dc', 'fabric', {at: [0, 1.32 - k * .13, .112]});
+    for (const s of [-1, 1]) for (let k = 0; k < (lite ? 2 : 6); k++) { const a = k * 1.1; K.put(tube([[s * .58, 1.38, 0], [s * (.7 + .05 * Math.cos(a)), 1.3 + .1 * Math.sin(a), .06 * Math.sin(a * 2)]], .012, 3), STRAW, 'grain'); }
+    for (let k = 0; k < (lite ? 3 : 10); k++) { const a = k / 10 * TAU; K.put(tube([[Math.cos(a) * .15, .88, Math.sin(a) * .08], [Math.cos(a) * .2, .72, Math.sin(a) * .12]], .012, 3), STRAW, 'grain'); }
+    K.put(blob(.14, .16, .13, s_(16), 8), '#d9c58a', 'fabric', {at: [0, 1.62, 0]});
+    for (const s of [-1, 1]) K.put(blob(.018, .022, .01, 8, 4), '#2b2d2c', 'fabric', {at: [s * .05, 1.65, .125]});
+    K.put(tube(curve([[-.05, 1.57, .12], [0, 1.55, .13], [.05, 1.57, .12]], 4), .007, 4), '#8a2a20', 'fabric');
+    K.put(lathe([[0, .2], [.04, .19], [.4, .01], [.41, 0], [.38, -.005], [0, .02]], s_(20)), '#cdb47a', 'grain', {at: [0, 1.7, 0]});
+  }};
+
+  // A laundry rack (曬衣架): two A-frame stands, a steel pole and a line of clothes on hangers.
+  models.laundryRack = {color: '#c9ccce', foot: [2.7, .7, 1.8], build(K, lite, o) {
+    const s_ = lod(lite), CL = ['#e9e6dc', '#3f6fa0', '#c7342b', '#f2d36b', '#4f8a5a', '#d98aa0', '#2f3a4a', '#efe9dd', '#8a6a4a'];
+    for (const x of [-1.2, 1.2]) { K.put(tube([[x, 0, -.32], [x, 1.78, 0], [x, 0, .32]], .018, s_(6), false), TINT, 'metal'); }
+    K.put(tube([[-1.3, 1.78, 0], [1.3, 1.78, 0]], .022, s_(8)), TINT, 'metal');
+    const v = o.v || 0;
+    for (let k = 0; k < (lite ? 5 : 8); k++) {
+      const x = -1.0 + k * (lite ? .5 : .29), col = CL[(k * 5 + v * 3) % CL.length], kind = (k + v) % 3;
+      if (!lite) K.put(tube([[x, 1.8, 0], [x, 1.7, 0]], .005, 3), '#8e908c', 'metal');
+      if (kind === 0) { K.put(rbox(.36, .5, .02, .02, 1), col, 'fabric', {at: [x, 1.42, 0]}); for (const s of [-1, 1]) K.put(rbox(.12, .22, .02, .02, 1), col, 'fabric', {at: [x + s * .22, 1.56, 0], m: rz(s * .5)}); }
+      else if (kind === 1) K.put(rbox(.3, .62, .015, .01, 1), col, 'fabric', {at: [x, 1.38, 0]});
+      else for (const s of [-1, 1]) K.put(rbox(.13, .78, .02, .02, 1), col, 'fabric', {at: [x + s * .075, 1.3, 0]});
+    }
+  }};
+
+  // A stack of rice straw (稻草堆) round a center pole, with sheaves leaning at its foot.
+  models.strawStack = {color: '#c9a85a', foot: [2.2, 2.2, 2], block: true, build(K, lite) {
+    const s_ = lod(lite);
+    K.put(blob(1, 1.05, 1, s_(22), lite ? 7 : 12, ([x, y, z]) => { const a = Math.atan2(z, x), w = 1 + .05 * Math.sin(a * 7) + .04 * Math.sin(y * 9); return [x * w * (y > 0 ? 1 - .25 * y : 1), Math.max(-.4, y), z * w * (y > 0 ? 1 - .25 * y : 1)]; }), TINT, 'grain', {at: [0, .42, 0]});
+    K.put(blob(.38, .3, .38, s_(14), 6), '#a88a48', 'grain', {at: [0, 1.38, 0]});
+    K.put(tube([[0, 1.3, 0], [0, 1.9, 0]], .03, 5), '#7a5a3a', 'wood');
+    if (!lite) for (let k = 0; k < 7; k++) { const a = k / 7 * TAU + .3; K.put(rbox(.16, .6, .16, .06, 1), '#d4b56a', 'grain', {at: [Math.cos(a) * 1.08, .27, Math.sin(a) * 1.08], m: mm(ry(-a), rz(.35))}); }
+  }};
+
+  // An irrigation sluice gate (水門): concrete posts and beam, a steel plate, a threaded stem and a handwheel.
+  models.irrigationGate = {color: '#56606a', foot: [1.45, .42, 1.7], block: true, build(K, lite) {
+    const s_ = lod(lite), CON = '#b5b2a8';
+    for (const s of [-1, 1]) K.put(rbox(.26, 1.4, .32, .02, 1), CON, 'stone', {at: [s * .56, .7, 0]});
+    K.put(rbox(1.38, .2, .32, .02, 1), CON, 'stone', {at: [0, 1.4, 0]});
+    K.put(rbox(.86, .9, .04, .01, 1), TINT, 'metal', {at: [0, .5, .02]});
+    if (!lite) for (let k = 0; k < 4; k++) K.put(rbox(.86, .03, .05, .005, 1), '#4a525a', 'metal', {at: [0, .15 + k * .25, .04]});
+    K.put(tube([[0, .9, .02], [0, 1.95, .02]], .025, s_(8)), '#8e908c', 'metal');
+    K.put(rbox(.24, .14, .24, .02, 1), '#4a525a', 'metal', {at: [0, 1.57, .02]});
+    K.put(torus(.22, .018, s_(24), 5), '#c7342b', 'metal', {at: [0, 1.8, .02], m: rx(Math.PI / 2)});
+    for (let k = 0; k < 4; k++) { const a = k / 4 * TAU; K.put(tube([[0, 1.8, .02], [Math.cos(a) * .21, 1.8, .02 + Math.sin(a) * .21]], .01, 4), '#c7342b', 'metal'); }
+  }};
+
+  // A bus stop: a shelter with a curved roof, a glass back, a slatted bench, an ad panel at one
+  // end and the stop's sign on its own pole. The sign plate faces +z at (1.75, 2.45, .62).
+  models.busStop = {color: '#2f6a8a', foot: [3.0, .55, 1.2], build(K, lite) {
+    const s_ = lod(lite);
+    for (const x of [-1.4, 1.4]) for (const z of [-.25]) K.put(tube([[x, 0, z], [x, 2.42, z], [x, 2.5, z + .5]], .045, s_(8), false), '#9aa0a0', 'metal');
+    K.put(rbox(3.2, .07, 1.55, .03, lite ? 1 : 2), TINT, 'metal', {at: [0, 2.5, .38], m: rx(-.06)});
+    K.put(rbox(3.22, .12, .04, .01, 1), '#e9e6dc', 'metal', {at: [0, 2.48, 1.16]});
+    K.put(rbox(2.72, 1.5, .02, .01, 1), '#a9c4c8', 'glass', {at: [0, 1.28, -.27]});
+    K.put(rbox(2.76, .05, .05, .01, 1), '#9aa0a0', 'metal', {at: [0, 2.03, -.27]});
+    for (let k = 0; k < 3; k++) K.put(rbox(2.2, .035, .09, .01, 1), '#b48a5a', 'grain', {at: [0, .46, -.06 - k * .1]});
+    for (const x of [-.95, .95]) K.put(rbox(.05, .44, .3, .01, 1), '#6e7272', 'metal', {at: [x, .22, -.15]});
+    K.put(rbox(.05, 1.7, .95, .02, 1), '#9aa0a0', 'metal', {at: [1.42, 1.22, .22]});
+    K.put(rbox(.06, 1.4, .8, .01, 1), '#efe7d6', 'prop', {at: [1.42, 1.25, .22]});
+    K.put(rbox(.065, .5, .62, .01, 1), '#e0a43a', 'prop', {at: [1.42, 1.5, .22]});
+    K.put(tube([[1.75, 0, .6], [1.75, 2.75, .6]], .035, s_(8)), '#9aa0a0', 'metal');
+    K.put(rbox(.6, .34, .03, .01, 1), TINT, 'metal', {at: [1.75, 2.45, .6]});
+    K.put(rbox(.34, .5, .025, .01, 1), '#f2efe4', 'metal', {at: [1.75, 1.6, .6]});
+  }};
+
   // ---------- Placing ----------
 
   // Draw model `name` at (x, z) facing heading. o.color tints it; o.w/d/h/r size it; o.y lifts it.
@@ -772,7 +967,7 @@
   function place(api, name, x, z, heading = 0, o = {}) {
     const m = models[name];
     if (!m) throw Error('Unknown model ' + name);
-    const size = ['w', 'd', 'h', 'r', 's', 'legs', 'taxi', 'lamps'].filter(k => o[k] !== undefined).map(k => k + o[k]).join(','), key = name + (size ? ':' + size : '');
+    const size = ['w', 'd', 'h', 'r', 's', 'legs', 'taxi', 'lamps', 't', 'v'].filter(k => o[k] !== undefined).map(k => k + o[k]).join(','), key = name + (size ? ':' + size : '');
     const color = o.color || m.color, lean = name === 'bicycle' ? rz(.07) : null;
     const inside = api.capturing?.();
     if (inside) {
