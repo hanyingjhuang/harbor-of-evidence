@@ -672,7 +672,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    solid:(x,z,w,d,ry=0,h=.9)=>capture||furniture.push({x,z,objectId:-1,bottom:0,top:h,w:w/2,d:d/2,ca:Math.cos(ry),sa:Math.sin(ry),radius:Math.hypot(w,d)/2})});
  // Without instanced drawing (software renderer, old GPUs) every copy becomes ordinary geometry.
  const instancing=gl&&!softwareRenderer?gl.getExtension('ANGLE_instanced_arrays'):null;
- if(!instancing)for(const t of instances){const src=protos.get(t.name).lite,c=Math.cos(t.heading),s=Math.sin(t.heading),key=t.roof+'|solid|-1|';
+ if(!instancing)for(const t of instances){const src=protos.get(t.name).lite,c=Math.cos(t.heading),s=Math.sin(t.heading),key=t.roof+'|solid|-1||'+Math.floor(t.x/32)+','+Math.floor(t.z/32);
    if(!staticData.has(key))staticData.set(key,[]);const out=staticData.get(key);
    for(let i=0;i<src.length;i+=11){const x=src[i],y=src[i+1],z=src[i+2],nx=src[i+3],nz=src[i+5],tinted=src[i+10]>.5;
      out.push(t.x+x*c+z*s,t.y+y,t.z-x*s+z*c,nx*c+nz*s,src[i+4],-nx*s+nz*c,tinted?src[i+6]*t.tint[0]:src[i+6],tinted?src[i+7]*t.tint[1]:src[i+7],tinted?src[i+8]*t.tint[2]:src[i+8],src[i+9],0)}}

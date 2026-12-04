@@ -36,7 +36,7 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
     const d = o.depth || 13, floors = o.floors || pick([2, 3, 3, 4]), arcade = o.arcade || 0, tone = o.tone || pick(TONES);
     // Each shape is built once in a neutral wall color that every copy tints with its own tone.
     const name = `house:${w}:${d}:${floors}:${arcade}`;
-    model(name, () => K.shophouse(name, {x0: -w / 2, x1: w / 2, z0: -d / 2, z1: d / 2, front: 's', floors, arcade, tone: WALL}), {tint: WALL});
+    model(name, () => K.shophouse(name, {x0: -w / 2, x1: w / 2, z0: -d / 2, z1: d / 2, front: 's', floors, arcade, tone: WALL}), {tint: WALL, shareLite: false});
     const sgn = front === 's' ? 1 : -1, cx = x0 + w / 2, cz = zf - sgn * d / 2;
     api.instance?.(name, cx, 0, cz, front === 's' ? 0 : Math.PI, tone);
     // The body blocks walking; the arcade in front stays open between its two corner pillars.
