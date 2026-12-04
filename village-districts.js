@@ -4,7 +4,7 @@
 // costs little memory. Built after the village, with the village's own helpers.
 window.buildVillageDistricts = function buildVillageDistricts(api, K) {
   'use strict';
-  const {box, cone, ellipsoid, slab, quad, rod, wall, sign, look, solid, rnd, pick, HP, BANK} = K;
+  const {box, cone, ellipsoid, mesh, slab, quad, rod, wall, sign, look, solid, rnd, pick, HP, BANK, lamps} = K;
   const TAU = Math.PI * 2, H1 = 3.9, HN = 3.1;
   const ASPHALT = '#5b5e5b', WALK = '#a6a297', GRASS = '#8d8a6b';
 
@@ -318,19 +318,16 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
     api.label?.({x: -54, y: 2.25, z: zg + .32, ry: 0, w: 5.2, h: .45, lines: ['汐尾國民中學'], bg: '#d6cfbf', fg: '#1f4f7a', serif: true});
   }
   {
-    // A small shrine to the earth god (福德祠) under a banyan, with an incense burner and a bench.
+    // A rest pavilion (涼亭) at the edge of the tea fields: four posts, a tiled roof, benches, a tea urn.
     const x = 48, z = -214;
-    slab(x - 4, x + 4, 0, .3, z - 4, z + 4, '#a9a59a', solid('stone'));
-    wall('x', z - 3, x - 3, x + 3, .3, 3.4, .25, '#c2402e');
-    for (const xx of [x - 3, x + 3]) wall('z', xx, z - 3, z + 1, .3, 3.4, .25, '#c2402e');
-    for (const xx of [x - 2.8, x + 2.8]) slab(xx - .2, xx + .2, .3, 3.4, z + .8, z + 1.2, '#c2402e', solid('stone'));
-    K.gableRoof(x - 3.2, x + 3.2, z - 3.4, z + 1.6, 3.4, 1.6, true, '#2f6b4a', {gableColor: '#c2402e'});
-    for (const s of [-1, 1]) { rod([x + s * 3.6, 4.9, z - .9], [x + s * 4.4, 5.6, z - .9], .1, .02, '#2f6b4a', 'stone', 6); }
-    slab(x - 1, x + 1, .3, 1.3, z - 2.8, z - 2.2, '#8a2a20', look('wood'));
-    cone(x, .7, z + 2.5, .35, .45, .8, '#7a6a4a', solid('metal', {segments: 14}));
-    api.label?.({x, y: 3.1, z: z + 1.22, ry: 0, w: 2, h: .4, lines: ['福德祠'], bg: '#c2402e', fg: '#f3e6c4', serif: true});
+    slab(x - 4, x + 4, 0, .15, z - 4, z + 4, '#b9b4a6', look('paving'));
+    for (const [dx, dz] of [[-3.2, -3.2], [3.2, -3.2], [3.2, 3.2], [-3.2, 3.2]]) { slab(x + dx - .18, x + dx + .18, 0, 3, z + dz - .18, z + dz + .18, '#8a2a20', look('wood')); api.block(x + dx, z + dz, .4, .4, 0, 3); }
+    K.gableRoof(x - 3.6, x + 3.6, z - 3.6, z + 3.6, 3, 1.4, true, '#2f6b4a', {gableColor: '#8a2a20'});
+    for (const [dx, h] of [[-2, Math.PI / 2], [2, -Math.PI / 2]]) HP.place(api, 'bench', x + dx, z, h);
+    HP.place(api, 'foldTable', x, z - 2.2, 0, {w: 1.2, d: .6, h: .8, color: '#c7b89c', legs: '#6f6a60'});
+    cone(x, 1.0, z - 2.2, .16, .14, .4, '#b8b6ae', look('metal', {segments: 14}));
+    api.label?.({x, y: 3.25, z: z + 3.62, ry: 0, w: 2, h: .4, lines: ['茶園涼亭'], bg: '#8a2a20', fg: '#f3e6c4', serif: true});
     tree('broad', x + 6, z + 1, 3);
-    HP.place(api, 'bench', x - 5, z + 3, 0);
   }
   {
     // Tea fields: clipped rows on flat ground below the hills, with paths between blocks of rows.
@@ -361,4 +358,185 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
   }
   // Street trees along the main street's north sidewalk where no building stands in front.
   for (let x = -12; x < 11; x += 7) tree('broad', x, R1[0] - 1);
+
+  // ---------- Rural pieces shared by the west and the east ----------
+  // A three-sided brick farmhouse (三合院) around its drying yard, facing +z, as a model.
+  function sanheyuanModel(v) {
+    const name = 'sanheyuan:' + v;
+    model(name, () => {
+      const brick = ['#a8553f', '#b0603f', '#9c4f3a'][v], tile = '#8f3b2c', glass = '#9fb0aa', b = {material: 'brick'};
+      wall('x', 0, -9, 9, 0, 3.4, .3, brick, [{a: -1, b: 1, lo: 0, hi: 2.4}, {a: -5, b: -3.2, lo: 1, hi: 2.2, glass}, {a: 3.2, b: 5, lo: 1, hi: 2.2, glass}], b);
+      wall('x', -6, -9, 9, 0, 3.4, .3, brick, [], b);
+      for (const x of [-9, 9]) wall('z', x, -6, 0, 0, 3.4, .3, brick, [], b);
+      K.gableRoof(-9, 9, -6, 0, 3.4, 2, true, tile, {gableColor: brick, gableMaterial: 'brick'});
+      slab(-1, 1, 0, 2.4, -.08, .02, '#7a2a20', look('wood'));
+      slab(-1.3, 1.3, 2.5, 3.0, .15, .2, '#c2402e', look('metal'));
+      for (const [x0, x1] of [[-9, -5], [5, 9]]) {
+        const inner = x0 < 0 ? x1 : x0, outer = x0 < 0 ? x0 : x1, mid = (x0 + x1) / 2;
+        wall('z', inner, 0, 12, 0, 3, .3, brick, [{a: 3, b: 4.2, lo: 0, hi: 2.2}, {a: 6.5, b: 8, lo: 1, hi: 2, glass}, {a: 9.5, b: 10.7, lo: 0, hi: 2.2}], b);
+        wall('z', outer, 0, 12, 0, 3, .3, brick, [], b);
+        wall('x', 12, x0, x1, 0, 3, .3, brick, [{a: mid - .6, b: mid + .6, lo: 1, hi: 2, glass}], b);
+        K.gableRoof(x0, x1, 0, 12, 3, 1.5, false, tile, {gableColor: brick, gableMaterial: 'brick'});
+      }
+      slab(-5, 5, 0, .04, 0, 14, '#c9c2b0', look('stone'));
+      slab(-9, -5, 0, .04, 12, 14, '#c9c2b0', look('stone')); slab(5, 9, 0, .04, 12, 14, '#c9c2b0', look('stone'));
+    });
+    return name;
+  }
+  function sanheyuan(cx, cz, heading = 0) {
+    const name = sanheyuanModel(Math.floor(rnd() * 3)), c = Math.cos(heading), s = Math.sin(heading);
+    const at = (dx, dz) => [cx + dx * c + dz * s, cz - dx * s + dz * c];
+    api.instance?.(name, cx, 0, cz, heading);
+    { const [x, z] = at(0, -3); api.block(x, z, 18.6, 6.6, heading, 3.4); }
+    for (const dx of [-7, 7]) { const [x, z] = at(dx, 6); api.block(x, z, 4.6, 12.3, heading, 3); }
+    // Life in the yard: scooters by the wing, a tub, potted plants; bamboo and a tree behind.
+    { const [x, z] = at(-4.2, 9); HP.place(api, 'scooter', x, z, heading + Math.PI / 2, {color: pick(['#8f1f24', '#d8d4c8', '#2d4a68', '#3f8a5a'])}); }
+    for (let k = 0; k < 3; k++) { const [x, z] = at(-3 + k * .7, .8); HP.place(api, 'pot', x, z, rnd() * TAU, {color: pick(['#9a5a3e', '#6f7b7a'])}); }
+    { const [x, z] = at(4, 4); HP.place(api, 'stool', x, z, rnd() * TAU, {color: '#2f6ab0'}); }
+    for (const dx of [-8, -3, 3, 8]) { const [x, z] = at(dx, -9); tree('bamboo', x, z); }
+    { const [x, z] = at(12, 2); tree(rnd() < .5 ? 'broad' : 'betel', x, z); }
+    return at;
+  }
+  // Paddies in a rectangle: low berms on paths you can walk, flooded green rice you cannot.
+  const RICE = ['#7e9a4c', '#86a253', '#779447', '#8aa65a'];
+  function fields(x0, x1, z0, z1, avoid = [], cw = 14, cd = 10) {
+    for (let x = x0; x + cw <= x1 + .01; x += cw + 1.2) for (let z = z0; z + cd <= z1 + .01; z += cd + 1.2) {
+      if (avoid.some(([a, b, c, d]) => x < b && x + cw > a && z < d && z + cd > c)) continue;
+      slab(x, x + cw, -.02, .04, z, z + cd, pick(RICE), look('grass'));
+      for (const [a, b, c, d] of [[x - .6, x + cw + .6, z - .6, z], [x - .6, x + cw + .6, z + cd, z + cd + .6], [x - .6, x, z, z + cd], [x + cw, x + cw + .6, z, z + cd]]) slab(a, b, 0, .1, c, d, '#93875f', look('ground'));
+      api.nogo?.(x + .1, x + cw - .1, z + .1, z + cd - .1);
+    }
+  }
+  // Fish ponds (魚塭) with a paddlewheel aerator each.
+  function ponds(x0, x1, z0, z1, w = 22, d = 16) {
+    for (let x = x0; x + w <= x1 + .01; x += w + 2) for (let z = z0; z + d <= z1 + .01; z += d + 2) {
+      slab(x, x + w, .02, .06, z, z + d, '#5e7f7a', look('water'));
+      for (const [a, b, c, e] of [[x - 1, x + w + 1, z - 1, z], [x - 1, x + w + 1, z + d, z + d + 1], [x - 1, x, z, z + d], [x + w, x + w + 1, z, z + d]]) slab(a, b, 0, .15, c, e, '#9a926f', look('ground'));
+      api.nogo?.(x, x + w, z, z + d);
+      const ax = x + w * .5, az = z + d * .5;
+      box(ax, .15, az, 1.6, .3, .5, '#2f6ab0', look('metal'));
+      for (const s of [-1, 1]) cone(ax + s * 1.1, .1, az, .45, .45, .12, '#e8e2cf', look('metal', {segments: 10, rz: Math.PI / 2}));
+    }
+  }
+
+  // ---------- West of the railway: the fishing port, its fish market and the seafood street ----------
+  {
+    const R4 = [-62, -56], R3 = [-8, -2], P1 = [-206, -200], F1 = [-246, -242];
+    roadX(-330, -143.6, ...R4, 0);
+    roadZ(...P1, -142, 14, 0);
+    roadZ(...F1, -228, -62, 0);
+    roadX(-320, -150, ...R3, 2);
+    // The apron, the quay wall with bollards and tire fenders, and the sea kept off by no-go zones.
+    slab(-330, -142.5, 0, .03, 14, 30, '#a6a49b', look('stone'));
+    slab(-334, -142.5, -1.1, 0, 29.6, 30.2, '#8f8c82', look('stone'));
+    for (let x = -326; x < -146; x += 6) if (x < -246 || x > -234) {
+      cone(x, .3, 29.7, .16, .2, .6, '#3b3f3e', look('metal', {segments: 10})); ellipsoid(x, .62, 29.7, .2, .07, .2, '#3b3f3e', look('metal', {segments: 10}));
+      ellipsoid(x + 3, -.45, 30.32, .28, .28, .12, '#232523', look('fabric', {segments: 12}));
+    }
+    for (const r of [[-345, -334, 30.3, 70], [-334, -280, 60, 70], [-328, -243, 30.3, 56], [-243, -237, 50, 56], [-237, -160, 30.3, 56], [-280, -215, 56, 70], [-215, -154, 60, 70], [-154, -142, 30.3, 70]]) api.nogo?.(...r);
+    api.block(-142.3, 28.5, .4, 4.4, 0, 1.2);
+    // Breakwaters with a parapet on the sea side and tetrapods outside it; a pier into the basin.
+    model('tetrapod', () => { for (const [dx, dy, dz] of [[0, 1, 0], [.94, -.33, 0], [-.47, -.33, .82], [-.47, -.33, -.82]]) rod([0, .5, 0], [dx * .9, .5 + dy * .9, dz * .9], .38, .2, '#b9b6ad', 'stone', 7); });
+    const pod = (x, z) => api.instance?.('tetrapod', x, -.7 + rnd() * .3, z, rnd() * TAU);
+    const deck = (x0, x1, z0, z1) => slab(x0, x1, -1.2, 0, z0, z1, '#a3a198', look('stone'));
+    deck(-334, -328, 30, 60); deck(-334, -280, 56, 60); deck(-160, -154, 30, 60); deck(-215, -154, 56, 60); deck(-243, -237, 30, 50);
+    slab(-335, -334, 0, 1.2, 30, 61, '#b0ada4', solid('stone')); slab(-334, -280, 0, 1.2, 60, 61, '#b0ada4', solid('stone'));
+    slab(-154, -153, 0, 1.2, 30, 61, '#b0ada4', solid('stone')); slab(-215, -153, 0, 1.2, 60, 61, '#b0ada4', solid('stone'));
+    for (let z = 31; z < 61; z += 1.6) { pod(-336.5, z); pod(-151.5, z); }
+    for (let x = -333; x < -280; x += 1.6) pod(x, 62);
+    for (let x = -214; x < -153; x += 1.6) pod(x, 62);
+    for (const [x0, x1, z0, z1] of [[-328, -327.6, 30.3, 56], [-280.4, -280, 56, 60], [-160, -159.6, 30.3, 56], [-215, -214.6, 56, 60], [-243, -242.6, 30.3, 50], [-237.4, -237, 30.3, 50], [-243, -237, 49.6, 50], [-328, -280, 55.6, 56], [-215, -160, 55.6, 56]])
+      api.block((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, 0, 1.2);
+    // Harbor lights: a white tower with a red lantern on the east arm, a green one on the west arm.
+    for (const [x, col] of [[-212.5, '#c8312a'], [-282.5, '#2f8a4a']]) {
+      cone(x, 5, 58, 1.1, .8, 10, '#f1efe8', look('stone', {segments: 18}));
+      for (const y of [3, 6]) cone(x, y, 58, 1.02, .98, .8, col, look('stone', {segments: 18}));
+      cone(x, 10.6, 58, .7, .7, 1.2, '#cfe6e8', look('glass', {segments: 14}));
+      cone(x, 11.5, 58, .85, .1, .7, col, look('metal', {segments: 14}));
+      api.block(x, 58, 2.2, 2.2, 0, 10); lamps.push([x, 10.6, 58, 3]);
+    }
+    // Boats moored along the quay, two deep in places, and on both sides of the pier.
+    const hulls = ['#2f6a9a', '#2c8a8a', '#3a5f8a', '#f0efe8', '#2f7a5e', '#b33a2e'];
+    for (let x = -320; x < -150; x += 13.5) if (x < -252 || x > -228) {
+      HP.place(api, 'fishingBoat', x, 32.4, Math.PI / 2, {y: -1, color: pick(hulls), lamps: rnd() < .4 ? 1 : undefined, noFoot: true});
+      if (rnd() < .45) HP.place(api, 'fishingBoat', x + 2, 36.4, Math.PI / 2, {y: -1, color: pick(hulls), lamps: rnd() < .5 ? 1 : undefined, noFoot: true});
+    }
+    for (const x of [-245.2, -234.8]) HP.place(api, 'fishingBoat', x, 41, 0, {y: -1, color: pick(hulls), lamps: 1, noFoot: true});
+    // The fish market: an open hall over a wet floor, with foam boxes, crates, carts and a scale.
+    {
+      const x0 = -262, x1 = -224, z0 = 16, z1 = 27.5, top = 6.2;
+      for (let x = x0; x <= x1 + .01; x += 4.75) for (const z of [z0, z1]) slab(x - .22, x + .22, 0, top, z - .22, z + .22, '#8d9592', solid('metal'));
+      K.gableRoof(x0, x1, z0, z1, top, 2.2, true, '#6f8a8c', {gableColor: '#d9d6cc', gableMaterial: 'corrugated'});
+      slab(x0, x1, .03, .05, z0, z1, '#8f9a98', look('stone'));
+      sign('x', z1 + .3, 1, -251, -235, 4.6, 5.5, '#2f5f8a', '#f4efe2', undefined, ['汐尾漁港 魚市場', 'XIWEI FISH MARKET']);
+      for (let r = 0; r < 3; r++) for (let x = x0 + 3; x < x1 - 2; x += 2.6) {
+        const z = z0 + 2.4 + r * 3.4;
+        for (let k = 0; k < 2 + Math.floor(rnd() * 3); k++) (rnd() < .6 ? HP.place(api, 'foam', x + (k % 2) * .75, z, 0, {y: Math.floor(k / 2) * .34}) : HP.place(api, 'crate', x + (k % 2) * .65, z, 0, {y: Math.floor(k / 2) * .3, color: pick(['#3f78a8', '#c24b3a', '#e0b23b'])}));
+      }
+      box(-243, .45, 26, .8, .9, .6, '#c9cbcc', solid('metal')); box(-243, .95, 26, .6, .05, .5, '#9aa0a2', look('metal'));
+      for (let x = x0 + 5; x < x1; x += 9) { box(x, top - .9, (z0 + z1) / 2, .5, .12, .5, '#fff4d8', look('lamp')); lamps.push([x, top - 1, (z0 + z1) / 2, 1.6]); }
+    }
+    // Net sheds: open-fronted sheds with nets heaped in green, blue and orange, and float buoys.
+    for (let k = 0; k < 3; k++) {
+      const x0 = -322 + k * 11, x1 = x0 + 9, z0 = 15, z1 = 25;
+      wall('x', z0, x0, x1, 0, 3.4, .2, '#b4b8b3', [], {material: 'corrugated'});
+      for (const x of [x0, x1]) wall('z', x, z0, z1, 0, 3.4, .2, '#b4b8b3', [], {material: 'corrugated'});
+      K.gableRoof(x0, x1, z0, z1, 3.4, 1, true, '#7c8a86');
+      for (let n = 0; n < 3; n++) ellipsoid(x0 + 2 + n * 2.6, .45, z0 + 3 + rnd() * 3, 1.2, .6, 1.4, pick(['#2f6a4a', '#2f5f8a', '#d96a2a', '#3f7f6a']), look('fabric', {segments: 10}));
+      for (let n = 0; n < 6; n++) ellipsoid(x0 + 1 + rnd() * 7, .25, z1 + .8 + rnd() * 2, .25, .25, .25, pick(['#e8702a', '#f2efe6']), look('fabric', {segments: 8}));
+      api.block((x0 + x1) / 2, z0 + 3.5, 8, 6, 0, 1);
+    }
+    // The coast guard post, a small two-storey building facing the quay, with its name over the door.
+    K.shophouse('coastguard', {x0: -182, x1: -170, z0: 15, z1: 26, front: 's', floors: 2, arcade: 0, tone: '#e9ece8'});
+    sign('x', 26, 1, -181, -171, H1 + .2, H1 + 1.05, '#24476e', '#ffffff', undefined, ['海巡安檢所', 'COAST GUARD']);
+    // The seafood street: restaurants on both sides, tables out front, lamps and palms.
+    const SEA = [['活海產', 'LIVE SEAFOOD'], ['熱炒', 'STIR-FRY'], ['海鮮餐廳', 'SEAFOOD RESTAURANT'], ['魚丸', 'FISH BALLS'], ['小卷米粉', 'SQUID NOODLES'], ['烤小卷', 'GRILLED SQUID'],
+      ['蚵仔煎', 'OYSTER OMELET'], ['海產粥', 'SEAFOOD CONGEE'], ['漁具行', 'FISHING TACKLE'], ['釣具店', 'FISHING GEAR'], ['冰店', 'SHAVED ICE'], ['乾貨行', 'DRIED SEAFOOD'],
+      ['魚湯', 'FISH SOUP'], ['海鮮快炒', 'WOK SEAFOOD'], ['旗魚黑輪', 'FISH CAKES'], ['伴手禮', 'SOUVENIRS']];
+    const seaSigns = [...SEA, ...SEA];
+    for (const [a, b] of [[-320, -208], [-198, -150]]) {
+      for (const h of houseRow(a + .3, b - .3, R3[0] - 2, 's', {arcade: 2.6, signRate: .75, signs: seaSigns.splice(0, 7)})) frontLife(h);
+      for (const h of houseRow(a + .3, b - .3, R3[1] + 2, 'n', {signRate: .75, signs: seaSigns.splice(0, 7)})) {
+        frontLife(h);
+        if (rnd() < .5) { const x = h.cx + (rnd() - .5) * 2; HP.place(api, 'foldTable', x, R3[1] + 1, 0, {w: 1.2, d: .7, h: .74, color: '#e9e4d6', legs: '#6f6a60'}); for (const dx of [-.45, .45]) HP.place(api, 'stool', x + dx, R3[1] + 1.6, rnd() * TAU, {color: '#c23d2f'}); }
+      }
+      for (let x = a + 6; x < b - 4; x += 24) K.streetLamp(x, R3[1] + 1.6, 1);
+    }
+    for (let x = -284; x < -150; x += 14) if ((x < -266 || x > -220) && (x < -186 || x > -166)) tree('palm', x, 15);
+    // Fishing families' houses along the crossing road, gardens behind them.
+    for (const [a, b] of [[-320, -248], [-240, -208], [-198, -150]]) for (const h of houseRow(a + .3, b - .3, R4[1] + 2, 'n', {alleys: .3})) frontLife(h);
+    for (let k = 0; k < 26; k++) { const x = -318 + rnd() * 166, z = -38 + rnd() * 22; if (Math.abs(x + 203) > 6 && Math.abs(x + 244) > 4) tree(pick(['broad', 'betel', 'palm', 'broad']), x, z); }
+    for (let x = -300; x < -150; x += 30) K.streetLamp(x, R4[1] + 1, 1);
+  }
+
+  // ---------- North-west: farm hamlets among paddies ----------
+  {
+    const homes = [[-290, -100], [-170, -110], [-290, -185], [-180, -196]];
+    for (const [x, z] of homes) sanheyuan(x, z, 0);
+    const avoid = homes.map(([x, z]) => [x - 14, x + 14, z - 12, z + 18]);
+    for (const [x0, x1, z0, z1] of [[-334, -252, -138, -112], [-240, -210, -138, -66], [-196, -150, -138, -124], [-334, -252, -228, -156], [-240, -210, -228, -156], [-196, -150, -228, -156], [-334, -302, -104, -66], [-270, -252, -110, -66]])
+      fields(x0, x1, z0, z1, avoid);
+  }
+
+  // ---------- East of the ditch: the main street runs on to the coast, hamlets, paddies, ponds ----------
+  {
+    roadX(141.7, 330, 2, 10, 0);
+    slab(141.7, 330, .001, .02, -40.5, -37.5, '#a6a297', look('paving'));
+    for (const [a, b] of [[196, 200], [276, 280]]) roadZ(a, b, -228, 20, 0);
+    // A red cycle path along the coast between the windbreak and the beach.
+    slab(146, 330, .001, .03, 17, 20, '#a5493b', look('paving'));
+    for (const z of [17.1, 19.9]) slab(146, 330, .031, .035, z - .05, z + .05, '#eeeae0', look('ground'));
+    for (let x = 150; x < 330; x += 3.6) if (Math.abs(x - 198) > 4 && Math.abs(x - 278) > 4) { tree('casuarina', x + rnd(), 12 + rnd() * 2); if (rnd() < .6) tree('casuarina', x + 1.8 + rnd(), 15 + rnd()); }
+    for (let x = 160; x < 330; x += 40) HP.place(api, 'bench', x, 21.2, Math.PI);
+    // Wind turbines on the beach; the waterline is kept by a barrier.
+    for (const x of [182, 228, 302]) { HP.place(api, 'windTurbine', x, 40, Math.PI, {y: -.75, noFoot: true}); api.block(x, 40, 4.6, 4.6, 0, 3); }
+    api.block(241.9, 44.6, 200.4, .8, 0, 1.2);
+    const homes = [[230, -100], [305, -96], [228, -195], [306, -190], [170, -62]];
+    for (const [x, z] of homes) sanheyuan(x, z, 0);
+    const avoid = [...homes.map(([x, z]) => [x - 14, x + 14, z - 12, z + 18]), [194, 202, -240, 30], [274, 282, -240, 30], [140, 340, -153, -139], [140, 340, -42, -36]];
+    fields(150, 330, -228, -44, avoid);
+    ponds(206, 272, -32, -2);
+    fields(150, 192, -32, -2, avoid);
+    fields(284, 330, -32, -2, avoid);
+  }
 };

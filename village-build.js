@@ -1630,7 +1630,6 @@ window.buildVillage = function buildVillage(api) {
     for (const z of [2.25, 9.75]) slab(79.6, 140, .021, .025, z - .05, z + .05, '#d9d6cc', look('ground'));
     // A culvert where the road crosses the irrigation ditch.
     for (const z of [1.7, 10.1]) slab(79.9, 81.8, 0, .7, z, z + .2, '#a7a498', solid('stone'));
-    roadEnd(139.2, 2, 10, -1);
     api.block(112, 41.5, 60, 1);
     // Utility poles carry the wires on east along the road.
     const poles = [];
@@ -1646,12 +1645,17 @@ window.buildVillage = function buildVillage(api) {
       for (let j = 0; j < n; j++) { const f0 = j / n, f1 = (j + 1) / n; rod([a + (b - a) * f0, 7.72 - .45 * Math.sin(Math.PI * f0), 1.4 + dx * .05], [a + (b - a) * f1, 7.72 - .45 * Math.sin(Math.PI * f1), 1.4 + dx * .05], .012, .012, '#262626', 'metal', 4); }
     }
     // The east edge: another raised ditch, a windbreak and silvergrass, and a groin of tetrapods on the beach.
-    const ex0 = 140.4, ex1 = 141.7;
-    for (const x of [ex0, ex1 - .18]) slab(x, x + .18, 0, .6, WB.z0 - 2, 25.6, '#a29f95', look('stone'));
-    slab(ex0 + .18, ex1 - .18, 0, .42, WB.z0 - 2, 25.6, '#536b5f', look('water'));
-    api.block((ex0 + ex1) / 2, (WB.z0 + 25.6) / 2, ex1 - ex0, 25.6 - WB.z0, 0, 1.2);
-    for (let z = WB.z0; z < 46; z += 2.4) { casuarina(143.5 + (rnd() - .5), z, 9 + rnd() * 4); if (rnd() < .85) casuarina(146.5 + (rnd() - .5), z + 1.2, 9 + rnd() * 4); }
-    for (let z = WB.z0 + 1; z < 45; z += 1.5) silvergrass(z < 25.6 ? 142.3 + rnd() * .5 : 140 + rnd() * 1.5, z + (rnd() - .5) * .5, 1.3 + rnd() * .7);
+    // The ditch is bridged where the main street and the farm path carry on east (village-districts.js).
+    const ex0 = 140.4, ex1 = 141.7, EB = [[-40.5, -37.5], [1.5, 10.5]], nearBridge = z => EB.some(([c, d]) => z > c - 2.4 && z < d + 2.4);
+    const runs = []; let za = WB.z0 - 2; for (const [c, d] of EB) { runs.push([za, c]); za = d; } runs.push([za, 25.6]);
+    for (const [a, b] of runs) {
+      for (const x of [ex0, ex1 - .18]) slab(x, x + .18, 0, .6, a, b, '#a29f95', look('stone'));
+      slab(ex0 + .18, ex1 - .18, 0, .42, a, b, '#536b5f', look('water'));
+      api.block((ex0 + ex1) / 2, (a + b) / 2, ex1 - ex0, b - a, 0, 1.2);
+    }
+    for (const [c, d] of EB) slab(ex0 - .3, ex1 + .3, 0, .05, c, d, '#a29f95', look('stone'));
+    for (let z = WB.z0; z < 46; z += 2.4) { mute = nearBridge(z); casuarina(143.5 + (rnd() - .5), z, 9 + rnd() * 4); mute = nearBridge(z + 1.2); if (rnd() < .85) casuarina(146.5 + (rnd() - .5), z + 1.2, 9 + rnd() * 4); mute = false; }
+    for (let z = WB.z0 + 1; z < 45; z += 1.5) { mute = z < 25.6 && nearBridge(z); silvergrass(z < 25.6 ? 142.3 + rnd() * .5 : 140 + rnd() * 1.5, z + (rnd() - .5) * .5, 1.3 + rnd() * .7); mute = false; }
     for (let k = 0; k < 16; k++) {
       const cx = 136 + (k % 4) * 2 + (rnd() - .5), cz = 34 + Math.floor(k / 4) * 3.2 + (rnd() - .5), y = -.2 + (k % 3) * .25, s = .85 + rnd() * .2;
       for (const [dx, dy, dz] of [[0, 1, 0], [.94, -.33, 0], [-.47, -.33, .82], [-.47, -.33, -.82]])

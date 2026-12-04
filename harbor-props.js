@@ -710,6 +710,61 @@
     K.put(loft(rings, p => p[1] > .7 ? '#5d7f42' : TINT), null, 'leaf');
   }};
 
+  // A coastal fishing boat about 12 m long, origin at the waterline: a lofted hull with a raised bow,
+  // red below the water, a wheelhouse, a mast, gunwale rails, tire fenders and a net pile. o.lamps
+  // adds the strings of squid-fishing lamps.
+  models.fishingBoat = {color: '#2f6a9a', far: 400, build(K, lite, o) {
+    const s_ = lod(lite), n = lite ? 16 : 44, m = lite ? 12 : 28, rings = [];
+    const half = z => z > 0 ? 1.85 * Math.sqrt(Math.max(0, 1 - Math.pow(z / 6.2, 2.2))) : 1.85 - .25 * Math.pow(-z / 6, 2);
+    const sheer = z => 1.25 + .5 * Math.pow(Math.max(0, z) / 6, 2) - .1 * Math.max(0, -z) / 6, keel = z => -1.1 + .6 * Math.pow(Math.max(0, z) / 6.2, 3);
+    for (let i = 0; i <= n; i++) {
+      const z = -6 + 12.15 * i / n, a = Math.max(.02, half(z)), y0 = keel(z), y1 = sheer(z);
+      rings.push(superRing(0, (y0 + y1) / 2, a, (y1 - y0) / 2, z, m, 3, t => .35 + .65 * Math.pow(Math.min(1, t * 1.6), .7)));
+    }
+    K.put(loft(rings, p => p[1] < 0 ? '#a3352b' : p[1] < .14 ? '#f2efe6' : p[1] > 1.08 ? '#f2efe6' : TINT), null, 'metal');
+    K.put(rbox(3.2, .08, 9.4, .04, 1), '#b7ab92', 'plank', {at: [0, 1.0, -.6]});
+    K.put(rbox(2.3, 1.9, 3.0, .1, lite ? 1 : 3), '#f2efe6', 'metal', {at: [0, 1.95, -1.2]});
+    K.put(rbox(2.34, .55, 2.6, .04, 1), '#25323a', 'metal', {at: [0, 2.45, -1.15]});
+    K.put(rbox(2.5, .12, 3.3, .04, 1), TINT, 'metal', {at: [0, 2.96, -1.2]});
+    K.put(tube([[0, 3, -.6], [0, 8.2, -.4]], .07, s_(8)), '#d9d6cc', 'metal');
+    K.put(tube([[-1.4, 6.6, -.45], [1.4, 6.6, -.45]], .04, s_(6)), '#d9d6cc', 'metal');
+    K.put(tube([[0, 7.5, -.42], [0, 1.4, 5.6]], .012, 4, false), '#3a3c3b', 'metal');
+    K.put(tube([[0, 7.5, -.42], [0, 1.4, -5.6]], .012, 4, false), '#3a3c3b', 'metal');
+    if (!lite) for (const sg of [-1, 1]) {
+      const pts = []; for (let z = -5.6; z <= 5.4; z += .4) pts.push([sg * Math.max(.05, half(z) - .08), sheer(z) + .55, z]);
+      K.put(tube(pts, .025, 5, false), '#d9d6cc', 'metal');
+      for (let z = -5.2; z <= 5; z += 1.2) K.put(tube([[sg * Math.max(.05, half(z) - .08), sheer(z), z], [sg * Math.max(.05, half(z) - .08), sheer(z) + .55, z]], .02, 4, false), '#d9d6cc', 'metal');
+      for (const z of [-3.5, -.5, 2.5]) K.put(torus(.3, .1, 14, 6), '#1e1f20', 'fabric', {at: [sg * (half(z) + .08), .45, z], m: ry(Math.PI / 2)});
+    }
+    K.put(blob(1, .4, 1.2, s_(14), 6), '#2f6a4a', 'fabric', {at: [.3, 1.35, -4.4]});
+    if (o.lamps) for (const sg of [-1, 1]) for (let k = 0; k < (lite ? 4 : 9); k++) {
+      const z = -4.4 + k * (lite ? 2.4 : 1.1);
+      K.put(blob(.16, .2, .16, s_(10), 6), '#fdf6dc', 'lamp', {at: [sg * .9, 3.6, z]});
+    }
+    if (o.lamps) for (const sg of [-1, 1]) K.put(tube([[sg * .9, 3.82, -4.6], [sg * .9, 3.82, 4.6]], .015, 4, false), '#3a3c3b', 'metal');
+    K.put(rbox(.8, .3, .02, .01, 1), '#f2efe6', 'metal', {at: [0, .7, -6.02]});
+  }};
+
+  // A wind turbine about 100 m tall: a tapered tower, a nacelle, a hub and three blades.
+  models.windTurbine = {color: '#eef0ee', far: 2000, build(K, lite) {
+    const s_ = lod(lite), H = 68;
+    K.put(lathe([[0, 0], [2.3, 0], [2.3, .6], [2.1, 1], [1.35, H], [0, H]], s_(28)), TINT, 'metal');
+    K.put(rbox(3.2, 3.4, 9, .8, lite ? 1 : 3), TINT, 'metal', {at: [0, H + 1.6, -1.6]});
+    K.put(blob(1.4, 1.4, 2.2, s_(18), 10, ([x, y, z]) => [x, y, z > 0 ? z * 1.3 : z * .4]), TINT, 'metal', {at: [0, H + 1.6, 3.2]});
+    for (let k = 0; k < 3; k++) {
+      const a = k / 3 * TAU + .4, L = 40, seg = lite ? 4 : 10, P = [], I = [];
+      for (let i = 0; i <= seg; i++) {
+        const r = 1.2 + (L - 1.2) * i / seg, w = 1.7 * (1 - .75 * i / seg) * (i === 0 ? .7 : 1), t = .25 * (1 - .6 * i / seg), tw = .5 * (1 - i / seg);
+        for (const [u, v] of [[-w * .35, 0], [0, t], [w * .65, 0], [0, -t * .6]]) {
+          const lx = u * Math.cos(tw) - v * Math.sin(tw), lz = u * Math.sin(tw) + v * Math.cos(tw);
+          P.push([Math.cos(a) * r - Math.sin(a) * lx, Math.sin(a) * r + Math.cos(a) * lx, lz]);
+        }
+      }
+      for (let i = 0; i < seg; i++) for (let j = 0; j < 4; j++) { const p = i * 4 + j, q = i * 4 + (j + 1) % 4; I.push(p, q, q + 4, p, q + 4, p + 4); }
+      K.put(orientOut(smooth({P, N: [], I})), TINT, 'metal', {at: [0, H + 1.6, 3.6]});
+    }
+  }};
+
   // ---------- Placing ----------
 
   // Draw model `name` at (x, z) facing heading. o.color tints it; o.w/d/h/r size it; o.y lifts it.
@@ -717,7 +772,7 @@
   function place(api, name, x, z, heading = 0, o = {}) {
     const m = models[name];
     if (!m) throw Error('Unknown model ' + name);
-    const size = ['w', 'd', 'h', 'r', 's', 'legs', 'taxi'].filter(k => o[k] !== undefined).map(k => k + o[k]).join(','), key = name + (size ? ':' + size : '');
+    const size = ['w', 'd', 'h', 'r', 's', 'legs', 'taxi', 'lamps'].filter(k => o[k] !== undefined).map(k => k + o[k]).join(','), key = name + (size ? ':' + size : '');
     const color = o.color || m.color, lean = name === 'bicycle' ? rz(.07) : null;
     const inside = api.capturing?.();
     if (inside) {
@@ -726,7 +781,7 @@
       return;
     }
     if (api.model && api.instance) {
-      api.model(key, lite => m.build(kit(api, {proto: true, m: lean}), lite, o), {near: o.near, far: o.far});
+      api.model(key, lite => m.build(kit(api, {proto: true, m: lean}), lite, o), {near: o.near || m.near, far: o.far || m.far});
       api.instance(key, x, o.y || 0, z, heading, color, o.roof);
     } else m.build(kit(api, {x, y: o.y, z, ry: heading, m: lean, color, roof: o.roof}), false, o);
     const foot = m.foot || (o.w ? [o.w, o.d, o.h] : o.r ? [o.r * 1.6, o.r * 1.6, .76] : null);
