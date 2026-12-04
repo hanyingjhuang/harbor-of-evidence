@@ -2,6 +2,8 @@
 
 A free, browser-based 3D investigation game in Traditional Chinese about how cancer research reasons from evidence.
 
+**Play it in the browser: https://hanyingjhuang.github.io/harbor-of-evidence/**
+
 You arrive in 汐尾村, a fishing village that a news report has labeled a "cancer village." The villagers keep their own daily routines, and you can talk to any of them freely. You hear gossip, half-remembered facts and plain mistakes, and in time households start asking for your help. Two retired professors live at opposite ends of the back road and have not spoken in forty years: 朱教授, a geneticist with a wall of pins and red string, and 羊教授, an epidemiologist who counts everything and keeps a goat. What you say to the villagers decides which professor you end up working with. Together you gather the pieces, choose which experiments to look into, and work out the molecular mechanism, or decide how far the evidence can go. Each household's story retells a published cancer study, and every fact links to its PubMed source. Choices cannot be undone, so each playthrough unfolds and ends differently.
 
 ## Run locally
