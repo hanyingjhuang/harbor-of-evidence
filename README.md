@@ -32,6 +32,7 @@ Walk by clicking the ground or with WASD and the arrow keys. Click a person to t
   - a wrong answer, with its own consequences.
 
   Afterwards the debrief shows the study's own conclusion and its sources.
+- **Beyond the village.** The main road crosses a river by a floodgate and a bridge to a small station quarter at the end of a branch line, with a taxi rank, shops, a seafood restaurant and a park. To the east it runs between rice paddies, a lotus pond, a brick farmhouse and fish ponds. Around the village you can also cast divination blocks at the temple, draw a fortune stick, buy a drink, feed the fish or rake the drying rice; these small things carry no case content.
 - **Time and weather.** The village keeps a clock. Villagers and passers-by follow their own day, shops open and close, the sun crosses the sky, and lamps and windows light up after dark. Each day draws its own weather: clear, hazy, overcast or drizzly.
 - **The village meeting.** After several households have answers, the village chief asks you to speak at a public meeting about whether 汐尾村 really is a cancer village.
 
@@ -45,7 +46,7 @@ Walk by clicking the ground or with WASD and the arrow keys. Click a person to t
 | `village-case-*.js` | One household story per original case |
 | `village-map.js`, `village-build.js` | The village layout and its 3D construction |
 | `village-sky.js` | Daylight, night and daily weather from the village clock |
-| `world.js`, `harbor-*.js` | Renderer, people, boats, animals and software fallback |
+| `world.js`, `harbor-*.js` | Renderer, surface patterns, people, boats, animals and software fallback |
 | `game.js` | Clock, conversations, notebook, saving |
 | `tools/playthrough.js` | Offline checker for the conversation graph |
 

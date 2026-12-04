@@ -87,7 +87,33 @@ const extras = [
   {name:'釣魚的年輕人', form:'man', years:33, cut:'swept', pace:.75, hours:[6, 10.5], period:150,
    route:[[5.4, 47.5], [5.6, 48.5]], action:'look', lines:['「噓，魚快上鉤了。」']},
   {name:'巡田水的阿伯', form:'man', years:69, cut:'crop', pace:.8, hours:[6, 10], period:60,
-   route:[[64, -25.8], [69, -12], [62.4, -5]], action:'inspect', lines:['「水夠了，再多稻子會爛根。」']}
+   route:[[64, -25.8], [69, -12], [62.4, -5]], action:'inspect', lines:['「水夠了，再多稻子會爛根。」']},
+  // Beyond the river: the station quarter.
+  {name:'下車的高中生', form:'man', years:17, cut:'swept', pace:1.2, hours:[7, 8.6], period:40,
+   route:[[-127, 0], [-112, 5], [-94, 5.4], [-70, 6.8], [-20, 9.4], [-94, 8.6], [-118, 8]], lines:['「火車又誤點五分鐘。」', '「我要趕早自習，先走了！」']},
+  {name:'下車的高中生', form:'man', years:17, cut:'swept', pace:1.2, hours:[16.4, 18], period:40, alias:true,
+   route:[[-20, 9.4], [-70, 6.8], [-94, 5.4], [-112, 5], [-127, 0]], lines:['「補習班在鎮上，要坐火車去。」']},
+  {name:'候車的阿婆', form:'woman', years:74, cut:'bob', pace:.6, hours:[6.5, 18], period:600,
+   route:[[-131.6, 3.4]], action:'idle', lines:['「下一班要等四十分鐘，坐著等就好。」', '「我去鎮上看孫子。」']},
+  {name:'計程車司機', form:'man', years:58, cut:'crop', pace:.7, hours:[6.5, 21], period:70,
+   route:[[-115.6, -.8], [-115.6, 4.8], [-119.4, 5]], action:'idle', lines:['「要坐車嗎？去鎮上跳表的。」', '「火車來了才有客人。」']},
+  {name:'檳榔攤的阿美', form:'woman', years:41, cut:'tied', pace:.8, hours:[7, 22], period:600,
+   route:[[-109.9, 12.6]], action:'idle', lines:['「要不要來一包？」', '「不吃也沒關係，坐一下啦。」']},
+  {name:'海產店老闆', form:'man', years:52, cut:'crop', pace:.8, hours:[10.5, 21], period:60,
+   route:[[-124, 16.6], [-126.6, 16.3]], action:'inspect', lines:['「今天的花枝很新鮮，晚上來吃。」', '「魚是早上港口拍來的。」']},
+  {name:'打太極的阿公', form:'man', years:79, cut:'crop', pace:.5, hours:[6, 8.4], period:600,
+   route:[[-121, -43]], action:'idle', lines:['「慢慢來，呼吸跟著動作。」']},
+  {name:'打太極的阿嬤', form:'woman', years:76, cut:'bob', pace:.5, hours:[6, 8.4], period:600,
+   route:[[-119.6, -43.6]], action:'idle', lines:['「每天早上都來，三十年了。」']},
+  {name:'坐火車來的觀光客', form:'woman', years:29, cut:'bob', pace:.85, hours:[9.5, 16.5], period:60,
+   route:[[-125, 2], [-118, 8.6], [-94, 8.6], [-60, 9.4], [-20, 9.4], [-60, 1.2], [-94, 3.4], [-120.2, 3.6]], lines:['「請問老街往哪邊走？」', '「這座橋拍起來好漂亮。」']},
+  // East of the ditch: the farm and the fish ponds.
+  {name:'顧田的阿伯', form:'man', years:68, cut:'crop', pace:.8, hours:[5.5, 11], period:80,
+   route:[[93, 0], [93, -36.6], [104, -37.2], [114, -37.2], [93, -37.2], [93, -62], [93, 0]], action:'look', lines:['「水要顧好，稻子才會漂亮。」', '「今年雨水還可以。」']},
+  {name:'曬穀的吳阿嬸', form:'woman', years:61, cut:'bob', pace:.7, hours:[8, 16.5], period:50,
+   route:[[127.5, -13.2], [125.2, -16], [129.8, -16], [127.5, -25.6]], action:'inspect', lines:['「穀子要翻，不然會悶壞。」', '「午後如果下雨就慘了。」']},
+  {name:'餵魚的少年', form:'man', years:22, cut:'swept', pace:1, hours:[7, 17.5], period:45,
+   route:[[110, 18], [110, 11.6], [133, 11.6], [133.4, 15]], action:'inspect', lines:['「飼料一天撒兩次。」', '「水車不能停，魚會缺氧。」']}
 ];
 for (const e of extras) if (!e.alias) window.harborFigureCast?.set(e.name, {form:e.form, years:e.years, cut:e.cut});
 // A passer-by's target changes every `period` game minutes along their route; outside their hours they are indoors.
@@ -298,6 +324,52 @@ function item(it, said, done) {
   }));
   if (!opts.length) button(how.done, close, 'choice soft');
 }
+// ---- Things to do around the village ----
+// Small interactions with no case content. Each has its own action, pose and sound, and some turn out
+// differently each time.
+const roll = list => list[Math.floor(Math.random() * list.length)];
+const things = {
+  blocks:{verb:'擲筊', name:'筊杯', pose:'inspect', sound:'blocks', again:'再擲一次', done:'把筊杯放回桌上', say:() => roll([
+    '一正一反，是聖筊。旁邊的志工說：「媽祖答應你了。」', '一正一反，是聖筊。你心裡踏實了一點。',
+    '兩面都朝上，是笑筊。媽祖笑而不答，可以再問一次。', '兩面都朝下，是陰筊。媽祖不同意，換個問法吧。'])},
+  lots:{verb:'抽籤', name:'籤筒', pose:'inspect', sound:'blocks', again:'再抽一支', done:'把籤放回籤筒', say:() => roll([
+    '第七籤，上籤：「守得雲開見月明。」', '第十二籤，中籤：「凡事慢慢來，急不得。」', '第五籤，中籤：「行到水窮處，坐看雲起時。」',
+    '第三十籤，中平：「平平順順，莫問前程。」', '第四十五籤，下籤：「且守舊業待時來。」'])},
+  incense:{verb:'上香', name:'廟口的香爐', pose:'inspect', sound:'inspect', done:'退後一步', say:'你點了三炷香，對著廟門拜了三拜，把香插進爐裡。煙慢慢往上飄。'},
+  drink:{verb:'買一罐飲料', name:'自動販賣機', pose:'inspect', sound:'can', again:'再買一罐', done:'收起來', say:() => roll([
+    '匡啷一聲，一罐冰涼的冬瓜茶掉了出來。', '你按了檸檬紅茶，罐子冰得手指發麻。', '礦泉水賣完了，你改買了一罐麥茶。',
+    '機器吃了你的硬幣，什麼也沒掉出來。你拍了拍它，一罐汽水滾了出來。'])},
+  notices:{verb:'看公告', name:'社區公告欄', pose:'look', sound:'paper', done:'退後一步', say:'「資源回收：每週二、五早上，垃圾車停在廟口。」「長青班：週三上午在活動中心唱卡拉OK。」「颱風季節快到了，請檢查門窗和水溝。」'},
+  fish:{verb:'餵魚', name:'魚塭邊的飼料桶', pose:'inspect', sound:'splash', again:'再撒一把', done:'蓋上飼料桶', say:() => roll([
+    '你撒了一把飼料，水面一下子翻騰起來，幾十張嘴搶著吃。', '飼料一落水，魚從四面八方游過來，水花濺到你的鞋子上。'])},
+  catch:{verb:'看漁獲', name:'保麗龍箱', pose:'inspect', sound:'item', done:'謝謝阿伯', say:'碎冰上躺著白帶魚、透抽，還有幾尾紅目鰱。旁邊的阿伯說：「早上剛拍的，新鮮啦。」'},
+  fruit:{verb:'挑水果', name:'水果攤', pose:'inspect', sound:'item', again:'再挑一樣', done:'謝謝老闆娘', say:() => roll([
+    '老闆娘塞給你一片試吃的芭樂，又脆又甜。', '你挑了兩顆蓮霧，老闆娘說：「這個甜，不甜我送你。」', '香蕉今天特價，老闆娘幫你挑了一串熟得剛好的。'])},
+  timetable:{verb:'看時刻表', name:'車站時刻表', pose:'look', sound:'paper', done:'退後一步', say:'往鎮上的區間車，大約四十分鐘一班，末班車晚上九點多。旁邊的路線圖上，汐尾是最後一站。'},
+  betel:{verb:'看檳榔攤', name:'阿美檳榔', pose:'look', sound:'inspect', done:'走開', say:'玻璃櫃裡排著一包包檳榔、香菸和提神飲料。霓虹燈管一閃一閃，到了晚上整條街都看得到。'},
+  tanks:{verb:'看水族箱', name:'海產店的水族箱', pose:'look', sound:'splash', done:'退後一步', say:'石斑和沙蝦在水箱裡慢慢游，白板上寫著「時價」。'},
+  river:{verb:'看河', name:'汐尾溪', pose:'look', sound:'splash', done:'離開橋邊', say:() => roll([
+    '河水慢慢流向海口，幾隻白鷺鷥站在淺灘上找魚。', '漲潮了，海水倒灌進河口，水面映著橋的影子。', '橋欄杆上漆著紅白相間的水位刻度，今天的水離它還遠。'])},
+  busstop:{verb:'看站牌', name:'公車站牌', pose:'look', sound:'paper', done:'退後一步', say:'「汐尾車站──鎮上」，一天六班。站牌下貼著一張尋狗啟事。'},
+  exercise:{verb:'轉一轉', name:'公園的健身器材', pose:'inspect', sound:'inspect', done:'停下來', say:'你抓著把手轉了幾圈，肩膀鬆多了。'},
+  rice:{verb:'翻穀', name:'曬穀場', pose:'inspect', sound:'item', again:'再翻一次', done:'把木耙放回去', say:() => roll([
+    '你用木耙把穀子推成一條一條，好讓太陽曬到底下。', '穀子沙沙作響，底下一層還有點濕。'])},
+  shrine:{verb:'拜土地公', name:'田邊的土地公廟', pose:'inspect', sound:'inspect', done:'退後一步', say:'你雙手合十拜了拜。小香爐裡的香還在冒煙，供桌上放著兩顆橘子。'},
+  lotus:{verb:'看荷花', name:'荷花池', pose:'look', sound:'splash', done:'離開池邊', say:() => roll([
+    '粉紅色的荷花開了幾朵，葉子上滾著水珠。', '一隻青蛙從荷葉上撲通跳進水裡。'])},
+  aerator:{verb:'看水車', name:'魚塭的水車', pose:'look', sound:'splash', done:'離開', say:'水車打起白色的水花，嘩啦嘩啦響個不停，把空氣打進水裡。'}
+};
+function doThing(key) {
+  const t = things[key];
+  if (!t) return;
+  talker = -1;
+  show('<small>' + esc(t.verb) + '</small><h2>' + esc(t.name) + '</h2><p class="answer">' + esc(typeof t.say === 'function' ? t.say() : t.say) + '</p>', false);
+  engine?.holdPose?.(t.pose);
+  window.questAudio?.play(t.sound);
+  if (t.again) button(t.again, () => doThing(key));
+  button(t.done, close, 'choice soft');
+}
+window.villageThing = doThing;
 function visit(i) {
   if (i >= people.length + placed.length) return passerby(i - people.length - placed.length);
   if (i < people.length) return converse(i);
@@ -458,7 +530,7 @@ function drawMap() {
   const me = engine?.where?.(); if (!me || !mini) return;
   const dpr = window.devicePixelRatio || 1, size = mini.clientWidth || 160, px = Math.round(size * dpr);
   if (mini.width !== px) { mini.width = mini.height = px; }
-  if (!mapTried && engine.mapImage) { mapTried = true; mapArt = engine.mapImage(1024); }
+  if (!mapTried && engine.mapImage) { mapTried = true; mapArt = engine.mapImage(2048); }
   const c = mini.getContext('2d'), B = L.bounds, k = px / mapView;
   const sx = x => px / 2 + (x - me.x) * k, sy = z => px / 2 + (z - me.z) * k;
   c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#5c8d99'; c.fillRect(0, 0, px, px);

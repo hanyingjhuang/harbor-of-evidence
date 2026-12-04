@@ -3,7 +3,7 @@
 (function(root){
 'use strict';
 const P=Math.PI,E=P/2,W=-P/2,N=P,S=0;
-const bounds={x0:-82,x1:82,z0:-76,z1:62};
+const bounds={x0:-142,x1:142,z0:-76,z1:62};
 
 // Buildings. front is the side that faces its street or yard: n, s, e or w.
 // arcade is the depth of the covered walkway (騎樓) inside the footprint.
@@ -115,12 +115,25 @@ const animals=[
   {species:'gull',x:-8,z:38,flying:true},{species:'gull',x:12,z:44,flying:true},
   {species:'sparrow',x:-1.2,z:-2.2},{species:'sparrow',x:-21.5,z:-27},
   {species:'butterfly',x:55,z:-37.6},{species:'butterfly',x:26,z:-54.5},
-  {species:'cat',x:22.6,z:-56.4,extent:.1,scale:.85}
+  {species:'cat',x:22.6,z:-56.4,extent:.1,scale:.85},
+  // 院長, 羊教授's goat, tethered to a stake by his gate.
+  {species:'goat',x:-24,z:-53.6,tether:{x:-25.6,z:-53.1,length:1.6}},
+  // Beyond the old edge: egrets in the new paddies and along the river, 吳家's hens and dog,
+  // a cat that sleeps by the station, sparrows in the square, gulls at the river mouth.
+  {species:'egret',x:101,z:-60},{species:'egret',x:111,z:-25},{species:'egret',x:132,z:-66},{species:'egret',x:-110.2,z:-30,extent:.4},
+  {species:'chicken',x:127,z:-22},{species:'chicken',x:128.5,z:-20},{species:'chicken',x:122.6,z:-38.6},
+  {species:'dog',x:126,z:-14.5,extent:.4},
+  {species:'cat',x:-127.4,z:-1.4,extent:.15,scale:.9},
+  {species:'sparrow',x:-119,z:-8},{species:'sparrow',x:-126,z:-43},
+  {species:'gull',x:-118,z:25.6},{species:'gull',x:-120,z:30,flying:true},
+  {species:'butterfly',x:-122,z:-38},{species:'butterfly',x:130,z:-43}
 ];
 // Vehicles on the main street: eastbound in the south lane, westbound in the north lane.
 root.villageTraffic=[
-  {kind:'scooter',color:'#8f1f24',z:4.1,dir:1,speed:7.5},{kind:'scooter',color:'#d8d4c8',z:7.9,dir:-1,speed:6.8},
-  {kind:'truck',color:'#2f5f9e',z:4.3,dir:1,speed:5.6},{kind:'scooter',color:'#2d4a68',z:7.8,dir:-1,speed:8.2},
+  // They come in from the station square in the west and leave at the farm road's end in the east.
+  {kind:'scooter',color:'#8f1f24',z:4.1,dir:1,speed:7.5,from:-111,to:138},{kind:'scooter',color:'#d8d4c8',z:7.9,dir:-1,speed:6.8,from:-111,to:138},
+  {kind:'truck',color:'#2f5f9e',z:4.3,dir:1,speed:5.6,from:-111,to:138},{kind:'scooter',color:'#2d4a68',z:7.8,dir:-1,speed:8.2,from:-111,to:138},
+  {kind:'truck',color:'#d9d6cc',z:7.7,dir:-1,speed:6.2,from:-111,to:138},{kind:'scooter',color:'#3f8a5a',z:4.1,dir:1,speed:7,from:-111,to:138},
   // A fishing boat working along the coast, well offshore.
   {kind:'boat',z:78,dir:-1,speed:2.4,y:-1,turn:-Math.PI/2,range:170,sea:true,start:40}
 ];

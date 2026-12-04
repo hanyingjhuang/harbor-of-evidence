@@ -243,6 +243,9 @@
       case 'paper':case 'collect':case 'item':rustle(3100,1300,.17,.12*vol,pan,0,.75,.037);rustle(1700,3500,.13,.09*vol,pan,.085,1);break;
       case 'bench':case 'inspect':rustle(2600,800,.056,.094*vol,pan);note(400*k,180*k,.069,.035*vol,pan,.032,'triangle');break;
       case 'talk':rustle(1450,640,.21,.043*vol,pan,0,.7,.06);break;
+      case 'blocks':note(520*k,470*k,.05,.09*vol,pan,0,'triangle');note(470*k,430*k,.05,.07*vol,pan,.17,'triangle');note(500*k,460*k,.04,.05*vol,pan,.29,'triangle');break;
+      case 'can':rustle(420,180,.14,.13*vol,pan,0,1.2,.01);note(1750,1690,.09,.03*vol,pan,.16,'triangle');break;
+      case 'splash':rustle(900,2400,.36,.12*vol,pan,0,1.2,.06);rustle(2600,760,.26,.08*vol,pan,.14,1,.03);break;
       case 'success':note(430,430,.20,.047*vol,pan);note(645,645,.30,.040*vol,pan,.11);break;
       case 'wrong':note(290,284,.14,.047*vol,pan);break;
     }

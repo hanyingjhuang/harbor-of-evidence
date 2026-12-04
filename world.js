@@ -19,9 +19,22 @@ function view(eye,at){
   return new Float32Array([right[0],up[0],back[0],0,right[1],up[1],back[1],0,right[2],up[2],back[2],0,-dot(right,eye),-dot(up,eye),-dot(back,eye),1])
 }
 function perspective(fov,aspect,near,far){const f=1/Math.tan(fov/2);return new Float32Array([f/aspect,0,0,0,0,f,0,0,0,0,(far+near)/(near-far),-1,0,0,2*far*near/(near-far),0])}
+// Axis-aligned bounds of interleaved vertices (11 floats each), widened by `pad`.
+function boundsOf(v,pad=0){const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+ for(let i=0;i<v.length;i+=11)for(let k=0;k<3;k++){const x=v[i+k];if(x<lo[k])lo[k]=x;if(x>hi[k])hi[k]=x}
+ return [lo[0]-pad,lo[1]-pad,lo[2]-pad,hi[0]+pad,hi[1]+pad,hi[2]+pad]}
+// The six clip planes of a view-projection matrix, and whether a box lies at least partly inside them.
+function frustumPlanes(m){const r=k=>[m[k],m[4+k],m[8+k],m[12+k]],w=r(3),out=[];
+ for(let k=0;k<3;k++){const a=r(k);out.push(w.map((x,i)=>x+a[i]),w.map((x,i)=>x-a[i]))}return out}
+function boxInView(planes,b){if(!b)return true;
+ for(const p of planes)if(p[0]*(p[0]>0?b[3]:b[0])+p[1]*(p[1]>0?b[4]:b[1])+p[2]*(p[2]>0?b[5]:b[2])+p[3]<0)return false;return true}
 function ortho(r,near,far){return new Float32Array([1/r,0,0,0,0,1/r,0,0,0,0,-2/(far-near),0,0,0,-(far+near)/(far-near),1])}
 function clip(m,x,y,z){const w=m[3]*x+m[7]*y+m[11]*z+m[15];return [(m[0]*x+m[4]*y+m[8]*z+m[12])/w,(m[1]*x+m[5]*y+m[9]*z+m[13])/w,w]}
-const materials={stone:0,ground:1,wood:2,glass:3,metal:4,leaf:5,water:6,fabric:7,skin:8,prop:9,lamp:10};
+// A fraction after a material's code picks a surface pattern from harbor-patterns.js while keeping
+// that material's shading: brick, wall tile, roof tile and paving are kinds of stone, asphalt, grass and
+// sand kinds of ground, and so on.
+const materials={stone:0,brick:.1,walltile:.2,rooftile:.3,paving:.4,ground:1,asphalt:1.1,grass:1.2,sand:1.3,wood:2,plank:2.1,glass:3,metal:4,corrugated:4.1,
+ leaf:5,water:6,fabric:7,fur:7.2,feather:7.3,hair:7.4,skin:8,prop:9,lamp:10};
 const colors=new Map();
 function rgb(value){
   if(Array.isArray(value))return value;
@@ -58,10 +71,12 @@ const shadowVert=common+`void main(){gl_Position=uVP*position();}`;
 const shadowFrag=`precision highp float;void main(){float z=gl_FragCoord.z;gl_FragColor=vec4(floor(z*255.)/255.,fract(z*255.),0.,1.);}`;
 const frag=`
 precision highp float;
-varying vec3 vP,vN,vC,vLocal;varying float vM;varying vec4 vShadow;varying vec2 vUV;uniform sampler2D uAtlas;uniform int uLabel;
+varying vec3 vP,vN,vC,vLocal;varying float vM;varying vec4 vShadow;varying vec2 vUV;uniform sampler2D uAtlas,uPat0,uPat1,uPat2;uniform int uLabel;uniform float uPatOn;uniform bool uActor;
 uniform vec3 uEye,uSun,uAir,uSunColor,uAmbUp,uAmbDown,uSkyTop,uSkyHor;uniform float uTime,uShadowSize,uFog,uFogStart,uNight,uWet;uniform sampler2D uMap;uniform vec4 uRooms[ROOM_SLOTS],uLamps[12];
 float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+// A pattern value and its change over one texel in each direction, for relief.
+vec3 tap(sampler2D s,vec4 ch,vec2 q){float e=1./512.,h=dot(texture2D(s,q),ch);return vec3(h,dot(texture2D(s,q+vec2(e,0.)),ch)-h,dot(texture2D(s,q+vec2(0.,e)),ch)-h);}
 float lit(vec2 uv,float z){vec2 v=texture2D(uMap,uv).rg;return step(z,v.x+v.y/255.);}
 // Bilinear comparison between the four nearest texels, so shadow edges are smooth rather than stepped.
 float lit4(vec2 uv,float z){vec2 t=uv*uShadowSize-.5,f=fract(t),b=(floor(t)+.5)/uShadowSize;float d=1./uShadowSize;
@@ -143,6 +158,37 @@ void main(){
   float thread=1.-smoothstep(.45,2.25,length(uEye-vP));
   base*=.97+.055*(dye-.5)+thread*.056*weave;rough=.90+.06*dye;
  }else if(m<9.5){rough=.59;}else{rough=.4;}
+ // Surface patterns. Built surfaces project the pattern onto their dominant plane in model space, so it
+ // stays put on swaying trees; people and animals use their own body coordinates and get no relief.
+ if(uPatOn>.5&&m<7.5&&!(m>2.5&&m<3.5)&&!(m>5.5&&m<6.5)){
+   vec3 an=abs(n);bool up=an.y>.72,side=an.x>.65&&!up;
+   vec2 st=up?vLocal.xz:(side?vLocal.zy:vLocal.xy);
+   vec3 U=side?vec3(0.,0.,1.):vec3(1.,0.,0.),V=up?vec3(0.,0.,1.):vec3(0.,1.,0.);
+   float sgn=up?sign(n.y):(side?sign(n.x):sign(n.z));
+   // Roof coverings and corrugated sheets run their ridges down the slope.
+   bool zs=an.z>an.x;vec2 ro=vec2(zs?vLocal.x:vLocal.z,up?(zs?vLocal.z:vLocal.x):vLocal.y);
+   vec3 RU=zs?vec3(1.,0.,0.):vec3(0.,0.,1.),RV=up?(zs?vec3(0.,0.,1.):vec3(1.,0.,0.)):vec3(0.,1.,0.);
+   vec2 body=vLocal.xy+vLocal.z*vec2(.31,.61);
+   float dEye=length(uEye-vP),near=1.-smoothstep(4.,36.,dEye);vec2 g=vec2(0.);vec3 k;
+   if(m<.05&&!uActor){k=tap(uPat0,vec4(0.,0.,0.,1.),st/2.6);base*=.86+.3*k.x;g=k.yz*.7;}
+   else if(m>.05&&m<.15){k=tap(uPat0,vec4(1.,0.,0.,0.),st/vec2(.96,.56));float mortar=1.-smoothstep(.13,.24,k.x);
+     base=mix(base*(.66+.5*k.x),vec3(.40,.385,.36),mortar*.85);rough=mix(rough,.92,mortar);g=k.yz*2.6;}
+   else if(m>.15&&m<.25){k=tap(uPat0,vec4(1.,0.,0.,0.),st/vec2(.96,.56));float grout=1.-smoothstep(.13,.24,k.x);
+     base=mix(base*(.9+.22*k.x),base*.5+vec3(.07),grout*.9);rough=mix(.3,.86,grout);metal=.04;g=k.yz*1.7;}
+   else if(m>.25&&m<.35){k=tap(uPat0,vec4(0.,0.,1.,0.),ro/vec2(1.6,1.4));base*=.42+.9*k.x;g=k.yz*3.2;U=RU;V=RV;sgn=1.;}
+   else if(m>.35&&m<.45){k=tap(uPat0,vec4(0.,1.,0.,0.),st/1.6);float grout=1.-smoothstep(.17,.28,k.x);
+     base=mix(base*(.76+.42*k.x),base*.55,grout);g=k.yz*1.6;}
+   else if(m>1.05&&m<1.15){k=tap(uPat1,vec4(1.,0.,0.,0.),st/2.4);base*=.58+.8*k.x;g=k.yz*.9;}
+   else if(m>1.15&&m<1.25){k=tap(uPat1,vec4(0.,1.,0.,0.),st/1.3);base=mix(base*vec3(.86,.8,.72)*.8,base*vec3(.9,1.1,.72)*1.12,k.x);g=k.yz*1.3;}
+   else if(m>1.25&&m<1.35){k=tap(uPat1,vec4(0.,0.,1.,0.),st/1.8);base*=.8+.38*k.x;g=k.yz*1.4;}
+   else if(m>2.05&&m<2.15){k=tap(uPat1,vec4(0.,0.,0.,1.),st/vec2(.8,1.8));base*=.62+.58*k.x;g=k.yz*1.6;}
+   else if(m>4.05&&m<4.15){k=tap(uPat2,vec4(1.,0.,0.,0.),ro/1.2);base*=.55+.6*k.x;g=k.yz*4.;U=RU;V=RV;sgn=1.;}
+   else if(m>4.95&&m<5.5){k=tap(uPat2,vec4(0.,0.,0.,1.),(uActor?body:st)/.9);base*=.4+.95*k.x;g=k.yz*1.2;}
+   else if(m>7.15&&m<7.25){k=tap(uPat2,vec4(0.,1.,0.,0.),body/.14);base*=.68+.58*k.x;}
+   else if(m>7.25&&m<7.35){k=tap(uPat2,vec4(0.,0.,1.,0.),body/.16);base*=.6+.62*k.x;}
+   else if(m>7.35&&m<7.45){k=tap(uPat2,vec4(0.,1.,0.,0.),body/vec2(.05,.3));base*=.64+.6*k.x;}
+   if(!uActor&&near>0.)n=normalize(n-(g.x*U+g.y*V)*sgn*near);
+ }
  // Painted lettering takes its color from the sign texture.
  if(uLabel>0){base=pow(max(texture2D(uAtlas,vUV).rgb,vec3(.009)),vec3(2.15));rough=.62;metal=0.;}
  // Rain leaves the ground and paving dark and glossy, pooling in low patches.
@@ -590,7 +636,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  window.buildVillage({...writer,items:actors,
    seat:(x,z,heading=0,y=.48)=>seats.push({x,z,heading,y}),
    climb:(bx,bz,tx,tz,ty,by=0)=>climbs.push({low:{x:bx,z:bz,y:by},high:{x:tx,z:tz,y:ty}}),
-   secret:(id,x,z,activate)=>secrets.set(id,{x,z,activate}),beginObject:i=>objectId=i,endObject:()=>objectId=-1,room:(id,minX,maxX,minZ,maxZ)=>rooms.push({id,minX,maxX,minZ,maxZ}),
+   secret:(id,x,z,activate,verb)=>secrets.set(id,{x,z,activate,verb}),beginObject:i=>objectId=i,endObject:()=>objectId=-1,room:(id,minX,maxX,minZ,maxZ)=>rooms.push({id,minX,maxX,minZ,maxZ}),
    spawn:(x,z)=>{player.x=track.x=x;player.z=track.z=z},
    // An invisible low barrier, e.g. along a quay edge, that stops walking without hiding the view.
    block:(x,z,w,d,ry=0,h=1.2)=>colliders.push({x,z,objectId:-1,bottom:0,top:h,w:w/2,d:d/2,ca:Math.cos(ry),sa:Math.sin(ry),radius:Math.hypot(w,d)/2}),
@@ -610,7 +656,15 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    main=program(gl,vert,frag.replaceAll('ROOM_SLOTS',String(activeRooms.length)));depthProgram=program(gl,shadowVert,shadowFrag);sky=program(gl,skyVert,skyFrag);rain=program(gl,rainVert,rainFrag);puff=program(gl,puffVert,puffFrag);
    resources.programs.push(main.p,depthProgram.p,sky.p,rain.p,puff.p);
  }
- const meshes=[];for(const [key,values] of staticData){const [roof,type,id,deform]=key.split('|');const m={...buf(values,+id>=0),roof,type,wind:deform==='wind',objectId:+id};meshes.push(m);if(+id>=0){if(!objects.has(+id))objects.set(+id,[]);objects.get(+id).push(m.surface)}}staticData.clear();
+ // Static geometry is cut into 32 m squares by triangle center, each with its own bounding box, so the
+ // camera and the sun only draw the squares they can see.
+ const meshes=[];for(const [key,values] of staticData){const [roof,type,id,deform]=key.split('|'),info={roof,type,wind:deform==='wind',objectId:+id};
+   if(+id>=0){const m={...buf(values,true),...info,box:boundsOf(values)};meshes.push(m);if(!objects.has(+id))objects.set(+id,[]);objects.get(+id).push(m.surface);continue}
+   const parts=new Map();
+   for(let t=0;t<values.length;t+=33){const cx=(values[t]+values[t+11]+values[t+22])/3,cz=(values[t+2]+values[t+13]+values[t+24])/3,k=Math.floor(cx/32)+','+Math.floor(cz/32);
+     let part=parts.get(k);if(!part)parts.set(k,part=[]);for(let j=0;j<33;j++)part.push(values[t+j])}
+   for(const part of parts.values())meshes.push({...buf(part),...info,box:boundsOf(part,info.wind?.6:0)});
+ }staticData.clear();
  const labelMeshes=makeLabels(labels);
  const actorMeshes=actors.map(a=>a.type==='item'?null:buf(actorGeometry(a.index,false,a.name,caseId),true)),playerMesh=buf(actorGeometry(0,true,'調查員',caseId),true);
  const wildlife=window.createHarborWildlife?.(build=>{const geo=[];build(shapeWriter(()=>geo));return buf(geo)},trs,mul,setup);
@@ -630,11 +684,11 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    const hour=(window.villageClockMinutes?.()??600)/60,busy=hour>6.4&&hour<21;
    trafficNow=[];
    for(const v of traffic){
-     const range=v.range||72;
-     if(!v.on){if(busy&&time>v.next){v.on=true;v.x=v.start??(v.dir>0?-range:range);v.start=undefined}else continue}
+     const range=v.range||72,lo=v.from??-range,hi=v.to??range;
+     if(!v.on){if(busy&&time>v.next){v.on=true;v.x=v.start??(v.dir>0?lo:hi);v.start=undefined}else continue}
      const ahead=(player.x-v.x)*v.dir;
      if(v.sea||!(Math.abs(player.z-v.z)<1.3&&ahead>0&&ahead<4.5))v.x+=v.dir*v.speed*dt;
-     if(v.x*v.dir>range){v.on=false;v.next=time+15+((v.x*977+time*31)%1)*(v.sea?120:50);continue}
+     if(v.dir>0?v.x>hi:v.x<lo){v.on=false;v.next=time+15+((v.x*977+time*31)%1)*(v.sea?120:50);continue}
      const rock=v.sea?.035:0,bob=v.sea?Math.sin(time*1.1+v.x*.2)*.12:Math.sin(time*9+v.x)*.008;
      trafficNow.push({mesh:v.mesh,bones:trs(v.x,(v.y||0)+bob,v.z,Math.sin(time*.9)*rock,(v.dir>0?Math.PI/2:-Math.PI/2)+(v.turn||0),Math.sin(time*1.3+1)*rock)});
    }
@@ -661,6 +715,17 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  fb=gl.createFramebuffer();resources.framebuffers.push(fb);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
  const rb=gl.createRenderbuffer();resources.renderbuffers.push(rb);gl.bindRenderbuffer(gl.RENDERBUFFER,rb);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,shadowSize,shadowSize);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,rb);
  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Shadow buffer unavailable');gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+ // Surface patterns stay bound to texture units 2 to 4 for the life of the page. A software
+ // rasterizer skips them, since each one costs three texture reads per pixel.
+ const patternData=!softwareGPU&&window.harborPatterns?.(512);
+ gl.useProgram(main.p);['uPat0','uPat1','uPat2'].forEach((name,k)=>gl.uniform1i(main.u[name],2+k));gl.uniform1f(main.u.uPatOn,patternData?1:0);
+ if(patternData){const an=gl.getExtension('EXT_texture_filter_anisotropic');
+   patternData.forEach((data,k)=>{const t=gl.createTexture();resources.textures.push(t);gl.activeTexture(gl.TEXTURE2+k);gl.bindTexture(gl.TEXTURE_2D,t);
+     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,512,512,0,gl.RGBA,gl.UNSIGNED_BYTE,data);gl.generateMipmap(gl.TEXTURE_2D);
+     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+     for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.REPEAT);
+     if(an)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));});
+   gl.activeTexture(gl.TEXTURE0);}
  }
  let cloudCover=setup.cloudCover??.49;
  let air=rgb(setup.sky||'#b3cbd1').map(c=>.18+.81*c);
@@ -704,9 +769,9 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  function resetAttributes(){for(const a of enabled)gl.disableVertexAttribArray(a);enabled.clear()}
  function sendActor(prog,m,bones,work=0){if(!m)return;gl.uniform1i(prog.u.uActor,1);gl.uniform1i(prog.u.uWind,0);gl.uniform1f(prog.u.uWork,work);gl.uniformMatrix4fv(prog.u.uBones,false,bones);useMesh(prog,m);gl.drawArrays(gl.TRIANGLES,0,m.count)}
  let actorsNow=[],playerNow=null,doorsNow=[];
- function renderMeshes(prog,room,shadowPass){
+ function renderMeshes(prog,room,shadowPass,planes=null){
    gl.uniform1i(prog.u.uActor,0);gl.uniform1f(prog.u.uWork,0);
-   for(const m of meshes){if(m.type==='glass'||m.roof&&m.roof===room||m.objectId>=0&&actors[m.objectId]?.hidden)continue;gl.uniform1i(prog.u.uWind,m.wind?1:0);useMesh(prog,m);gl.drawArrays(gl.TRIANGLES,0,m.count)}
+   for(const m of meshes){if(m.type==='glass'||m.roof&&m.roof===room||m.objectId>=0&&actors[m.objectId]?.hidden||planes&&!boxInView(planes,m.box))continue;gl.uniform1i(prog.u.uWind,m.wind?1:0);useMesh(prog,m);gl.drawArrays(gl.TRIANGLES,0,m.count)}
    if(!shadowPass&&labelMeshes.length&&prog.u.uLabel){
      const loc=prog.a.aUV;gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,atlasTex);gl.uniform1i(prog.u.uAtlas,1);gl.activeTexture(gl.TEXTURE0);
      gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-4);gl.uniform1i(prog.u.uWind,0);
@@ -721,7 +786,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
      for(let i=0;i<doors.length;i++)sendActor(prog,doorMeshes[i],doorsNow[i]);
      gl.uniform1i(prog.u.uActor,0);gl.uniform1i(prog.u.uWind,0);
-     for(const m of meshes){if(m.type!=='glass'||m.roof&&m.roof===room||m.objectId>=0&&actors[m.objectId]?.hidden)continue;useMesh(prog,m);gl.drawArrays(gl.TRIANGLES,0,m.count)}
+     for(const m of meshes){if(m.type!=='glass'||m.roof&&m.roof===room||m.objectId>=0&&actors[m.objectId]?.hidden||planes&&!boxInView(planes,m.box))continue;useMesh(prog,m);gl.drawArrays(gl.TRIANGLES,0,m.count)}
      gl.depthMask(true);gl.disable(gl.BLEND);
    }
  }
@@ -729,7 +794,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    gl.disable(gl.CULL_FACE);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);gl.disable(gl.BLEND);
    if(time-shadowAt>(softwareGPU?.27:0)||previousRoom!==room){
      shadowAt=time;previousRoom=room;aimLight();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,shadowSize,shadowSize);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-     gl.useProgram(depthProgram.p);gl.uniformMatrix4fv(depthProgram.u.uVP,false,lightVP);gl.uniform1f(depthProgram.u.uTime,time);renderMeshes(depthProgram,room,true);resetAttributes();gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+     gl.useProgram(depthProgram.p);gl.uniformMatrix4fv(depthProgram.u.uVP,false,lightVP);gl.uniform1f(depthProgram.u.uTime,time);renderMeshes(depthProgram,room,true,frustumPlanes(lightVP));resetAttributes();gl.bindFramebuffer(gl.FRAMEBUFFER,null)
    }
    readAtmosphere();gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(atm.hor[0],atm.hor[1],atm.hor[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.depthMask(false);gl.disable(gl.DEPTH_TEST);
    gl.useProgram(sky.p);gl.bindBuffer(gl.ARRAY_BUFFER,skyBuffer);gl.enableVertexAttribArray(sky.a.aPosition);gl.vertexAttribPointer(sky.a.aPosition,2,gl.FLOAT,false,0,0);
@@ -737,7 +802,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.useProgram(main.p);gl.uniformMatrix4fv(main.u.uVP,false,vp);gl.uniformMatrix4fv(main.u.uLight,false,lightVP);gl.uniform3fv(main.u.uEye,eye);gl.uniform4fv(main.u.uRooms,roomUniform);gl.uniform3fv(main.u.uSun,sunDir);gl.uniform3fv(main.u.uAir,air);gl.uniform1f(main.u.uTime,time);gl.uniform1f(main.u.uShadowSize,shadowSize);
    gl.uniform3fv(main.u.uSunColor,atm.sunColor);gl.uniform3fv(main.u.uAmbUp,atm.ambUp);gl.uniform3fv(main.u.uAmbDown,atm.ambDown);gl.uniform3fv(main.u.uSkyTop,atm.top);gl.uniform3fv(main.u.uSkyHor,atm.hor);
    gl.uniform1f(main.u.uFog,atm.fog);gl.uniform1f(main.u.uFogStart,atm.fogStart);gl.uniform1f(main.u.uNight,atm.night);gl.uniform1f(main.u.uWet,atm.wet);gl.uniform4fv(main.u.uLamps,lampUniform);
-   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(main.u.uMap,0);renderMeshes(main,room,false);resetAttributes();
+   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(main.u.uMap,0);renderMeshes(main,room,false,frustumPlanes(vp));resetAttributes();
    if(emitters[3]){
      gl.useProgram(puff.p);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
      gl.uniformMatrix4fv(puff.u.uVP,false,vp);gl.uniform4fv(puff.u.uEmit,emitters);gl.uniform1f(puff.u.uTime,time);gl.uniform1f(puff.u.uScale,canvas.height/(2*lens));
@@ -1278,12 +1343,14 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
      const d=doors[i],dist=Math.hypot(player.x-d.x,player.z-d.z);
      if(player.jump.y<1.1&&dist<2.1&&dist<best){best=dist;hit={type:'door',index:i}}
    }
-   if(hit)return hit;
-   const extras=[availableClimb(),availableSeat()].filter(Boolean);
+   // A thing to use wins over a person only when the player stands closer to the thing.
+   let thing=null;
    for(const [id,o] of secrets){
      const d=Math.hypot(o.x-player.x,o.z-player.z);
-     if(d<1.53&&sameRoom(player,o)&&player.jump.y<.85)extras.push({type:'secret',index:id,distance:d})
+     if(d<1.53&&sameRoom(player,o)&&player.jump.y<.85&&(!thing||d<thing.distance))thing={type:'secret',index:id,distance:d}
    }
+   if(hit&&!(thing&&thing.distance<best))return hit;
+   const extras=[availableClimb(),availableSeat(),thing].filter(Boolean);
    const animal=wildlife?.nearest?.(player,roomAt(player.x,player.z),time);
    if(animal)extras.push({type:'animal',index:animal.id,distance:animal.distance});
    return extras.sort((a,b)=>a.distance-b.distance)[0]||null;
@@ -1303,7 +1370,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    if(paused()){hovered=null;canvas.style.cursor='';return}
    if(time-hoverAt>=.12){hovered=pose?null:pickAt(hoverPoint);hoverAt=time}
    const kind=(hovered||near())?.type||'walk';
-   const label=(hovered||near())?.type==='item'?actors[(hovered||near()).index]?.verb||'':'';
+   const h=hovered||near(),label=h?.type==='item'?actors[h.index]?.verb||'':h?.type==='secret'?secrets.get(h.index)?.verb||'':'';
    if(kind+label!==lastHint){lastHint=kind+label;window.harborHint?.(kind,label)}
    canvas.style.cursor=hovered?'pointer':'';
  }
