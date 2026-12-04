@@ -46,7 +46,7 @@ Walk by clicking the ground or with WASD and the arrow keys. Click a person to t
 | `village-case-*.js` | One household story per original case |
 | `village-map.js`, `village-build.js` | The village layout and its 3D construction |
 | `village-sky.js` | Daylight, night and daily weather from the village clock |
-| `world.js`, `harbor-*.js` | Renderer, surface patterns, people, boats, animals and software fallback |
+| `world.js`, `harbor-*.js` | Renderer, surface patterns, detailed furniture and vehicles, people, boats, animals and software fallback |
 | `game.js` | Clock, conversations, notebook, saving |
 | `tools/playthrough.js` | Offline checker for the conversation graph |
 

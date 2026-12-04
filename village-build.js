@@ -102,44 +102,14 @@ window.buildVillage = function buildVillage(api) {
     const f = c + out * .163, mid = (a + b) / 2, ry = axis === 'x' ? (out > 0 ? 0 : Math.PI) : (out > 0 ? Math.PI / 2 : -Math.PI / 2);
     api.label?.({x: axis === 'x' ? mid : f, y: (lo + hi) / 2, z: axis === 'x' ? f : mid, ry, w: b - a - .04, h: hi - lo - .04, lines: text, bg: base, fg: ink, glow: true, roof});
   }
-  function waterTank(x, y, z, roof) {
-    for (const [dx, dz] of [[-.45, -.45], [.45, -.45], [.45, .45], [-.45, .45]]) box(x + dx, y + .45, z + dz, .07, .9, .07, '#59605d', look('metal', {roof}));
-    cone(x, y + 1.55, z, .62, .62, 1.3, pick(['#c9c3b2', '#9fa9ab', '#b9b4a6']), look('metal', {roof, segments: 16}));
-    cone(x, y + 2.27, z, .62, .2, .14, '#a7a294', look('metal', {roof, segments: 16}));
-  }
-  function scooter(x, z, heading, col) {
-    const ry = heading, o = look('metal', {ry});
-    const p = (dx, dz) => [x + Math.cos(ry) * dx + Math.sin(ry) * dz, z - Math.sin(ry) * dx + Math.cos(ry) * dz];
-    const [fx, fz] = p(0, .62), [bx, bz] = p(0, -.55);
-    for (const [wx, wz] of [[fx, fz], [bx, bz]]) box(wx, .24, wz, .1, .46, .46, '#262826', look('fabric', {ry}));
-    box(...[p(0, -.2)].map(([a, b]) => [a, .5, b])[0], .36, .3, 1.05, col, o);
-    box(...[p(0, -.32)].map(([a, b]) => [a, .74, b])[0], .3, .12, .66, '#2b2a28', look('fabric', {ry}));
-    box(...[p(0, .52)].map(([a, b]) => [a, .82, b])[0], .32, .62, .14, col, o);
-    box(...[p(0, .55)].map(([a, b]) => [a, 1.12, b])[0], .62, .05, .05, '#333', o);
-    box(...[p(0, .2)].map(([a, b]) => [a, .32, b])[0], .34, .08, .5, '#3a3a38', o);
-    api.block(x, z, .55, 1.5, ry, .9);
-  }
-  function stool(x, z, col = '#c23d2f', roof) {
-    cone(x, .225, z, .16, .14, .45, col, look('fabric', {segments: 10, roof}));
-    cone(x, .46, z, .15, .15, .03, col, look('fabric', {segments: 10, roof}));
-  }
-  function table(x, z, w, d, h = .76, top = '#c7b89c', legs = '#6f6a60', opt = {}) {
-    slab(x - w / 2, x + w / 2, h - .04, h, z - d / 2, z + d / 2, top, solid(opt.material || 'wood', opt));
-    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) box(x + sx * (w / 2 - .05), (h - .04) / 2, z + sz * (d / 2 - .05), .045, h - .04, .045, legs, look('metal', opt));
-    api.block(x, z, w, d, 0, h);
-  }
-  function roundTable(x, z, r = .45, top = '#d9d1c1') {
-    cone(x, .74, z, r, r, .04, top, look('wood', {segments: 18}));
-    cone(x, .37, z, .04, .04, .72, '#5d5b55', look('metal', {segments: 8}));
-    cone(x, .02, z, .25, .25, .04, '#5d5b55', look('metal', {segments: 12}));
-    api.block(x, z, r * 1.6, r * 1.6, 0, .76);
-  }
-  function chair(x, z, heading, col = '#6b5541', roof) {
-    const ry = heading, o = look('wood', {ry, roof}), c = Math.cos(ry), s = Math.sin(ry);
-    box(x, .45, z, .44, .05, .42, col, o);
-    for (const [dx, dz] of [[-.19, -.18], [.19, -.18], [.19, .18], [-.19, .18]]) box(x + c * dx + s * dz, .22, z - s * dx + c * dz, .04, .44, .04, col, o);
-    box(x - s * .19, .78, z - c * .19, .44, .62, .04, col, o);
-  }
+  const HP = window.harborProps;
+  function waterTank(x, y, z, roof) { HP.place(api, 'waterTank', x, z, 0, {y, roof, color: pick(['#c9c3b2', '#9fa9ab', '#b9b4a6'])}); }
+  // Scooters, stools, tables and chairs are detailed models (harbor-props.js), stored once and placed as copies.
+  function scooter(x, z, heading, col) { HP.place(api, 'scooter', x, z, heading, {color: col}); }
+  function stool(x, z, col = '#c23d2f') { HP.place(api, 'stool', x, z, (x * 7.31 + z * 3.17) % TAU, {color: col}); }
+  function table(x, z, w, d, h = .76, top = '#c7b89c', legs = '#6f6a60') { HP.place(api, 'foldTable', x, z, 0, {w, d, h, color: top, legs}); }
+  function roundTable(x, z, r = .45, top = '#d9d1c1') { HP.place(api, 'cafeTable', x, z, 0, {r, color: top}); }
+  function chair(x, z, heading, col = '#6b5541') { HP.place(api, 'chair', x, z, heading, {color: col}); }
   function shelf(x, z, w, d, h, heading, goods = true, col = '#8b7b63', roof) {
     const ry = heading, c = Math.cos(ry), s = Math.sin(ry);
     box(x, h / 2, z, w, h, d, col, solid('wood', {ry, roof}));
@@ -151,11 +121,11 @@ window.buildVillage = function buildVillage(api) {
     }
   }
   function pot(x, z, s = 1) {
-    cone(x, .18 * s, z, .2 * s, .15 * s, .36 * s, pick(['#9a5a3e', '#6f7b7a', '#b9a58a']), look('stone', {segments: 10}));
-    ellipsoid(x, .48 * s, z, .3 * s, .26 * s, .3 * s, pick(['#4f6b3d', '#5e7a44', '#47633a', '#6c8248']), look('leaf', {segments: 9, wind: true}));
+    HP.place(api, 'pot', x, z, (x * 5.3 + z * 2.9) % TAU, {s, color: pick(['#9a5a3e', '#6f7b7a', '#b9a58a'])});
+    pick(['#4f6b3d', '#5e7a44', '#47633a', '#6c8248']);
   }
-  function crate(x, y, z, col = '#3f78a8') { box(x, y + .15, z, .6, .3, .42, col, look('fabric')); }
-  function foam(x, y, z) { box(x, y + .17, z, .7, .34, .45, '#f0efe9', look('fabric')); }
+  function crate(x, y, z, col = '#3f78a8') { HP.place(api, 'crate', x, z, 0, {y, color: col}); }
+  function foam(x, y, z) { HP.place(api, 'foam', x, z, 0, {y}); }
 
   // ---------- Ground, sea and roads ----------
   // The original village. The world's bounds now reach further; the outskirts are built at the end.
@@ -245,14 +215,12 @@ window.buildVillage = function buildVillage(api) {
       // Life on the facade: air conditioners under windows, potted plants, a laundry pole.
       for (const [a, c] of wins) if (rnd() < .6) {
         const ax = a + rnd() * Math.max(0, c - a - .8);
-        slab(ax, ax + .8, y0 + .25, y0 + .8, ...zs(fz + out * .24, fz + out * .62), pick(['#e7e5de', '#dcdad2', '#ecebe5']), look('metal', {roof}));
-        slab(ax + .08, ax + .5, y0 + .32, y0 + .73, ...zs(fz + out * .62, fz + out * .63), '#5d6061', look('metal', {roof}));
-        slab(ax + .1, ax + .7, y0 + .2, y0 + .25, ...zs(fz + out * .22, fz + out * .6), '#8e908c', look('metal', {roof}));
+        HP.place(api, 'acUnit', ax + .4, fz + out * .4, out > 0 ? 0 : Math.PI, {y: y0 + .25, roof, color: pick(['#e7e5de', '#dcdad2', '#ecebe5'])});
       }
       if (rnd() < .55) for (let k = 0, n = 2 + Math.floor(rnd() * 3); k < n; k++) {
         const px = x0 + .6 + rnd() * (w - 1.2), pz = fz + out * (.18 + rnd() * .12);
-        cone(px, y0 + .27, pz, .13, .1, .3, pick(['#a65a3c', '#8f4f37', '#d9d2c4', '#3f6c8e']), look('stone', {segments: 9, roof}));
-        ellipsoid(px, y0 + .55, pz, .2, .22, .2, pick(['#4f6b3d', '#5e7a44', '#6c8248', '#c2307a']), look('leaf', {segments: 8, wind: true, roof}));
+        HP.place(api, 'pot', px, pz, px * 3.7 % TAU, {y: y0 + .12, s: .72, roof, noFoot: true, color: pick(['#a65a3c', '#8f4f37', '#d9d2c4', '#3f6c8e'])});
+        pick(['#4f6b3d', '#5e7a44', '#6c8248', '#c2307a']);
       }
       if (f === floors - 1 && rnd() < .5) {
         const ly = y0 + 2.55, lz = fz + out * .55;
@@ -1042,11 +1010,8 @@ window.buildVillage = function buildVillage(api) {
     box(-26.7, 1.05, -52.44, .28, .18, .03, '#e9e3d3', look('fabric')); box(-26.7, 1.05, -52.425, .12, .12, .005, '#2b2b2b', look('fabric'));
     slab(-32, -30, .42, .47, -56.7, -56.3, '#7a6046', look('wood')); for (const x of [-31.8, -30.2]) box(x, .21, -56.5, .06, .42, .35, '#4a4a48', look('metal'));
     {
-      // A black bicycle leaning on the wall: two wheels, a frame, a basket.
-      const bx = -33.4, bz = -56.6;
-      for (const dx of [-.55, .55]) rod([bx + dx, .34, bz - .02], [bx + dx, .34, bz + .02], .33, .33, '#1e1e1e', 'fabric', 14);
-      rod([bx - .55, .34, bz], [bx, .6, bz], .02, .02, '#2a2d2e'); rod([bx, .6, bz], [bx + .5, .85, bz], .02, .02, '#2a2d2e'); rod([bx - .1, .9, bz], [bx, .34, bz], .02, .02, '#2a2d2e');
-      box(bx + .62, .95, bz, .3, .2, .28, '#3a3c3e', look('metal')); box(bx - .1, .93, bz, .22, .05, .12, '#2a2a2a', look('fabric'));
+      // A black bicycle on its stand by the wall.
+      HP.place(api, 'bicycle', -33.4, -56.45, Math.PI / 2, {color: '#2a2d2e'});
     }
     for (let r = 0; r < 2; r++) {
       slab(-26.6, -21, .0, .12, -56.4 + r * 1.0, -55.9 + r * 1.0, '#6e5a44', look('ground'));
@@ -1300,15 +1265,11 @@ window.buildVillage = function buildVillage(api) {
   const WB = L.bounds;
   // A parked car facing `h` (0 faces +z), with an optional roof sign.
   function car(x, z, h, col, roofSign) {
-    const c = Math.cos(h), s = Math.sin(h), at = (dx, dz) => [x + c * dx + s * dz, z - s * dx + c * dz];
-    const put = (dx, y, dz, w, hh, d, color, m = 'metal') => { const [a, b] = at(dx, dz); box(a, y, b, w, hh, d, color, look(m, {ry: h})); };
-    put(0, .55, 0, 1.7, .55, 4.3, col); put(0, 1.05, -.2, 1.5, .5, 2.2, col);
-    put(0, 1.08, .92, 1.42, .4, .05, '#8fa3ad', 'glass'); put(0, 1.08, -1.32, 1.42, .38, .05, '#8fa3ad', 'glass');
-    for (const side of [-.76, .76]) put(side, 1.08, -.2, .03, .36, 1.9, '#8fa3ad', 'glass');
-    for (const [dx, dz] of [[-.78, 1.35], [.78, 1.35], [-.78, -1.35], [.78, -1.35]]) { const [a, b] = at(dx, dz); cone(a, .32, b, .32, .32, .22, '#1f1f1f', look('fabric', {segments: 12, rz: Math.PI / 2, ry: h})); }
-    for (const side of [-.6, .6]) { put(side, .68, 2.16, .3, .1, .04, '#fff4d8', 'lamp'); put(side, .7, -2.16, .3, .1, .04, '#c22', 'lamp'); }
-    api.block(x, z, 1.8, 4.4, h, 1.4);
-    if (roofSign) { put(0, 1.42, -.2, .5, .2, .2, '#f4efe2'); const [a, b] = at(0, -.2); for (const side of [-1, 1]) api.label?.({x: a + c * .101 * side, y: 1.42, z: b - s * .101 * side, ry: h + side * Math.PI / 2, w: .48, h: .18, lines: [roofSign], bg: '#f4efe2', fg: '#1d1d1d'}); }
+    HP.place(api, 'car', x, z, h, {color: col, taxi: roofSign ? 1 : undefined});
+    if (!roofSign) return;
+    // Lettering on the front and back of the roof light (local z -.2, .2 deep).
+    const c = Math.cos(h), s = Math.sin(h);
+    for (const side of [-1, 1]) { const dz = -.2 + side * .102; api.label?.({x: x + s * dz, y: 1.55, z: z + c * dz, ry: side > 0 ? h : h + Math.PI, w: .44, h: .15, lines: [roofSign], bg: '#f4efe2', fg: '#1d1d1d'}); }
   }
   // A two-sided gable roof over a rectangle; `alongX` runs the ridge along x.
   function gableRoof(x0, x1, z0, z1, y0, rise, alongX, col, opt = {}) {
@@ -1585,13 +1546,7 @@ window.buildVillage = function buildVillage(api) {
     for (let k = 0; k < 7; k++) cone(-118.1 + k * .26, 1.1, wz - 2.2, .045, .04, .16, pick(['#c9a37a', '#e9e1cf', '#8c5a3c']), look('glass', {segments: 8}));
     box(-116.4, 1.25, wz - 2.2, .36, .5, .36, '#dcdcdc', look('metal'));
     // Bicycle shop: bikes in a row, a stand with one upside down, tires on the wall.
-    for (let k = 0; k < 4; k++) {
-      const x = -113.8 + k * .75, z = wz - 1.6;
-      for (const dz of [-.5, .5]) cone(x, .34, z + dz, .33, .33, .04, '#262626', look('fabric', {segments: 14, rz: Math.PI / 2}));
-      rod([x, .34, z - .5], [x, .75, z + .1], .02, .02, pick(['#2f6ab0', '#c23d2f', '#3f8a5a']), 'metal', 5);
-      rod([x, .75, z + .1], [x, .34, z + .5], .02, .02, '#555', 'metal', 5);
-      rod([x, .75, z - .4], [x, .95, z + .1], .02, .02, '#555', 'metal', 5);
-    }
+    for (let k = 0; k < 4; k++) HP.place(api, 'bicycle', -113.5, wz - 1.8 - k * .8, Math.PI / 2, {color: pick(['#2f6ab0', '#c23d2f', '#3f8a5a'])});
     for (let k = 0; k < 3; k++) cone(-113.6 + k * .8, 2.2, z0 + .3, .32, .32, .05, '#2a2a2a', look('fabric', {segments: 14, rx: Math.PI / 2}));
     // Seafood restaurant: round tables with red stools.
     for (const [x, z] of [[-126.4, 21], [-123.4, 21], [-126.4, 23.6], [-123.4, 23.6]]) {

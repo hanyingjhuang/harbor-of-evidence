@@ -33,7 +33,7 @@ function clip(m,x,y,z){const w=m[3]*x+m[7]*y+m[11]*z+m[15];return [(m[0]*x+m[4]*
 // A fraction after a material's code picks a surface pattern from harbor-patterns.js while keeping
 // that material's shading: brick, wall tile, roof tile and paving are kinds of stone, asphalt, grass and
 // sand kinds of ground, and so on.
-const materials={stone:0,brick:.1,walltile:.2,rooftile:.3,paving:.4,ground:1,asphalt:1.1,grass:1.2,sand:1.3,wood:2,plank:2.1,glass:3,metal:4,corrugated:4.1,
+const materials={stone:0,brick:.1,walltile:.2,rooftile:.3,paving:.4,ground:1,asphalt:1.1,grass:1.2,sand:1.3,wood:2,plank:2.1,grain:2.2,glass:3,metal:4,corrugated:4.1,
  leaf:5,water:6,fabric:7,fur:7.2,feather:7.3,hair:7.4,skin:8,prop:9,lamp:10};
 const colors=new Map();
 function rgb(value){
@@ -47,11 +47,15 @@ const common=`
 precision highp float;
 attribute vec3 aPosition,aNormal,aColor;
 attribute float aMaterial,aBone;
+attribute vec4 aInst;attribute vec3 aTint;
 uniform mat4 uVP,uBones[28],uLight;
-uniform bool uActor,uWind;uniform float uWork,uTime;
+uniform bool uActor,uWind,uInst;uniform float uWork,uTime;
+// One copy of an instanced model: aInst holds its place (xyz) and heading (w).
+vec3 instTurn(vec3 v){float c=cos(aInst.w),s=sin(aInst.w);return vec3(v.x*c+v.z*s,v.y,-v.x*s+v.z*c);}
 vec4 position(){
  if(aMaterial>8.5&&aMaterial<9.5&&uWork<.42)return vec4(0.,-180.,0.,1.);
  if(uActor)return uBones[int(aBone)]*vec4(aPosition,1.);
+ if(uInst)return vec4(instTurn(aPosition)+aInst.xyz,1.);
  vec3 p=aPosition;
  if(uWind){
    float h=clamp(p.y*.21,0.,1.4), bend=h*h;
@@ -65,7 +69,7 @@ vec4 position(){
 `;
 const vert=common+`
 varying vec3 vP,vN,vC,vLocal;varying float vM;varying vec4 vShadow;attribute vec2 aUV;varying vec2 vUV;
-void main(){vec4 p=position();vUV=aUV;vLocal=aPosition;vP=p.xyz;vN=uActor?mat3(uBones[int(aBone)])*aNormal:aNormal;vC=aColor;vM=aMaterial;vShadow=uLight*p;gl_Position=uVP*p;}
+void main(){vec4 p=position();vUV=aUV;vLocal=aPosition;vP=p.xyz;vN=uActor?mat3(uBones[int(aBone)])*aNormal:uInst?instTurn(aNormal):aNormal;vC=uInst&&aBone>.5?aColor*aTint:aColor;vM=aMaterial;vShadow=uLight*p;gl_Position=uVP*p;}
 `;
 const shadowVert=common+`void main(){gl_Position=uVP*position();}`;
 const shadowFrag=`precision highp float;void main(){float z=gl_FragCoord.z;gl_FragColor=vec4(floor(z*255.)/255.,fract(z*255.),0.,1.);}`;
@@ -182,6 +186,7 @@ void main(){
    else if(m>1.15&&m<1.25){k=tap(uPat1,vec4(0.,1.,0.,0.),st/1.3);base=mix(base*vec3(.86,.8,.72)*.8,base*vec3(.9,1.1,.72)*1.12,k.x);g=k.yz*1.3;}
    else if(m>1.25&&m<1.35){k=tap(uPat1,vec4(0.,0.,1.,0.),st/1.8);base*=.8+.38*k.x;g=k.yz*1.4;}
    else if(m>2.05&&m<2.15){k=tap(uPat1,vec4(0.,0.,0.,1.),st/vec2(.8,1.8));base*=.62+.58*k.x;g=k.yz*1.6;}
+   else if(m>2.15&&m<2.25){k=tap(uPat2,vec4(0.,1.,0.,0.),st/vec2(.09,.8));base*=.7+.42*k.x;g=k.yz*.35;}
    else if(m>4.05&&m<4.15){k=tap(uPat2,vec4(1.,0.,0.,0.),ro/1.2);base*=.55+.6*k.x;g=k.yz*4.;U=RU;V=RV;sgn=1.;}
    else if(m>4.95&&m<5.5){k=tap(uPat2,vec4(0.,0.,0.,1.),(uActor?body:st)/.9);base*=.4+.95*k.x;g=k.yz*1.2;}
    else if(m>7.15&&m<7.25){k=tap(uPat2,vec4(0.,1.,0.,0.),body/.14);base*=.68+.58*k.x;}
@@ -623,13 +628,14 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  const staticData=new Map(),rooms=[],doors=[],seats=[],climbs=[],secrets=new Map(),colliders=[],actors=stations.map((s,i)=>({...s,tempo:.90+Array.from(s.name||String(i)).reduce((a,c)=>a+c.codePointAt(0),0)%19/100,index:i,heading:s.heading||0,phase:i,gait:0,scale:s.scale||1}));
  const player={x:0,z:7.6,index:0,heading:Math.PI,phase:0,gait:0,scale:1,working:0,jump:{state:'ground',y:0,vy:0,age:0,compression:0,airPose:0,progress:0}},track={x:player.x,z:player.z,y:0};
  let objectId=-1;const objects=new Map();
- const writer=shapeWriter(opt=>{const key=(opt.roof||'')+'|'+(opt.material==='glass'?'glass':'solid')+'|'+objectId+'|'+(opt.wind?'wind':'');
+ let capture=null;const protos=new Map(),instances=[];
+ const writer=shapeWriter(opt=>{if(capture)return capture;const key=(opt.roof||'')+'|'+(opt.material==='glass'?'glass':'solid')+'|'+objectId+'|'+(opt.wind?'wind':'');
    if(!staticData.has(key))staticData.set(key,[]);return staticData.get(key)
- },(x,y,z,w,h,d,ry)=>{colliders.push({x,z,objectId,bottom:y-h/2,top:y+h/2,w:w/2,d:d/2,ca:Math.cos(ry),sa:Math.sin(ry),radius:Math.hypot(w,d)/2})},
+ },(x,y,z,w,h,d,ry)=>{if(capture)return;colliders.push({x,z,objectId,bottom:y-h/2,top:y+h/2,w:w/2,d:d/2,ca:Math.cos(ry),sa:Math.sin(ry),radius:Math.hypot(w,d)/2})},
  // Anything standing on the ground that a body would bump into (stools, crates, pots, scooters, shrubs) blocks
  // walking even when the builder drew it as decoration. Seats, item spots and doorways are cleared below.
  (x,y,z,w,h,d,ry,opt)=>{const bottom=y-h/2,top=y+h/2;
-   if(objectId>=0||opt.walk||bottom>.3||top<.32||Math.min(w,d)<.14||/glass|lamp/.test(opt.material||'')||opt.material==='leaf'&&Math.min(w,d)<.6)return;
+   if(capture||objectId>=0||opt.walk||bottom>.3||top<.32||Math.min(w,d)<.14||/glass|lamp/.test(opt.material||'')||opt.material==='leaf'&&Math.min(w,d)<.6)return;
    furniture.push({x,z,objectId:-1,bottom:Math.max(0,bottom),top,w:w/2,d:d/2,ca:Math.cos(ry),sa:Math.sin(ry),radius:Math.hypot(w,d)/2})});
  const furniture=[],nogo=[],labels=[];
  const setup=window.villageSetup||{};
@@ -645,7 +651,19 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    // Lettering on a sign face: {x,y,z,ry,w,h,lines:[中文,English,日本語],bg,fg,vertical,serif,glow,roof}; ry turns the face like a heading.
    label:spec=>labels.push(spec),
    door:(x,z,heading,width,id)=>doors.push({x,z,heading,width,id,open:0}),
-   station:(i,x,z,heading=0)=>{if(actors[i])Object.assign(actors[i],{x,z,heading,homeAngle:heading})}});
+   station:(i,x,z,heading=0)=>{if(actors[i])Object.assign(actors[i],{x,z,heading,homeAngle:heading})},
+   // A model drawn once and placed many times. build(lite) draws it at the origin facing +z; lite is
+   // the lighter version used farther away and by the software renderer.
+   model:(name,build,opt={})=>{if(protos.has(name))return;const full=[],lite=[];capture=full;build(false);capture=lite;build(true);capture=null;protos.set(name,{full,lite,near:opt.near||26,far:opt.far||95})},
+   instance:(name,x,y,z,heading=0,tint='#ffffff',roof='')=>{if(protos.has(name))instances.push({name,x,y,z,heading,tint:rgb(tint),roof:roof||''})},
+   // Furniture that a body bumps into, cleared like drawn furniture where a seat or doorway needs room.
+   solid:(x,z,w,d,ry=0,h=.9)=>furniture.push({x,z,objectId:-1,bottom:0,top:h,w:w/2,d:d/2,ca:Math.cos(ry),sa:Math.sin(ry),radius:Math.hypot(w,d)/2})});
+ // Without instanced drawing (software renderer, old GPUs) every copy becomes ordinary geometry.
+ const instancing=gl&&!softwareRenderer?gl.getExtension('ANGLE_instanced_arrays'):null;
+ if(!instancing)for(const t of instances){const src=protos.get(t.name).lite,c=Math.cos(t.heading),s=Math.sin(t.heading),key=t.roof+'|solid|-1|';
+   if(!staticData.has(key))staticData.set(key,[]);const out=staticData.get(key);
+   for(let i=0;i<src.length;i+=11){const x=src[i],y=src[i+1],z=src[i+2],nx=src[i+3],nz=src[i+5],tinted=src[i+10]>.5;
+     out.push(t.x+x*c+z*s,t.y+y,t.z-x*s+z*c,nx*c+nz*s,src[i+4],-nx*s+nz*c,tinted?src[i+6]*t.tint[0]:src[i+6],tinted?src[i+7]*t.tint[1]:src[i+7],tinted?src[i+8]*t.tint[2]:src[i+8],src[i+9],0)}}
  {const keep=[...seats.map(t=>[t.x,t.z,.42]),...actors.filter(a=>a.type==='item'&&Number.isFinite(a.x)).map(a=>[a.x,a.z,.5]),
    ...Object.values(window.villageLayout?.spots||{}).map(t=>[t.x,t.z,.4]),...doors.map(t=>[t.x,t.z,1.3])];
   for(const c of furniture)if(!keep.some(([x,z,r])=>Math.hypot(c.x-x,c.z-z)<c.radius+r))colliders.push(c);}
@@ -665,6 +683,18 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
      let part=parts.get(k);if(!part)parts.set(k,part=[]);for(let j=0;j<33;j++)part.push(values[t+j])}
    for(const part of parts.values())meshes.push({...buf(part),...info,box:boundsOf(part,info.wind?.6:0)});
  }staticData.clear();
+ const instGroups=[];
+ if(instancing){const models=new Map();
+   for(const [name,p] of protos){const full=buf(p.full),lite=buf(p.lite),box=boundsOf(p.full);models.set(name,{full,lite,near:p.near,far:p.far,radius:Math.max(...box.map(Math.abs))})}
+   const cells=new Map();for(const t of instances){const k=t.name+'|'+t.roof+'|'+Math.floor(t.x/32)+','+Math.floor(t.z/32);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(t)}
+   for(const [k,list] of cells){const model=models.get(list[0].name),data=new Float32Array(list.length*7),r=model.radius;
+     list.forEach((t,i)=>data.set([t.x,t.y,t.z,t.heading,...t.tint],i*7));
+     const id=gl.createBuffer();resources.buffers.push(id);gl.bindBuffer(gl.ARRAY_BUFFER,id);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+     const xs=list.map(t=>t.x),ys=list.map(t=>t.y),zs=list.map(t=>t.z);
+     const box=[Math.min(...xs)-r,Math.min(...ys)-r,Math.min(...zs)-r,Math.max(...xs)+r,Math.max(...ys)+r,Math.max(...zs)+r];
+     instGroups.push({model,id,n:list.length,box,roof:list[0].roof,cx:(box[0]+box[3])/2,cz:(box[2]+box[5])/2,reach:Math.hypot(box[3]-box[0],box[5]-box[2])/2})}
+ }
+ protos.clear();instances.length=0;
  const labelMeshes=makeLabels(labels);
  const actorMeshes=actors.map(a=>a.type==='item'?null:buf(actorGeometry(a.index,false,a.name,caseId),true)),playerMesh=buf(actorGeometry(0,true,'調查員',caseId),true);
  const wildlife=window.createHarborWildlife?.(build=>{const geo=[];build(shapeWriter(()=>geo));return buf(geo)},trs,mul,setup);
@@ -778,6 +808,13 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
      for(const L of labelMeshes){if(L.roof&&L.roof===room)continue;gl.uniform1i(prog.u.uLabel,L.glow?2:1);useMesh(prog,L);gl.bindBuffer(gl.ARRAY_BUFFER,L.uv);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,8,0);gl.drawArrays(gl.TRIANGLES,0,L.count)}
      gl.disableVertexAttribArray(loc);gl.uniform1i(prog.u.uLabel,0);gl.disable(gl.POLYGON_OFFSET_FILL);
    }
+   if(instGroups.length){gl.uniform1i(prog.u.uInst,1);gl.uniform1i(prog.u.uWind,0);const li=prog.a.aInst,lt=prog.a.aTint;
+     for(const g of instGroups){const d=Math.max(0,Math.hypot(g.cx-eye[0],g.cz-eye[2])-g.reach);if(d>g.model.far||g.roof&&g.roof===room||planes&&!boxInView(planes,g.box))continue;
+       const m=shadowPass||d>g.model.near?g.model.lite:g.model.full;useMesh(prog,m);gl.bindBuffer(gl.ARRAY_BUFFER,g.id);
+       if(li!==undefined){gl.enableVertexAttribArray(li);enabled.add(li);gl.vertexAttribPointer(li,4,gl.FLOAT,false,28,0);instancing.vertexAttribDivisorANGLE(li,1)}
+       if(lt!==undefined){gl.enableVertexAttribArray(lt);enabled.add(lt);gl.vertexAttribPointer(lt,3,gl.FLOAT,false,28,16);instancing.vertexAttribDivisorANGLE(lt,1)}
+       instancing.drawArraysInstancedANGLE(gl.TRIANGLES,0,m.count,g.n)}
+     for(const l of [li,lt])if(l!==undefined)instancing.vertexAttribDivisorANGLE(l,0);gl.uniform1i(prog.u.uInst,0)}
    for(let i=0;i<actors.length;i++)if(actorsNow[i])sendActor(prog,actorMeshes[i],actorsNow[i],propAmount(actors[i]));
    for(const animal of animalsNow)sendActor(prog,animal.geometry,animal.bones);
    for(const v of trafficNow)sendActor(prog,v.mesh,v.bones);
