@@ -14,6 +14,8 @@ for (const [form, years, cut, names] of [
   ['woman',33,'bob','劉昭穎 鄭佩珊 何安琪 傅書涵'],
   ['woman',31,'tied','調查員']
 ]) for (const name of names.split(' ')) harborFigureCast.set(name, {form,years,cut});
+// Villagers register their own form, age, haircut, wardrobe role and colors here.
+window.harborFigureCast = harborFigureCast;
 window.buildHarborFigure = function buildHarborFigure(w,index,player,name,caseId='') {
   let key=2166136261;
   for(const char of String(player?'harbor surveyor':name||index))key=Math.imul(key^char.codePointAt(0),16777619)>>>0;
@@ -24,13 +26,13 @@ window.buildHarborFigure = function buildHarborFigure(w,index,player,name,caseId
   const frame=cast.form==='woman'?-1:cast.form==='man'?1:0;
   const years=cast.years+(variant(18,7)-3);
   const age=Math.max(0,Math.min(1,(years-31)/30));
-  const hair=years>52?pick(['#554c43','#4c4945','#4b4640'],14):
-    pick(['#302926','#372d29','#3e332e','#34302d','#484038'],14);
-  const midHair=years>52?'#746c61':pick(['#51453d','#52463e','#564a42','#5b5149'],14);
+  const hair=cast.hair||(years>68?pick(['#9a958c','#8b8780','#a7a299'],14):years>52?pick(['#554c43','#4c4945','#4b4640'],14):
+    pick(['#302926','#372d29','#3e332e','#34302d','#484038'],14));
+  const midHair=cast.hairLight||(years>68?'#c2bdb3':years>52?'#746c61':pick(['#51453d','#52463e','#564a42','#5b5149'],14));
   const hairStyle=cast.cut,build=.95+variant(8,10)*.012;
   let assignment=0;for(const c of String(caseId))assignment=(Math.imul(assignment,37)+c.charCodeAt(0))>>>0;
   const outfit=(assignment+(key>>>9))%4;
-  const role=player?'field':['guest','clinic','science','guest','guest','chair'][index%6];
+  const role=player?'field':cast.role||['guest','clinic','science','guest','guest','chair'][index%6];
   const palette={
     field:[['#526d78','#a7b6ab','#d2ba87','#394851','#715844'],['#667661','#aab498','#d2c3a5','#454c4d','#6b5745'],
       ['#6d6272','#aaa1b0','#d2b9a5','#454650','#715b47'],['#637589','#99a9b9','#d2c7af','#404956','#655b50']][outfit],
@@ -42,6 +44,7 @@ window.buildHarborFigure = function buildHarborFigure(w,index,player,name,caseId
     chair:[['#525c68','#889394','#c8c4b5','#424a53','#534a43'],['#645c59','#998a81','#d0c6b6','#4d4849','#51483e'],
       ['#52635f','#84958b','#c9c7b8','#444f50','#514b43'],['#5e6175','#9094a2','#d3c9bf','#494a58','#584f4b']][outfit]
   }[role];
+  if(cast.palette)palette.splice(0,5,...cast.palette);
   const [jacket,seam,shirt,pants,leather]=palette;
   const shade=(hex,f)=>{const n=parseInt(hex.slice(1),16);return [16,8,0].map(s=>((n>>s)&255)*f/255)};
   const make=(b,material)=>({bone:b,material});

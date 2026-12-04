@@ -25,3 +25,10 @@ body:has(dialog[open]) #hint{visibility:hidden}.guide-controls{display:grid;grid
 .casegrid button{overflow:hidden;padding:0 0 10px;border-inline-start-width:1px;align-content:start}
 .casegrid button>img{display:block;width:100%;height:auto;aspect-ratio:2/1;object-fit:cover;border-bottom:3px solid var(--case-accent,#9da998);margin-bottom:8px}
 .casegrid button>strong,.casegrid button>small,.casegrid button>.case-place{margin-inline:12px}
+.you{color:#5b4a36;font-style:italic;margin:6px 0 4px}.you::before{content:'你：';font-style:normal;color:#8a6a45}
+.choice.soft{background:transparent;border-style:dashed;color:#46605a}
+#toasts{position:fixed;top:64px;right:18px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;pointer-events:none;z-index:5}
+.toast{background:#183d43ee;color:#fff;padding:7px 13px;border-radius:8px;font-size:14px;max-width:min(360px,80vw);transition:opacity .8s,transform .8s}.toast.gone{opacity:0;transform:translateY(-6px)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}.tabs button{border:1px solid #c7d2c4;background:#fffef9;border-radius:20px;padding:4px 12px;color:#1d4444}.tabs button[aria-current]{background:#183d43;color:#fff}
+.entry{border-bottom:1px solid #e1e4da;padding:8px 0}.entry p{margin:4px 0}.entry .tag{font-size:12px;color:#7a6243;margin-left:8px}.fact strong{font-weight:600}
+.sources{font-size:14px;padding-left:1.3em}#body h3{font-size:16px;margin:18px 0 6px}

@@ -1,0 +1,1191 @@
+// Geometry for 汐尾村. Dimensions are meters; walls, pillars and furniture that a person
+// would bump into carry collision, while paint, paving and small props do not.
+window.buildVillage = function buildVillage(api) {
+  'use strict';
+  const {box, cone, ellipsoid, mesh} = api;
+  const L = window.villageLayout, BL = L.buildings, TAU = Math.PI * 2;
+  // Light sources that come on after dusk: [x, y, z, strength]. The renderer lights the nearest twelve.
+  const lamps = window.villageLamps = [];
+  // Things that smoke or steam: [x, y, z, kind]. 1 incense, 2 steam, 3 furnace smoke.
+  window.villageSmoke = [[2, 1.7, -10.6, 1], [2, 1.35, -25.7, 1], [13.2, 3.4, -13.6, 3], [-2.55, 1.22, 11.2, 2], [29, 1.8, -29.8, 2], [20.25, .9, -61.75, 2]];
+  let seed = 917031;
+  const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const pick = list => list[Math.floor(rnd() * list.length)];
+  const solid = (material = 'stone', extra = {}) => ({material, collision: true, ...extra});
+  const look = (material = 'stone', extra = {}) => ({material, ...extra});
+  const slab = (x0, x1, y0, y1, z0, z1, col, opt = {}) =>
+    box((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0), col, opt);
+  const H1 = 3.9, HN = 3.1;
+
+  // A straight pole or beam between two points.
+  function rod(a, b, r0, r1, col, material = 'metal', sides = 8, wind = false) {
+    const d = b.map((v, i) => v - a[i]), len = Math.hypot(...d);
+    if (len < 1e-4) return;
+    const v = d.map(x => x / len), side = Math.abs(v[1]) < .9 ? [v[2], 0, -v[0]] : [0, v[2], -v[1]];
+    const u = side.map(x => x / Math.hypot(...side)), t = [v[1]*u[2]-v[2]*u[1], v[2]*u[0]-v[0]*u[2], v[0]*u[1]-v[1]*u[0]];
+    const verts = [], idx = [];
+    [[a, r0], [b, r1]].forEach(([p, r]) => {
+      for (let j = 0; j < sides; j++) {
+        const q = j * TAU / sides;
+        verts.push(...p.map((c, i) => c + r * (u[i] * Math.cos(q) + t[i] * Math.sin(q))));
+      }
+    });
+    for (let j = 0; j < sides; j++) { const k = (j + 1) % sides; idx.push(j, k, j + sides, k, k + sides, j + sides); }
+    mesh(verts, idx, col, {material, wind});
+  }
+  // A quad given as four corners, drawn on both faces.
+  function quad(p, col, opt = {}) { mesh(p.flat(), [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2], col, opt); }
+
+  // A wall along X (at z=c) or along Z (at x=c) with rectangular openings.
+  // holes: {a, b, lo, hi, glass, frame}. Glass in a hole below head height also blocks walking.
+  function wall(axis, c, a0, a1, y0, y1, t, col, holes = [], opt = {}) {
+    const o = {material: 'stone', collision: true, ...opt};
+    const piece = (p0, p1, q0, q1, oo = o, tt = t) => {
+      if (p1 - p0 < .005 || q1 - q0 < .005) return;
+      if (axis === 'x') slab(p0, p1, q0, q1, c - tt / 2, c + tt / 2, oo.color || col, oo);
+      else slab(c - tt / 2, c + tt / 2, q0, q1, p0, p1, oo.color || col, oo);
+    };
+    let a = a0;
+    for (const h of [...holes].sort((p, q) => p.a - q.a)) {
+      piece(a, h.a, y0, y1);
+      piece(h.a, h.b, y0, h.lo);
+      piece(h.a, h.b, h.hi, y1);
+      if (h.glass) {
+        piece(h.a, h.b, h.lo, h.hi, {material: 'glass', collision: h.lo < 1.6, roof: o.roof, color: h.glass}, .03);
+        const fr = {material: 'metal', roof: o.roof, color: h.frame || '#8d918c'};
+        piece(h.a, h.b, h.lo - .03, h.lo + .03, fr, t + .05); piece(h.a, h.b, h.hi - .03, h.hi + .03, fr, t + .05);
+        piece(h.a - .03, h.a + .03, h.lo, h.hi, fr, t + .05); piece(h.b - .03, h.b + .03, h.lo, h.hi, fr, t + .05);
+        const mid = (h.a + h.b) / 2; if (h.b - h.a > 1.1) piece(mid - .02, mid + .02, h.lo, h.hi, fr, t + .05);
+      }
+      a = h.b;
+    }
+    piece(a, a1, y0, y1);
+  }
+  // Iron security grille (鐵窗) standing proud of an upper-floor window.
+  function grille(axis, c, out, a, b, lo, hi, roof) {
+    const col = '#3f4745', o = look('metal', {roof});
+    const z = c + out * .26, X = (p0, p1, q0, q1, d0, d1) => axis === 'x' ? slab(p0, p1, q0, q1, d0, d1, col, o) : slab(d0, d1, q0, q1, p0, p1, col, o);
+    const front = [Math.min(c, z) , Math.max(c, z)];
+    X(a - .05, b + .05, lo - .05, lo, ...front); X(a - .05, b + .05, hi, hi + .05, ...front);
+    X(a - .05, b + .05, hi + .05, hi + .09, ...[Math.min(c, z + out * .05), Math.max(c, z + out * .05)]);
+    for (let p = a; p <= b + .001; p += .13) X(p - .012, p + .012, lo, hi, z - .012, z + .012);
+    for (const y of [lo + (hi - lo) * .33, lo + (hi - lo) * .66]) X(a, b, y - .01, y + .01, z - .015, z + .015);
+    for (const p of [a, b]) X(p - .015, p + .015, lo, hi, ...front);
+  }
+  // Signboard with blocks of lettering; the face points along `out` from the wall.
+  function sign(axis, c, out, a, b, lo, hi, base, ink, roof) {
+    const o = look('metal', {roof}), z0 = c + out * .02, z1 = c + out * .16;
+    if (axis === 'x') slab(a, b, lo, hi, Math.min(z0, z1), Math.max(z0, z1), base, o);
+    else slab(Math.min(z0, z1), Math.max(z0, z1), lo, hi, a, b, base, o);
+    const n = Math.max(2, Math.min(6, Math.round((b - a) / (hi - lo) * .9))), w = (b - a) / (n + .6), g = (hi - lo) * .52;
+    for (let k = 0; k < n; k++) {
+      const p = a + w * (.8 + k), y = (lo + hi) / 2, f = c + out * .165;
+      // Each glyph is a few strokes, enough to read as lettering from the street.
+      const strokes = [[-.35, .3, .7, .1], [-.05, 0, .1, .9], [-.3, -.25, .6, .1], [.2, -.05, .1, .5]].filter((_, i) => (k + i) % 4 !== 3);
+      for (const [dx, dy, sw, sh] of strokes) {
+        const px = p + dx * w * .5, py = y + dy * g * .5;
+        if (axis === 'x') slab(px, px + sw * w * .45, py - sh * g * .25, py + sh * g * .25, f - .005, f + .005, ink, o);
+        else slab(f - .005, f + .005, py - sh * g * .25, py + sh * g * .25, px, px + sw * w * .45, ink, o);
+      }
+    }
+  }
+  function waterTank(x, y, z, roof) {
+    for (const [dx, dz] of [[-.45, -.45], [.45, -.45], [.45, .45], [-.45, .45]]) box(x + dx, y + .45, z + dz, .07, .9, .07, '#59605d', look('metal', {roof}));
+    cone(x, y + 1.55, z, .62, .62, 1.3, pick(['#c9c3b2', '#9fa9ab', '#b9b4a6']), look('metal', {roof, segments: 16}));
+    cone(x, y + 2.27, z, .62, .2, .14, '#a7a294', look('metal', {roof, segments: 16}));
+  }
+  function scooter(x, z, heading, col) {
+    const ry = heading, o = look('metal', {ry});
+    const p = (dx, dz) => [x + Math.cos(ry) * dx + Math.sin(ry) * dz, z - Math.sin(ry) * dx + Math.cos(ry) * dz];
+    const [fx, fz] = p(0, .62), [bx, bz] = p(0, -.55);
+    for (const [wx, wz] of [[fx, fz], [bx, bz]]) box(wx, .24, wz, .1, .46, .46, '#262826', look('fabric', {ry}));
+    box(...[p(0, -.2)].map(([a, b]) => [a, .5, b])[0], .36, .3, 1.05, col, o);
+    box(...[p(0, -.32)].map(([a, b]) => [a, .74, b])[0], .3, .12, .66, '#2b2a28', look('fabric', {ry}));
+    box(...[p(0, .52)].map(([a, b]) => [a, .82, b])[0], .32, .62, .14, col, o);
+    box(...[p(0, .55)].map(([a, b]) => [a, 1.12, b])[0], .62, .05, .05, '#333', o);
+    box(...[p(0, .2)].map(([a, b]) => [a, .32, b])[0], .34, .08, .5, '#3a3a38', o);
+    api.block(x, z, .55, 1.5, ry, .9);
+  }
+  function stool(x, z, col = '#c23d2f', roof) {
+    cone(x, .225, z, .16, .14, .45, col, look('fabric', {segments: 10, roof}));
+    cone(x, .46, z, .15, .15, .03, col, look('fabric', {segments: 10, roof}));
+  }
+  function table(x, z, w, d, h = .76, top = '#c7b89c', legs = '#6f6a60', opt = {}) {
+    slab(x - w / 2, x + w / 2, h - .04, h, z - d / 2, z + d / 2, top, solid(opt.material || 'wood', opt));
+    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) box(x + sx * (w / 2 - .05), (h - .04) / 2, z + sz * (d / 2 - .05), .045, h - .04, .045, legs, look('metal', opt));
+    api.block(x, z, w, d, 0, h);
+  }
+  function roundTable(x, z, r = .45, top = '#d9d1c1') {
+    cone(x, .74, z, r, r, .04, top, look('wood', {segments: 18}));
+    cone(x, .37, z, .04, .04, .72, '#5d5b55', look('metal', {segments: 8}));
+    cone(x, .02, z, .25, .25, .04, '#5d5b55', look('metal', {segments: 12}));
+    api.block(x, z, r * 1.6, r * 1.6, 0, .76);
+  }
+  function chair(x, z, heading, col = '#6b5541', roof) {
+    const ry = heading, o = look('wood', {ry, roof}), c = Math.cos(ry), s = Math.sin(ry);
+    box(x, .45, z, .44, .05, .42, col, o);
+    for (const [dx, dz] of [[-.19, -.18], [.19, -.18], [.19, .18], [-.19, .18]]) box(x + c * dx + s * dz, .22, z - s * dx + c * dz, .04, .44, .04, col, o);
+    box(x - s * .19, .78, z - c * .19, .44, .62, .04, col, o);
+  }
+  function shelf(x, z, w, d, h, heading, goods = true, col = '#8b7b63', roof) {
+    const ry = heading, c = Math.cos(ry), s = Math.sin(ry);
+    box(x, h / 2, z, w, h, d, col, solid('wood', {ry, roof}));
+    if (!goods) return;
+    for (let row = 0; row < Math.floor(h / .42); row++) for (let k = 0; k < Math.floor(w / .16); k++) {
+      if (rnd() < .18) continue;
+      const dx = -w / 2 + .1 + k * .16, gh = .12 + rnd() * .2, y = .1 + row * .42 + gh / 2, front = d / 2 + .02;
+      box(x + c * dx + s * front, y, z - s * dx + c * front, .13, gh, .05, pick(['#c4453a', '#e2c35a', '#3d7fa6', '#ebe5d3', '#5c9a6b', '#d9864a', '#7a5ea0']), look('fabric', {ry, roof}));
+    }
+  }
+  function pot(x, z, s = 1) {
+    cone(x, .18 * s, z, .2 * s, .15 * s, .36 * s, pick(['#9a5a3e', '#6f7b7a', '#b9a58a']), look('stone', {segments: 10}));
+    ellipsoid(x, .48 * s, z, .3 * s, .26 * s, .3 * s, pick(['#4f6b3d', '#5e7a44', '#47633a', '#6c8248']), look('leaf', {segments: 9, wind: true}));
+  }
+  function crate(x, y, z, col = '#3f78a8') { box(x, y + .15, z, .6, .3, .42, col, look('fabric')); }
+  function foam(x, y, z) { box(x, y + .17, z, .7, .34, .45, '#f0efe9', look('fabric')); }
+
+  // ---------- Ground, sea and roads ----------
+  const B = L.bounds;
+  slab(B.x0 - 260, B.x1 + 260, -1.05, -1.0, 30, 520, '#4f7d84', look('water'));
+  slab(B.x0 - 260, B.x1 + 260, -1.05, -1.0, -520, B.z0, '#55733f', look('ground'));
+  slab(B.x0, 4, -.06, 0, B.z0, 30, '#8d8a6b', look('ground'));
+  slab(8, B.x1, -.06, 0, B.z0, 26, '#8d8a6b', look('ground'));
+  slab(4, 8, -.06, 0, B.z0, 30, '#8d8a6b', look('ground'));
+  slab(B.x0 - 260, B.x0, -.4, 0, B.z0, 30, '#6f7a4c', look('ground'));
+  slab(B.x1, B.x1 + 260, -.4, 0, B.z0, 44, '#6f7a4c', look('ground'));
+  // Beach falls gently to the waterline.
+  quad([[8, .0, 26], [B.x1 + 260, 0, 26], [B.x1 + 260, -1.0, 46], [8, -1.0, 46]], '#cdbb92', look('ground'));
+  quad([[8, -.98, 46], [B.x1 + 260, -.98, 46], [B.x1 + 260, -1.0, 52], [8, -1.0, 52]], '#a69a7c', look('ground'));
+  api.block(45, 41.5, 74, 1);
+  api.block(-39, 30.4, 86, .8);
+  // Main street with worn paint and gutters, and the lanes that lead north.
+  slab(-66, 66, 0, .02, 2, 10, '#5b5e5b', look('ground'));
+  for (let x = -64; x < 64; x += 6) slab(x, x + 3, .021, .025, 5.94, 6.06, '#d7b445', look('ground'));
+  for (const z of [2.25, 9.75]) slab(-66, 66, .021, .025, z - .05, z + .05, '#d9d6cc', look('ground'));
+  for (const z of [1.9, 10.1]) for (let x = -64; x < 64; x += 1.2) slab(x, x + 1.1, .015, .03, z - .15, z + .15, '#4a4c49', look('metal'));
+  slab(-66, 66, 0, .018, -52, -44, '#575a58', look('ground'));
+  for (let x = -64; x < 64; x += 6) slab(x, x + 3, .019, .023, -48.06, -47.94, '#e6e2d6', look('ground'));
+  for (const [x0, x1, z0, z1] of [[-34, -30, -44, 2], [14, 18, -44, 2], [34, 36, -22, 2], [-14, -12, -44, 2], [52, 56, -44, 2], [-64, -60, -30, 2]])
+    slab(x0, x1, .001, .016, z0, z1, '#9f9c90', look('ground'));
+  slab(-12, 14, .001, .015, -44, -30, '#9f9c90', look('ground'));
+  // Harbor apron, quay face and the jetty.
+  slab(-46, 4, 0, .02, 20, 30, '#a6a49b', look('stone'));
+  slab(-34, -4, 0, .019, 10, 20, '#9e9c93', look('stone'));
+  slab(-46, 4, -1.1, 0, 29.6, 30.2, '#8f8c82', look('stone'));
+  slab(4, 8, 0, .03, 26, 54, '#a3a198', look('stone'));
+  slab(4, 8, -1.1, 0, 53.8, 54.2, '#8f8c82', look('stone'));
+  api.block(3.8, 42, .6, 24); api.block(8.2, 49, .6, 10); api.block(6, 54.3, 4.4, .6);
+  for (let x = -44; x <= 2; x += 6) { cone(x, .3, 29.7, .16, .2, .6, '#3b3f3e', look('metal', {segments: 10})); ellipsoid(x, .62, 29.7, .2, .07, .2, '#3b3f3e', look('metal', {segments: 10})); }
+  for (let x = -43; x <= 1; x += 4) ellipsoid(x, -.45, 30.32, .28, .28, .12, '#232523', look('fabric', {segments: 12}));
+  for (let z = 31; z <= 54; z += 1.3) for (const x of [3.2, 8.8]) {
+    // Tetrapods are drawn as four stubby legs from one hub.
+    const h = -.55 + rnd() * .3;
+    for (const [dx, dy, dz] of [[0, .5, 0], [.45, -.2, .2], [-.4, -.2, .3], [0, -.2, -.48]]) rod([x, h, z], [x + dx, h + dy, z + dz], .26, .18, '#b3b0a6', 'stone', 7);
+  }
+  // Breakwater railing.
+  for (let z = 31; z <= 53; z += 2.2) for (const x of [4.25, 7.75]) box(x, .5, z, .06, 1, .06, '#c6c2b4', look('metal'));
+  for (const x of [4.25, 7.75]) slab(x - .03, x + .03, .95, 1.0, 30.5, 53.5, '#c6c2b4', look('metal'));
+
+  // ---------- Shophouses (透天厝) ----------
+  function shophouse(id, b) {
+    const {x0, x1, z0, z1, front, floors = 2, arcade = 0, tone = '#d4c8b4'} = b;
+    const sgn = front === 'n' ? 1 : -1, fz = front === 'n' ? z0 : z1, bz = front === 'n' ? z1 : z0, wz = fz + sgn * arcade;
+    const top = H1 + (floors - 1) * HN, roof = b.room ? id : undefined, up = look('stone', {roof});
+    const lx = x0 + .1, rx = x1 - .1, w = x1 - x0, out = -sgn;
+    const zs = (a, c) => [Math.min(a, c), Math.max(a, c)];
+    // Party walls: ground floor behind the arcade, upper floors over the full depth.
+    for (const x of [lx, rx]) {
+      wall('z', x, ...zs(wz, bz), 0, H1, .2, tone);
+      if (floors > 1) wall('z', x, ...zs(fz, bz), H1, top, .2, tone, [], {roof});
+    }
+    // Back wall with a small kitchen window.
+    wall('x', bz, lx, rx, 0, H1, .2, tone, [{a: x0 + w * .55, b: x0 + w * .55 + 1, lo: 1.3, hi: 2.2, glass: '#9fb4b2'}]);
+    if (floors > 1) wall('x', bz, lx, rx, H1, top, .2, tone, [], {roof});
+    // Ground floor front: a wide shop opening or a house door and window.
+    if (b.room) {
+      const a = x0 + .7, c = x1 - .7;
+      wall('x', wz, lx, rx, 0, H1, .22, tone, [{a, b: c, lo: 0, hi: 3.05}]);
+      slab(a, c, 3.05, 3.42, ...zs(wz + out * .1, wz + out * .38), '#9da19e', look('metal'));
+    } else {
+      const d = x0 + w * .3;
+      wall('x', wz, lx, rx, 0, H1, .22, tone, [{a: d - .5, b: d + .5, lo: 0, hi: 2.3}, {a: x0 + w * .58, b: x1 - .8, lo: 1, hi: 2.3, glass: '#93aaa9'}]);
+      slab(d - .5, d + .5, 0, 2.3, ...zs(wz - out * .02, wz + out * .04), pick(['#7f6a55', '#8c8d89', '#6d5a49']), solid('wood'));
+      slab(x0 + w * .58, x1 - .8, 1, 2.3, ...zs(wz + out * .14, wz + out * .2), '#a9aca7', look('metal'));
+    }
+    // Arcade ceiling, pillars and floor tiles.
+    if (arcade) {
+      slab(x0, x1, H1 - .25, H1, ...zs(fz, wz), tone, up);
+      for (const x of [x0 + .3, x1 - .3]) slab(x - .25, x + .25, 0, H1, ...zs(fz, fz + sgn * .5), tone, solid('stone'));
+      slab(x0, x1, .02, .04, ...zs(fz, wz), pick(['#b9ad9a', '#a8a291', '#c1b8a6']), look('stone'));
+      slab(x0, x1, 0, .16, ...zs(fz - sgn * .02, fz + sgn * .2), '#9b978c', look('stone'));
+    }
+    // Upper floors: facade, windows with iron grilles, a balcony slab on the top floor.
+    for (let f = 1; f < floors; f++) {
+      const y0 = H1 + (f - 1) * HN, y1 = y0 + HN, wins = w > 9 ? [[x0 + 1.2, x0 + 3.6], [x1 - 3.6, x1 - 1.2]] : [[x0 + 1.4, x1 - 1.4]];
+      wall('x', fz, x0, x1, y0, y1, .22, tone, wins.map(([a, c]) => ({a, b: c, lo: y0 + .9, hi: y0 + 2.3, glass: '#8ea4a6'})), {roof});
+      for (const [a, c] of wins) grille('x', fz, out, a, c, y0 + .9, y0 + 2.3, roof);
+      slab(x0, x1, y0 - .02, y0 + .12, ...zs(fz - sgn * .35, fz), '#a9a497', up);
+      // Life on the facade: air conditioners under windows, potted plants, a laundry pole.
+      for (const [a, c] of wins) if (rnd() < .6) {
+        const ax = a + rnd() * Math.max(0, c - a - .8);
+        slab(ax, ax + .8, y0 + .25, y0 + .8, ...zs(fz + out * .24, fz + out * .62), pick(['#e7e5de', '#dcdad2', '#ecebe5']), look('metal', {roof}));
+        slab(ax + .08, ax + .5, y0 + .32, y0 + .73, ...zs(fz + out * .62, fz + out * .63), '#5d6061', look('metal', {roof}));
+        slab(ax + .1, ax + .7, y0 + .2, y0 + .25, ...zs(fz + out * .22, fz + out * .6), '#8e908c', look('metal', {roof}));
+      }
+      if (rnd() < .55) for (let k = 0, n = 2 + Math.floor(rnd() * 3); k < n; k++) {
+        const px = x0 + .6 + rnd() * (w - 1.2), pz = fz + out * (.18 + rnd() * .12);
+        cone(px, y0 + .27, pz, .13, .1, .3, pick(['#a65a3c', '#8f4f37', '#d9d2c4', '#3f6c8e']), look('stone', {segments: 9, roof}));
+        ellipsoid(px, y0 + .55, pz, .2, .22, .2, pick(['#4f6b3d', '#5e7a44', '#6c8248', '#c2307a']), look('leaf', {segments: 8, wind: true, roof}));
+      }
+      if (f === floors - 1 && rnd() < .5) {
+        const ly = y0 + 2.55, lz = fz + out * .55;
+        rod([x0 + .5, ly, lz], [x1 - .5, ly, lz], .02, .02, '#c0c3c0', 'metal', 6);
+        for (let k = 0, n = 3 + Math.floor(rnd() * 4); k < n; k++) {
+          const cx = x0 + .8 + rnd() * (w - 1.6), cw = .3 + rnd() * .35, ch = .4 + rnd() * .5;
+          slab(cx, cx + cw, ly - ch, ly - .02, ...zs(lz - .01, lz + .01), pick(['#d6584a', '#e9e4d6', '#3f6c8e', '#e3c45a', '#7a8f6a', '#f1efe8', '#3b3b3b']), look('fabric', {wind: true, roof}));
+        }
+      }
+    }
+    // A rain downpipe from the roof to the street.
+    if (floors > 1) slab(x1 - .32, x1 - .22, 0, top + .2, ...zs(fz + out * .02, fz + out * .12), pick(['#8c8f8a', '#6e7f86', '#9a9184']), look('metal', {roof}));
+    // Flat roof, parapet, a water tank and sometimes a tin rooftop shed.
+    slab(x0, x1, top, top + .2, ...zs(fz, bz), '#9a978e', up);
+    for (const z of [fz, bz]) slab(x0, x1, top, top + .95, ...zs(z, z + sgn * (z === fz ? .15 : -.15)), tone, up);
+    for (const x of [x0, x1 - .15]) slab(x, x + .15, top, top + .95, ...zs(fz, bz), tone, up);
+    waterTank(x0 + w * .3, top + .2, (fz + bz) / 2 + sgn * 2, roof);
+    if (rnd() < .55) {
+      const zb = (fz + bz) / 2 + sgn * 1.5;
+      slab(x0 + .4, x1 - .4, top + .2, top + 2.3, ...zs(zb, bz - sgn * .3), '#b4b8b3', look('metal', {roof}));
+      slab(x0 + .2, x1 - .2, top + 2.3, top + 2.4, ...zs(zb - sgn * .4, bz), '#8c9290', look('metal', {roof}));
+    }
+    // Facade tile banding and a projecting vertical sign for businesses.
+    slab(x0, x1, H1 - .02, H1 + .14, ...zs(fz + out * .02, fz + out * .06), '#8d8578', up);
+    if (b.name) {
+      const pal = pick([['#b33a2e', '#f2ead8'], ['#f1ede2', '#2a4f7a'], ['#2f5f8a', '#f4efe2'], ['#d8a73b', '#6b2219'], ['#f4f1e8', '#b03228']]);
+      sign('x', fz, out, x0 + .8, x1 - .8, H1 + .2, H1 + .85, pal[0], pal[1], roof);
+      const sx = x1 - .55, sz = fz + out * .65;
+      slab(sx - .1, sx + .1, H1 + .6, Math.min(top + .4, H1 + 4.6), ...zs(fz, sz + out * .3), pal[0], look('metal', {roof}));
+    }
+    // Interior floor and the room the player can enter.
+    if (b.room) {
+      slab(x0 + .2, x1 - .2, .01, .03, ...zs(wz, bz), pick(['#cbc3b2', '#c4bcab', '#d2ccbe']), look('stone'));
+      slab(x0 + .1, x1 - .1, H1 - .3, H1 - .25, ...zs(wz, bz), '#ece8dc', up);
+      const [za, zb] = zs(wz, bz);
+      api.room(id, x0 + .2, x1 - .2, za + .11, zb - .1);
+    }
+    return {fz, bz, wz, sgn, top};
+  }
+  const shop = {};
+  for (const [id, b] of Object.entries(BL)) if (b.floors && ['photo', 'houseS1', 'sundry', 'noodle', 'pharmacy', 'inn', 'houseS2', 'salon', 'houseN1', 'houseN2', 'shui', 'houseN3', 'houseN4', 'houseN5', 'houseN6', 'yijun'].includes(id)) shop[id] = shophouse(id, b);
+
+  // Interiors and arcade life.
+  // Noodle shop: a cooking cart in the arcade, folding tables, red stools, a fridge and a TV.
+  {
+    const x = -2.6, z = 11.2;
+    slab(x - .8, x + .8, 0, .9, z - .45, z + .45, '#b8bcb9', solid('metal'));
+    for (const [dx, col] of [[-.45, '#6d6f6c'], [.05, '#7c7e7a'], [.5, '#6d6f6c']]) cone(x + dx, 1.05, z, .2, .2, .28, col, look('metal', {segments: 12}));
+    slab(x - .9, x + .9, 1.75, 1.8, z - .55, z + .55, '#ced2cf', look('glass'));
+    cone(x - 1.2, .4, z + .5, .17, .17, .8, '#4a6d8c', look('metal', {segments: 10}));
+    for (const [tx, tz] of [[2.6, 11.5], [-.2, 15.4], [3.4, 15.8]]) {
+      table(tx, tz, 1.1, .75, .74, '#e9e4d8', '#7a7d7a', {material: 'stone'});
+    }
+    for (const [sx, sz] of [[1.5, 11.5], [3.8, 11.5], [-1.6, 15.4], [1.2, 15.4], [2.3, 15.8], [4.5, 15.8], [3.4, 17.6]]) stool(sx, sz);
+    slab(4.3, 5.7, 0, 1.85, 18.6, 19.6, '#e8e8e2', solid('metal'));
+    slab(4.35, 5.65, .2, 1.7, 18.55, 18.6, '#b8cdd0', look('glass'));
+    slab(-3.6, -2.8, 2.2, 2.75, 19.5, 19.7, '#26292a', look('metal'));
+    slab(-3.7, -.2, 0, .95, 18.8, 19.7, '#c9c2b2', solid('stone'));
+    for (let k = 0; k < 6; k++) cone(-3.3 + k * .55, 1.02, 19.2, .09, .1, .14, '#e9e3d4', look('stone', {segments: 10}));
+    slab(-1.2, 1.4, 2.4, 3.1, 19.88, 19.9, '#efe6cc', look('fabric'));
+  }
+  // Sundry store: shelves of goods, a drinks fridge, a counter with a stool by the arcade.
+  {
+    for (const z of [14, 16.8]) shelf(-40.4, z, 3, .45, 1.6, 0);
+    shelf(-41.6, 19.2, 1.4, .4, 2.1, 0);
+    slab(-37.4, -35.6, 0, .95, 13.9, 16.6, '#b9a98c', solid('wood'));
+    slab(-37.5, -35.5, .95, .99, 13.8, 16.7, '#d4cdbc', look('stone'));
+    slab(-35.9, -34.6, 0, 1.9, 18.2, 19.6, '#e5e7e2', solid('metal'));
+    slab(-35.92, -35.88, .25, 1.75, 18.3, 19.5, '#c0d4d6', look('glass'));
+    stool(-35.8, 11.6, '#2f6fa2');
+    for (let k = 0; k < 5; k++) crate(-41.4 + k * .66, 0, 11.4, pick(['#3f78a8', '#c24b3a', '#e0b84a']));
+    slab(-41.8, -38.4, 0, .8, 11.9, 12.3, '#8c7d64', solid('wood'));
+    for (let k = 0; k < 9; k++) ellipsoid(-41.5 + k * .38, .9, 12.1, .15, .12, .15, pick(['#d6a33c', '#7ea152', '#c95c3c', '#e8dcc0']), look('fabric', {segments: 8}));
+  }
+  // Pharmacy: glass counter, wall racks of boxes, a blood pressure chair.
+  {
+    slab(8, 12.8, 0, 1.0, 16.5, 17.1, '#d8dcd9', solid('glass'));
+    slab(8, 12.8, 1, 1.04, 16.5, 17.1, '#e6e3da', look('stone'));
+    shelf(10, 19.6, 5, .4, 2.3, Math.PI);
+    shelf(13.5, 14.5, 3, .4, 2.0, -Math.PI / 2);
+    chair(7.2, 13.6, Math.PI / 2, '#6b8aa6');
+    slab(6.6, 7.4, .8, 1.0, 14.3, 14.9, '#eae9e4', look('metal'));
+  }
+  // Photo studio: backdrop roll, tripod camera, framed portraits, a computer desk.
+  {
+    slab(-52, -51.8, 0, 3.2, 14, 19.4, '#a9b3b6', look('fabric'));
+    rod([-54.3, 0, 15.9], [-54.3, 1.45, 15.9], .025, .02, '#2a2a2a');
+    for (const a of [0, 2.1, 4.2]) rod([-54.3, 1.3, 15.9], [-54.3 + Math.cos(a) * .4, 0, 15.9 + Math.sin(a) * .4], .015, .015, '#2a2a2a');
+    box(-54.3, 1.55, 15.9, .18, .14, .26, '#1e2020', look('metal'));
+    table(-56.6, 18.4, 1.3, .7, .76, '#9c8a70');
+    box(-56.6, 1.02, 18.6, .55, .34, .04, '#1f2324', look('metal'));
+    for (let k = 0; k < 4; k++) slab(-57.86, -57.8, 1.4, 2.1, 12 + k * 1.6, 13.1 + k * 1.6, pick(['#6b5a49', '#4a3d33']), look('wood'));
+    slab(-56, -53.6, 0, .95, 16.4, 17, '#8e7a61', solid('wood'));
+  }
+  // Inn lobby: reception counter, a sofa table and a rack of leaflets.
+  {
+    slab(42.8, 44.4, 0, 1.05, 14.6, 17.6, '#9b8466', solid('wood'));
+    table(39, 16.4, 1.2, .8, .74, '#b8a586');
+    chair(39, 17.2, Math.PI, '#77604a'); chair(39, 15.6, 0, '#77604a');
+    shelf(44.6, 19.4, 1.4, .35, 1.6, Math.PI, false, '#7d6a52');
+    for (let k = 0; k < 6; k++) slab(44.05 + k * .2, 44.2 + k * .2, 1.0, 1.3, 19.14, 19.18, pick(['#e3d7b5', '#b7d0d6', '#e5c1a8']), look('fabric'));
+    pot(37, 12, 1.2); pot(45.3, 12, 1);
+  }
+  // Arcade life on the street.
+  for (const [x, z, h] of [[-46.6, 11.4, Math.PI], [-45.2, 11.4, Math.PI], [48.6, 11.4, Math.PI], [50, 11.4, Math.PI], [-56, .6, 0], [-54.6, .6, 0], [38.4, .6, 0], [-27, .6, 0], [-25.6, .6, 0]])
+    scooter(x, z, h, pick(['#c9c5bc', '#8f1f24', '#2d4a68', '#e7e3da', '#6b7a57']));
+  for (const [x, z] of [[-49, 11.3], [-43.5, 11.4], [47.5, 11.3], [-58.5, .7], [-50.5, .8], [-21, .7], [43, .8], [50.8, .8], [-15, .7]]) pot(x, z, .9 + rnd() * .4);
+  // Salon chair and mirror in the arcade.
+  chair(57.4, 11.4, 0, '#2d2f33'); api.seat(57.4, 11.4, 0, .48);
+  slab(58.6, 59.2, .74, .78, 11.85, 12.35, '#d8d4cc', solid('metal')); slab(58.6, 59.2, .3, .33, 11.85, 12.35, '#d8d4cc', look('metal'));
+  for (const [dx, dz] of [[0, 0], [.6, 0], [0, .5], [.6, .5]]) slab(58.6 + dx - .02 * Math.sign(dx - .3), 58.62 + dx - .02 * Math.sign(dx - .3), 0, .74, 11.85 + dz, 11.87 + dz, '#9a9c9e', look('metal')); slab(56.6, 58.2, 1, 2.2, 12.68, 12.74, '#b6c6c8', look('glass'));
+
+  // ---------- Health station (衛生所) ----------
+  {
+    const b = BL.clinic, id = 'clinic', roof = id, tone = b.tone;
+    wall('x', 10, 18, 32, 0, H1, .25, tone, [{a: 24.1, b: 25.9, lo: 0, hi: 2.5}, {a: 19, b: 22.6, lo: .9, hi: 2.6, glass: '#a7bfc0'}, {a: 27.4, b: 31, lo: .9, hi: 2.6, glass: '#a7bfc0'}]);
+    api.door(25, 10, 0, 1.8, id);
+    wall('x', 22, 18, 32, 0, H1, .25, tone, [{a: 26, b: 28, lo: 1.2, hi: 2.4, glass: '#a7bfc0'}]);
+    for (const x of [18.1, 31.9]) wall('z', x, 10, 22, 0, H1, .2, tone, [{a: 14, b: 16.5, lo: 1, hi: 2.5, glass: '#a7bfc0'}]);
+    wall('x', 10, 18, 32, H1, H1 + HN, .25, tone, [{a: 19.5, b: 23, lo: H1 + .9, hi: H1 + 2.3, glass: '#a7bfc0'}, {a: 27, b: 30.5, lo: H1 + .9, hi: H1 + 2.3, glass: '#a7bfc0'}], {roof});
+    wall('x', 22, 18, 32, H1, H1 + HN, .25, tone, [], {roof});
+    for (const x of [18.1, 31.9]) wall('z', x, 10, 22, H1, H1 + HN, .2, tone, [], {roof});
+    slab(17.8, 32.2, H1 + HN, H1 + HN + .25, 9.8, 22.2, '#a9a79f', look('stone', {roof}));
+    slab(18.2, 31.8, H1 - .3, H1 - .25, 10.2, 21.8, '#eeece6', look('stone', {roof}));
+    slab(18.2, 31.8, .01, .03, 10.2, 21.8, '#d7dbd6', look('stone'));
+    slab(19, 31, H1 + .15, H1 + .8, 9.74, 9.86, '#f3f2ec', look('metal', {roof}));
+    sign('x', 9.86, -1, 20, 30, H1 + .2, H1 + .75, '#2f7a52', '#f3f2ec', roof);
+    slab(22.5, 33, 0, .14, 8.6, 10, '#bcb9b0', look('stone'));
+    // Canopy over the entrance.
+    slab(23.4, 26.6, 3.1, 3.22, 8.4, 10, '#d9dcd8', look('metal'));
+    // Partition between waiting area and the consulting room, with a doorway.
+    wall('z', 27.6, 16.8, 21.9, 0, 2.6, .12, '#e9ebe6', [{a: 17, b: 18.1, lo: 0, hi: 2.2}]);
+    wall('x', 16.8, 27.6, 31.9, 0, 2.6, .12, '#e9ebe6');
+    // Counter, waiting benches, consulting desk, record shelves and a scale.
+    slab(20.2, 21.4, 0, 1.05, 13.6, 18, '#d6d1c4', solid('wood'));
+    box(20.7, 1.25, 15.4, .5, .36, .04, '#202426', look('metal', {ry: Math.PI / 2}));
+    for (const x of [24.2, 25.4, 26.6]) { slab(x - .5, x + .5, .42, .48, 13.1, 13.6, '#4f7fa0', solid('fabric')); slab(x - .5, x + .5, .48, .95, 13.55, 13.62, '#4f7fa0', look('fabric')); }
+    table(29.8, 19.2, .8, 1.4, .76, '#cfc4ad');
+    chair(30.75, 19.2, -Math.PI / 2, '#566b78'); chair(28.85, 19.2, Math.PI / 2, '#566b78');
+    box(30.0, 1.02, 18.8, .45, .3, .04, '#202426', look('metal', {ry: Math.PI / 2}));
+    slab(30.4, 31.7, .5, .55, 20.3, 21.7, '#e7eae6', solid('fabric'));
+    for (let k = 0; k < 3; k++) shelf(18.6, 18.2 + k * 1.15, 1.05, .45, 2.1, Math.PI / 2, false, '#7f8a8c');
+    for (let k = 0; k < 60; k++) box(18.88, .25 + (k % 5) * .42, 17.8 + Math.floor(k / 5) * .27, .24, .3, .045, pick(['#e8d38a', '#d9b4a0', '#a9c4d6', '#eee9da']), look('fabric'));
+    slab(22.2, 23.2, 1.2, 2.1, 10.16, 10.2, '#f4f1e2', look('fabric'));
+    api.room(id, 18.3, 31.7, 10.25, 21.75);
+  }
+
+  // ---------- Community activity center (活動中心) and village office ----------
+  {
+    const id = 'hall', roof = id, tone = BL.hall.tone;
+    wall('x', 2, 18, 34, 0, H1, .25, tone, [{a: 25.1, b: 26.9, lo: 0, hi: 2.6}, {a: 19, b: 23.5, lo: .9, hi: 2.6, glass: '#a5bbbd'}, {a: 28.5, b: 33, lo: .9, hi: 2.6, glass: '#a5bbbd'}]);
+    wall('x', -10, 18, 34, 0, H1, .25, tone, [{a: 27, b: 32, lo: 1, hi: 2.5, glass: '#a5bbbd'}]);
+    for (const x of [18.1, 33.9]) wall('z', x, -10, 2, 0, H1, .2, tone, [{a: -7, b: -3, lo: 1, hi: 2.5, glass: '#a5bbbd'}]);
+    wall('x', 2, 18, 34, H1, H1 + HN, .25, tone, [{a: 19.5, b: 32.5, lo: H1 + .9, hi: H1 + 2.2, glass: '#a5bbbd'}], {roof});
+    wall('x', -10, 18, 34, H1, H1 + HN, .25, tone, [], {roof});
+    for (const x of [18.1, 33.9]) wall('z', x, -10, 2, H1, H1 + HN, .2, tone, [], {roof});
+    slab(17.8, 34.2, H1 + HN, H1 + HN + .25, -10.2, 2.2, '#a5a39a', look('stone', {roof}));
+    slab(18.2, 33.8, H1 - .3, H1 - .25, -9.8, 1.8, '#eeece6', look('stone', {roof}));
+    slab(18.2, 33.8, .01, .03, -9.8, 1.8, '#c9c0ae', look('stone'));
+    sign('x', 2.13, 1, 20.5, 31.5, H1 + .25, H1 + .8, '#f2efe6', '#3a5a3c', roof);
+    // A low partition separates the office from the reading room.
+    wall('z', 26.5, -9.8, -3.2, 0, 2.2, .1, '#ddd8cc');
+    table(22, -6.4, 1.6, .8, .76, '#b39a78'); chair(21.4, -5.8, Math.PI, '#5b4b3b');
+    box(22.4, 1.0, -6.6, .5, .32, .04, '#202426', look('metal'));
+    shelf(19, -8.6, 1.6, .45, 2, Math.PI / 2, false, '#7c6b56');
+    for (let k = 0; k < 18; k++) box(19.27, .3 + (k % 4) * .45, -9.3 + Math.floor(k / 4) * .33, .26, .34, .06, pick(['#3e5f8a', '#8a3e3e', '#4c6e4c', '#d9d2c0']), look('fabric'));
+    slab(19, 21, 1.4, 2.4, 1.86, 1.9, '#e8e2cc', look('fabric'));
+    table(30.1, -4.3, 2.2, 1.1, .74, '#c4ad8a');
+    for (const [x, z, h] of [[29, -5.2, 0], [31.2, -5.2, 0], [29, -3.4, Math.PI], [31.2, -3.4, Math.PI]]) chair(x, z, h, '#6f5a45');
+    for (let k = 0; k < 4; k++) shelf(28 + k * 1.6, -9.4, 1.4, .4, 2.1, 0, true, '#7b6a54');
+    for (const [x, z] of [[19.6, 1.2], [32.6, 1.2]]) pot(x, z, 1.1);
+    // Notice board outside.
+    slab(24.6, 27.4, 1.0, 2.2, 2.28, 2.36, '#7a6247', look('wood'));
+    for (let k = 0; k < 5; k++) slab(24.8 + k * .5, 25.2 + k * .5, 1.2 + (k % 2) * .4, 1.65 + (k % 2) * .4, 2.37, 2.38, pick(['#f2eedf', '#f6e4a8', '#dfe8ec']), look('fabric'));
+    for (const x of [24.7, 27.3]) box(x, .5, 2.32, .08, 1, .08, '#6a553d', solid('wood'));
+    api.room(id, 18.3, 33.7, -9.75, 1.75);
+  }
+
+  // ---------- Temple (天后宮) and plaza ----------
+  {
+    const id = 'temple', roof = id;
+    const red = '#9c2f25', brick = '#b0614a', gold = '#c99a3d', stoneCol = '#b7b2a6';
+    slab(-6.6, 10.6, 0, .1, -30.6, -12.6, '#bdb6a6', look('stone'));
+    wall('x', -30, -6, 10, 0, 5.2, .35, brick);
+    for (const x of [-5.85, 9.85]) wall('z', x, -30, -16, 0, 5.2, .3, brick, [{a: -24, b: -21.5, lo: 1.4, hi: 2.6, glass: '#7f8d84'}]);
+    wall('x', -16, -6, 10, 0, 5.2, .3, brick, [{a: .7, b: 3.3, lo: 0, hi: 3.3}, {a: -3.9, b: -2.3, lo: 0, hi: 2.8}, {a: 6.3, b: 7.9, lo: 0, hi: 2.8}]);
+    for (const [a, c] of [[.7, 3.3], [-3.9, -2.3], [6.3, 7.9]]) slab(a - .2, c + .2, 2.8, 3.5, -16.2, -15.8, red, look('wood'));
+    // Porch columns, lintel and the doorway steps.
+    for (const x of [-5.2, -1.2, 5.2, 9.2]) {
+      cone(x, 2.4, -13.4, .26, .24, 4.8, red, solid('wood', {segments: 14}));
+      slab(x - .38, x + .38, 0, .35, -13.78, -13.02, stoneCol, look('stone'));
+    }
+    slab(-6, 10, 4.6, 5.0, -16.2, -12.8, red, look('wood', {roof}));
+    slab(-6, 10, 4.2, 4.6, -13.6, -13.2, gold, look('wood', {roof}));
+    // Two-tier curved roofs with upturned ends.
+    function curvedRoof(x0, x1, z0, z1, y0, rise, col) {
+      const cx = (x0 + x1) / 2, n = 12, verts = [], idx = [];
+      for (let i = 0; i <= n; i++) {
+        const f = i / n, x = x0 + (x1 - x0) * f, curl = Math.pow(Math.abs(f - .5) * 2, 4) * .55;
+        verts.push(x, y0 + curl, z0, x, y0 + rise + curl * .7, (z0 + z1) / 2, x, y0 + curl, z1);
+      }
+      for (let i = 0; i < n; i++) { const a = i * 3; idx.push(a, a + 3, a + 4, a, a + 4, a + 1, a + 1, a + 4, a + 5, a + 1, a + 5, a + 2, a, a + 4, a + 3, a, a + 1, a + 4, a + 1, a + 5, a + 4, a + 1, a + 2, a + 5); }
+      mesh(verts, idx, col, {material: 'stone', roof});
+      // Ridge and its two dragon-tail ends, reduced to curling forms.
+      for (let i = 0; i < n; i++) {
+        const f0 = i / n, f1 = (i + 1) / n, c0 = Math.pow(Math.abs(f0 - .5) * 2, 4) * .55, c1 = Math.pow(Math.abs(f1 - .5) * 2, 4) * .55;
+        rod([x0 + (x1 - x0) * f0, y0 + rise + c0 * .7 + .12, (z0 + z1) / 2], [x0 + (x1 - x0) * f1, y0 + rise + c1 * .7 + .12, (z0 + z1) / 2], .16, .16, '#3f6e5c', 'stone', 6);
+      }
+      for (const s of [-1, 1]) ellipsoid(cx + s * (x1 - x0) * .5, y0 + rise + .85, (z0 + z1) / 2, .25, .5, .18, '#3f6e5c', look('stone', {roof, segments: 8}));
+      ellipsoid(cx, y0 + rise + .6, (z0 + z1) / 2, .5, .35, .3, gold, look('metal', {roof, segments: 10}));
+    }
+    curvedRoof(-7.2, 11.2, -31.2, -14.6, 5.1, 3.2, '#8a3e2a');
+    curvedRoof(-6.4, 10.4, -16.2, -12.2, 4.95, 1.2, '#8a3e2a');
+    slab(-5.6, 9.6, 5.0, 5.15, -29.6, -16.3, '#6b3123', look('wood', {roof}));
+    // Interior: altar, statue, lanterns, kneeling cushions, offering table, the keeper's desk.
+    slab(-5.6, 9.6, .1, .12, -29.6, -16.4, '#9e8f7a', look('stone'));
+    slab(-1.2, 5.2, 0, 1.15, -29.2, -26.8, red, solid('wood'));
+    slab(-1.4, 5.4, 1.15, 1.22, -29.3, -26.7, gold, look('wood'));
+    slab(.2, 3.8, 1.22, 3.6, -29.6, -28.3, '#5c2a20', look('wood'));
+    ellipsoid(2, 1.75, -28.9, .32, .45, .28, '#2f3d4a', look('fabric', {segments: 12}));
+    ellipsoid(2, 2.32, -28.85, .16, .19, .16, '#3a2c22', look('skin', {segments: 12}));
+    box(2, 2.55, -28.85, .38, .12, .3, gold, look('metal'));
+    slab(-.4, 4.4, 0, .9, -26.2, -25.2, '#a8442f', solid('wood'));
+    for (let k = 0; k < 5; k++) ellipsoid(.2 + k * .9, .98, -25.7, .16, .1, .16, pick(['#d9a23a', '#c74d35', '#e7d3a2', '#8db14f']), look('fabric', {segments: 8}));
+    cone(2, 1.05, -25.7, .22, .28, .3, '#8e6d3a', look('metal', {segments: 14}));
+    for (const x of [1, 3]) { slab(x - .3, x + .3, 0, .14, -22.2, -21.6, '#9a2b24', look('fabric')); }
+    for (const [x, z] of [[-3, -24], [7, -24], [-3, -19], [7, -19], [2, -18]]) {
+      rod([x, 5, z], [x, 4.1, z], .01, .01, '#3b2d24', 'metal', 4);
+      ellipsoid(x, 3.75, z, .32, .42, .32, '#c4362a', look('lamp', {segments: 12})); lamps.push([x, 3.5, z, .9]);
+    }
+    table(7.6, -18.5, 1.2, .7, .78, '#7a5a40'); chair(6.4, -19.5, Math.PI / 2, '#5b4434');
+    slab(-5.4, -4.4, 0, 1.1, -21, -18.6, '#8a2c23', solid('wood'));
+    api.room(id, -5.65, 9.65, -29.75, -16.2);
+    // Plaza: paving, big incense burner, stone lions, gold-paper furnace.
+    slab(-12, 16, .002, .02, -12.6, 2, '#a29a8a', look('stone'));
+    for (let x = -12; x < 16; x += 1.6) slab(x, x + .02, .021, .023, -12.6, 2, '#857e70', look('stone'));
+    for (let z = -12.6; z < 2; z += 1.6) slab(-12, 16, .021, .023, z, z + .02, '#857e70', look('stone'));
+    cone(2, .35, -10.6, .85, .95, .7, '#5b5248', solid('metal', {segments: 18}));
+    cone(2, 1.0, -10.6, .7, .55, .6, '#6b5d4b', look('metal', {segments: 18}));
+    for (let k = 0; k < 9; k++) rod([1.6 + (k % 3) * .4, 1.28, -11 + Math.floor(k / 3) * .4], [1.6 + (k % 3) * .4 + (rnd() - .5) * .1, 1.75, -11 + Math.floor(k / 3) * .4], .008, .006, '#b03a2a', 'wood', 4);
+    for (const x of [-3.4, 7.4]) {
+      slab(x - .5, x + .5, 0, .7, -13.3, -12.3, stoneCol, solid('stone'));
+      ellipsoid(x, 1.15, -12.8, .38, .45, .34, '#a49f93', look('stone', {segments: 12}));
+      ellipsoid(x, 1.6, -12.62, .3, .28, .3, '#a49f93', look('stone', {segments: 12}));
+    }
+    slab(12.4, 14, 0, 2.4, -14.4, -12.8, '#9b4632', solid('stone'));
+    cone(13.2, 2.9, -13.6, .6, .15, 1.0, '#7f3a2b', look('stone', {segments: 8}));
+    slab(12.8, 13.6, .7, 1.3, -12.79, -12.75, '#2c2420', look('stone'));
+  }
+  // The banyan (榕樹): a buttressed trunk, aerial roots, and a ring bench around it.
+  {
+    const x = -3, z = -4;
+    for (let k = 0; k < 7; k++) {
+      const a = k * TAU / 7 + rnd() * .3;
+      rod([x + Math.cos(a) * .9, 0, z + Math.sin(a) * .9], [x + Math.cos(a) * .2, 3.2, z + Math.sin(a) * .2], .38, .3, '#6f6354', 'wood', 9);
+    }
+    rod([x, 0, z], [x + .2, 4.6, z - .1], 1.0, .7, '#6c6050', 'wood', 14);
+    const crown = [];
+    for (let k = 0; k < 9; k++) {
+      const a = k * TAU / 9 + rnd() * .4, r = 3.2 + rnd() * 2.4, tip = [x + Math.cos(a) * r, 5.4 + rnd() * 1.6, z + Math.sin(a) * r];
+      rod([x + .2, 4.2, z], tip, .38, .16, '#6f6354', 'wood', 8); crown.push(tip);
+      for (let j = 0; j < 3; j++) rod([tip[0] + (rnd() - .5), tip[1] - .2, tip[2] + (rnd() - .5)], [tip[0] + (rnd() - .5) * .6, 2.4 + rnd() * 1.4, tip[2] + (rnd() - .5) * .6], .03, .02, '#7d705c', 'wood', 5, true);
+    }
+    for (let k = 0; k < 46; k++) {
+      const a = rnd() * TAU, r = rnd() * 7.2, y = 6.2 + rnd() * 2.6 - r * .12;
+      ellipsoid(x + Math.cos(a) * r, y, z + Math.sin(a) * r, 1.3 + rnd() * .9, .8 + rnd() * .5, 1.3 + rnd() * .9, pick(['#3f5a33', '#476438', '#3b5530', '#4d6a3c', '#56713f']), look('leaf', {segments: 9, wind: true}));
+    }
+    // Ring bench, open at the sides so people can sit facing four ways.
+    for (let k = 0; k < 16; k++) {
+      const a = k * TAU / 16, a2 = (k + 1) * TAU / 16, r0 = 2.35, r1 = 2.95;
+      const v = [[Math.cos(a) * r0, .45, Math.sin(a) * r0], [Math.cos(a2) * r0, .45, Math.sin(a2) * r0], [Math.cos(a2) * r1, .45, Math.sin(a2) * r1], [Math.cos(a) * r1, .45, Math.sin(a) * r1]].map(([dx, y, dz]) => [x + dx, y, z + dz]);
+      quad(v, '#b9b2a2', look('stone'));
+    }
+    for (let k = 0; k < 16; k++) { const a = (k + .5) * TAU / 16; box(x + Math.cos(a) * 2.65, .22, z + Math.sin(a) * 2.65, .55, .45, .55, '#a29b8b', look('stone', {ry: -a})); }
+    api.block(x, z, 5.4, 5.4, 0, .45);
+    for (const [sx, sz, h] of [[0, -2.9, Math.PI], [0, 2.9, 0], [2.9, 0, Math.PI / 2], [-2.9, 0, -Math.PI / 2]]) api.seat(x + sx, z + sz, h, .48);
+  }
+  // Stone chess tables and stools where the old men sit.
+  {
+    cone(8.4, .38, -3.4, .55, .45, .76, '#a7a197', solid('stone', {segments: 14}));
+    slab(8, 8.8, .765, .77, -3.8, -3, '#d4c9a4', look('wood'));
+    for (const [x, z, h] of [[7.2, -3.4, Math.PI / 2], [9.6, -3.4, -Math.PI / 2], [8.4, -1.9, Math.PI]]) {
+      cone(x, .22, z, .2, .18, .44, '#a7a197', solid('stone', {segments: 10})); api.seat(x, z, h, .45);
+    }
+    for (let k = 0; k < 10; k++) cone(8.1 + (k % 4) * .2, .79, -3.7 + Math.floor(k / 4) * .25, .05, .05, .02, k % 2 ? '#b03a2a' : '#2a2a2a', look('wood', {segments: 10}));
+    cone(9.0, .82, -3.6, .07, .06, .1, '#f2f0ea', look('stone', {segments: 10}));
+    slab(12.2, 13.8, .42, .48, -1.3, -.7, '#7c6450', solid('wood')); api.seat(13, -1, Math.PI, .48);
+    for (const x of [12.35, 13.65]) box(x, .21, -1, .08, .42, .5, '#5b5246', look('metal'));
+  }
+
+  // ---------- The Cai family courtyard house (三合院) ----------
+  {
+    const id = 'cai', roof = id, brick = '#a65a42', white = '#e6dfd0', tile = '#9b4a33';
+    function gable(x0, x1, z0, z1, y0, rise, alongX, col = tile, r = roof) {
+      const v = alongX
+        ? [[x0 - .5, y0, z0 - .5], [x1 + .5, y0, z0 - .5], [x1 + .5, y0 + rise, (z0 + z1) / 2], [x0 - .5, y0 + rise, (z0 + z1) / 2], [x0 - .5, y0, z1 + .5], [x1 + .5, y0, z1 + .5]]
+        : [[x0 - .5, y0, z0 - .5], [x0 - .5, y0, z1 + .5], [(x0 + x1) / 2, y0 + rise, z1 + .5], [(x0 + x1) / 2, y0 + rise, z0 - .5], [x1 + .5, y0, z0 - .5], [x1 + .5, y0, z1 + .5]];
+      mesh(v.flat(), [0, 1, 2, 0, 2, 3, 3, 2, 5, 3, 5, 4, 0, 2, 1, 0, 3, 2, 3, 5, 2, 3, 4, 5], col, {material: 'stone', roof: r});
+      const ends = alongX ? [[x0, x0], [x1, x1]] : [[z0, z0], [z1, z1]];
+      for (const [e] of ends) {
+        if (alongX) mesh([e, y0, z0, e, y0 + rise, (z0 + z1) / 2, e, y0, z1], [0, 1, 2, 0, 2, 1], brick, {material: 'stone', roof: r});
+        else mesh([x0, y0, e, (x0 + x1) / 2, y0 + rise, e, x1, y0, e], [0, 1, 2, 0, 2, 1], brick, {material: 'stone', roof: r});
+      }
+      if (alongX) rod([x0 - .5, y0 + rise + .05, (z0 + z1) / 2], [x1 + .5, y0 + rise + .05, (z0 + z1) / 2], .12, .12, '#8a3c2a', 'stone', 6);
+      else rod([(x0 + x1) / 2, y0 + rise + .05, z0 - .5], [(x0 + x1) / 2, y0 + rise + .05, z1 + .5], .12, .12, '#8a3c2a', 'stone', 6);
+    }
+    // Main hall faces the courtyard to the south.
+    wall('x', -37, -54, -40, 0, 3.6, .3, brick);
+    wall('x', -28, -54, -40, 0, 3.6, .3, brick, [{a: -47.9, b: -46.1, lo: 0, hi: 2.6}, {a: -51.8, b: -50.2, lo: 1, hi: 2.2, glass: '#7c8a82'}, {a: -43.8, b: -42.2, lo: 1, hi: 2.2, glass: '#7c8a82'}]);
+    for (const x of [-53.85, -40.15]) wall('z', x, -37, -28, 0, 3.6, .3, brick);
+    gable(-54, -40, -37, -28, 3.6, 2.2, true);
+    slab(-53.7, -40.3, .01, .03, -36.85, -28.15, '#a88d74', look('stone'));
+    slab(-53.7, -40.3, 3.45, 3.5, -36.85, -28.15, '#5c4a3a', look('wood', {roof}));
+    slab(-48.4, -45.6, 2.6, 3.1, -27.98, -27.9, '#b23b2c', look('fabric'));
+    // Ancestral altar, an eight-immortals table, chairs, a sideboard with a TV, a desk.
+    slab(-49.4, -44.6, 0, 1.2, -36.8, -36, '#7a3424', solid('wood'));
+    slab(-48.4, -45.6, 1.2, 2.1, -36.8, -36.6, '#4e2b20', look('wood'));
+    for (let k = 0; k < 3; k++) box(-47.6 + k * .8, 1.5, -36.4, .22, .52, .06, '#c99a3d', look('wood'));
+    ellipsoid(-47, 3.0, -35.8, .24, .3, .24, '#c4362a', look('fabric', {segments: 10}));
+    table(-45.4, -33.2, 1.0, 1.0, .82, '#6b4a33', '#5a3f2c');
+    for (const [x, z, h] of [[-46.3, -33.2, Math.PI / 2], [-44.5, -33.2, -Math.PI / 2]]) chair(x, z, h, '#5d4030');
+    chair(-48.8, -31.9, Math.PI / 2, '#5d4030');
+    slab(-53.5, -52.2, 0, .8, -35.5, -33, '#6e5a46', solid('wood'));
+    box(-52.85, 1.05, -34.2, .1, .42, .62, '#2a2d2e', look('metal'));
+    table(-51.2, -33.6, 1.1, .6, .76, '#8a6c52');
+    slab(-41.2, -40.4, 0, 2, -36.6, -34.8, '#7b5d45', solid('wood'));
+    slab(-42.6, -41.8, 1.4, 2.0, -36.82, -36.78, '#e8e3d2', look('fabric'));
+    api.room(id, -53.7, -40.3, -36.85, -28.15);
+    // Two wings frame the yard; their doors stay shut.
+    for (const [x0, x1, inner, face] of [[-58, -54, -54.15, -53.98], [-40, -36, -39.85, -40.02]]) {
+      wall('x', -17, x0, x1, 0, 3.2, .3, brick, [{a: x0 + 1, b: x1 - 1, lo: 1, hi: 2.1, glass: '#7c8a82'}]);
+      wall('x', -28, x0, x1, 0, 3.2, .3, brick);
+      for (const x of [x0 + .15, x1 - .15]) wall('z', x, -28, -17, 0, 3.2, .3, brick, x === inner ? [{a: -25.4, b: -24, lo: 1, hi: 2.1, glass: '#7c8a82'}] : []);
+      gable(x0, x1, -28, -17, 3.2, 1.6, false, tile, undefined);
+      slab(Math.min(face, face + (face > inner ? .05 : -.05)), Math.max(face, face + (face > inner ? .05 : -.05)), 0, 2.3, -22.6, -21.4, '#7b5d45', look('wood'));
+    }
+    // Courtyard: red-brick paving, drying trays, a water jar, laundry, a scooter, chickens' coop.
+    slab(-53, -41, .002, .022, -28, -15.5, '#b0705a', look('stone'));
+    for (let z = -28; z < -15.5; z += .6) slab(-53, -41, .023, .025, z, z + .02, '#8f5846', look('stone'));
+    for (let k = 0; k < 3; k++) {
+      cone(-50 + k * 1.3, .45, -18.6, .52, .52, .04, '#b59a6a', look('wood', {segments: 16}));
+      for (let j = 0; j < 9; j++) ellipsoid(-50 + k * 1.3 + (rnd() - .5) * .7, .5, -18.6 + (rnd() - .5) * .7, .09, .03, .06, k ? '#e8e0c8' : '#d5b45f', look('fabric', {segments: 6}));
+      box(-50 + k * 1.3, .22, -18.6, .1, .44, .1, '#6c5a43', look('wood'));
+    }
+    cone(-42.2, .4, -26.6, .38, .3, .8, '#5c3d2d', solid('stone', {segments: 14}));
+    rod([-52.4, 1.9, -24], [-42.6, 1.9, -24], .02, .02, '#c2c0b8');
+    for (let k = 0; k < 7; k++) slab(-51.6 + k * 1.3, -51.0 + k * 1.3, 1.2, 1.88, -24.02, -23.98, pick(['#d9d4c6', '#7d93ab', '#b86b5a', '#e8dfa8']), look('fabric'));
+    for (const x of [-52.4, -42.6]) box(x, 1, -24, .08, 2, .08, '#7a6b58', solid('wood'));
+    slab(-44.8, -43.6, .42, .48, -27.5, -26.9, '#6b5a46', solid('wood')); api.seat(-44.2, -27.2, 0, .48);
+    scooter(-41.8, -19.5, 0, '#8f1f24');
+    slab(-52.8, -51, 0, 1.1, -27.6, -26, '#7b6b55', solid('wood'));
+    for (let k = 0; k < 8; k++) slab(-52.8 + k * .25, -52.76 + k * .25, 0, 1.1, -26.02, -25.98, '#3f3d38', look('metal'));
+    pot(-48.6, -16.6, 1.2); pot(-45.4, -16.6, 1.2);
+  }
+
+  // ---------- Brewery (酒坊) ----------
+  {
+    const id = 'brewery', roof = id, tone = BL.brewery.tone;
+    wall('x', -34, 24, 38, 0, 3.6, .25, tone);
+    wall('x', -22, 24, 38, 0, 3.6, .25, tone, [{a: 30, b: 32, lo: 0, hi: 2.6}, {a: 25, b: 28, lo: 1, hi: 2.2, glass: '#8d9e9c'}, {a: 34, b: 37, lo: 1, hi: 2.2, glass: '#8d9e9c'}]);
+    for (const x of [24.1, 37.9]) wall('z', x, -34, -22, 0, 3.6, .2, tone, [{a: -30, b: -27, lo: 1.2, hi: 2.2, glass: '#8d9e9c'}]);
+    const v = [[23.5, 3.6, -34.6], [38.5, 3.6, -34.6], [38.5, 4.6, -28], [23.5, 4.6, -28], [23.5, 3.6, -21.4], [38.5, 3.6, -21.4]];
+    mesh(v.flat(), [0, 1, 2, 0, 2, 3, 3, 2, 5, 3, 5, 4, 0, 2, 1, 0, 3, 2, 3, 5, 2, 3, 4, 5], '#8b9796', {material: 'metal', roof});
+    for (const x of [24.1, 37.9]) mesh([x, 3.6, -34, x, 4.6, -28, x, 3.6, -22], [0, 1, 2, 0, 2, 1], tone, {material: 'stone', roof});
+    slab(24.3, 37.7, .01, .03, -33.8, -22.2, '#9a958a', look('stone'));
+    for (let r = 0; r < 2; r++) for (let k = 0; k < 6; k++) {
+      const x = 25.4 + k * 1.15, z = -32.8 + r * 1.2;
+      cone(x, .38, z, .38, .3, .76, '#6e4a32', solid('stone', {segments: 14}));
+      ellipsoid(x, .78, z, .3, .12, .3, '#5e3e2a', look('stone', {segments: 12}));
+      cone(x, .9, z, .17, .17, .14, '#c23f2c', look('fabric', {segments: 10}));
+    }
+    cone(29, .7, -29.8, .7, .7, 1.4, '#9aa09d', solid('metal', {segments: 18}));
+    cone(29, 1.55, -29.8, .62, .3, .4, '#8c918e', look('metal', {segments: 18}));
+    slab(33.2, 34.4, 0, .9, -27.4, -25.6, '#8a7458', solid('wood'));
+    shelf(36.4, -31.4, 2.2, .45, 2.0, -Math.PI / 2, false, '#6e5c46');
+    for (let k = 0; k < 24; k++) cone(36.62, .4 + (k % 4) * .48, -32.4 + Math.floor(k / 4) * .36, .05, .05, .3, pick(['#3f6a4a', '#7a5a2c', '#d8d2c0']), look('glass', {segments: 8}));
+    for (let k = 0; k < 5; k++) slab(26 + k * .62, 26.55 + k * .62, 0, .45, -23.6, -22.8, '#d9cfb2', look('fabric'));
+    sign('x', -21.87, 1, 28.2, 33.8, 2.8, 3.3, '#7b2a20', '#f0e4c8', roof);
+    api.room(id, 24.25, 37.75, -33.8, -22.2);
+  }
+  // Yi-jun's desk, laptop stand and books inside her family house.
+  {
+    const b = BL.yijun;
+    table(44.4, -29.4, 1.4, .7, .76, '#bba98d');
+    chair(44.4, -28.6, Math.PI, '#4c5563');
+    shelf(50.6, -30.6, 1.6, .4, 2.0, -Math.PI / 2, true, '#7a6a55');
+    slab(47, 50, 0, .45, -31.6, -30.2, '#6f7f8a', solid('fabric')); slab(47, 50, .45, .9, -31.6, -31.3, '#6f7f8a', look('fabric'));
+    slab(45.6, 47.6, 1.5, 2.4, -31.88, -31.84, '#e2dccb', look('fabric'));
+    void b;
+  }
+
+  // ---------- Harbor works ----------
+  {
+    // Auction shed: concrete floor, steel columns, a pitched sheet roof.
+    const x0 = -32, x1 = -14, z0 = 16, z1 = 26;
+    slab(x0, x1, .02, .06, z0, z1, '#a19f97', look('stone'));
+    for (const x of [x0 + .3, (x0 + x1) / 2, x1 - .3]) for (const z of [z0 + .3, z1 - .3]) rod([x, 0, z], [x, 4.5, z], .12, .12, '#5b7f86', 'metal', 10), api.block(x, z, .3, .3);
+    const v = [[x0 - .6, 4.4, z0 - .6], [x1 + .6, 4.4, z0 - .6], [x1 + .6, 5.6, (z0 + z1) / 2], [x0 - .6, 5.6, (z0 + z1) / 2], [x0 - .6, 4.4, z1 + .6], [x1 + .6, 4.4, z1 + .6]];
+    mesh(v.flat(), [0, 1, 2, 0, 2, 3, 3, 2, 5, 3, 5, 4, 0, 2, 1, 0, 3, 2, 3, 5, 2, 3, 4, 5], '#6f9297', {material: 'metal'});
+    for (let k = 0; k < 10; k++) for (let j = 0; j < 2; j++) crate(-30 + k * 1.1, j * .3, 21 + (k % 3) * .5, pick(['#3f78a8', '#c24b3a', '#3f8a5a']));
+    for (let k = 0; k < 8; k++) foam(-20 + (k % 4) * .75, Math.floor(k / 4) * .34, 22.8 + (k % 2) * .1);
+    table(-23, 18.8, 1.6, .7, .8, '#8a8e8a', '#555', {material: 'metal'});
+    box(-23.4, .95, 18.8, .4, .3, .3, '#e2e0d8', look('metal'));
+    slab(-30.4, -27.6, 0, .9, 22.6, 24.2, '#d6d8d4', solid('metal'));
+    slab(-30.4, -27.6, .9, 1.0, 22.5, 24.3, '#9aa2a2', look('metal'));
+    // Net shed with floats and coiled rope.
+    wall('x', 21, -45, -38, 0, 2.8, .25, '#b8b2a3');
+    wall('x', 28, -45, -38, 0, 2.8, .25, '#b8b2a3');
+    wall('z', -44.9, 21, 28, 0, 2.8, .25, '#b8b2a3');
+    slab(-45.4, -37.6, 2.8, 2.95, 20.6, 28.4, '#7f8b8b', look('metal'));
+    for (let k = 0; k < 14; k++) ellipsoid(-44 + (k % 5) * .4, .2 + Math.floor(k / 5) * .3, 22 + (k % 3) * .4, .17, .17, .17, '#e0802f', look('fabric', {segments: 8}));
+    for (let k = 0; k < 4; k++) ellipsoid(-43.4 + k * .9, .25, 26.4, .55, .25, .55, pick(['#2f6a5f', '#3c7a6b', '#4f5d6a']), look('fabric', {segments: 10}));
+    cone(-41.6, .2, 24.6, .2, .18, .4, '#3b6f9c', solid('fabric', {segments: 10})); api.seat(-41.5, 24.5, Math.PI / 2, .42);
+    // Nets spread on the quay to be mended.
+    for (let k = 0; k < 3; k++) ellipsoid(-27 + k * 1.6, .06, 27.6, 1.1, .08, .7, '#2f5f58', look('fabric', {segments: 10}));
+    // Boats moored along the quay. buildHarborBoat draws at its own origin, so wrap the writer.
+    function moved(ox, oz, rot) {
+      const c = Math.cos(rot), s = Math.sin(rot), X0 = 6.4, Z0 = 21.2;
+      const at = (x, z) => [ox + (x - X0) * c + (z - Z0) * s, oz - (x - X0) * s + (z - Z0) * c];
+      return {
+        box(x, y, z, w, h, d, col, opt = {}) { const [a, b] = at(x, z); box(a, y, b, w, h, d, col, {...opt, ry: (opt.ry || 0) + rot, collision: false}); },
+        cone(x, y, z, rb, rt, h, col, opt = {}) { const [a, b] = at(x, z); cone(a, y, b, rb, rt, h, col, {...opt, ry: (opt.ry || 0) + rot, collision: false}); },
+        ellipsoid(x, y, z, rx, ry, rz, col, opt = {}) { const [a, b] = at(x, z); ellipsoid(a, y, b, rx, ry, rz, col, {...opt, ry: (opt.ry || 0) + rot, collision: false}); },
+        mesh(v, i, col, opt = {}) { const out = []; for (let k = 0; k < v.length; k += 3) { const [a, b] = at(v[k], v[k + 2]); out.push(a, v[k + 1], b); } mesh(out, i, col, {...opt}); }
+      };
+    }
+    if (window.buildHarborBoat) {
+      window.buildHarborBoat(moved(-30, 33.2, 0));
+      window.buildHarborBoat(moved(-12, 33.4, Math.PI));
+      window.buildHarborBoat(moved(-40, 40, Math.PI / 2 + .1));
+    }
+  }
+
+  // ---------- Bus stop, school, shrine, farm and fish ponds ----------
+  {
+    slab(4.4, 7.6, 2.4, 2.5, -44.2, -42.6, '#7b8d8f', look('metal'));
+    slab(4.4, 7.6, 0, 2.4, -42.7, -42.6, '#b7c9cb', look('glass'));
+    for (const x of [4.45, 7.55]) box(x, 1.2, -43.4, .07, 2.4, .07, '#4f5b5c', look('metal'));
+    slab(4.8, 7.2, .42, .47, -43, -42.7, '#9a8c74', solid('wood')); api.seat(6, -43.2, Math.PI, .47);
+    rod([8.2, 0, -44.2], [8.2, 2.6, -44.2], .04, .04, '#6c7572'); slab(7.9, 8.5, 2.2, 2.6, -44.25, -44.15, '#2f6a9f', look('metal'));
+  }
+  {
+    const x0 = -28, x1 = -15, z0 = -41, z1 = -34, tone = '#e1d9c8';
+    for (const z of [z0, z1]) wall('x', z, x0, x1, 0, 3.4, .25, tone, Array.from({length: 4}, (_, k) => ({a: x0 + 1.2 + k * 3.1, b: x0 + 3 + k * 3.1, lo: 1, hi: 2.6, glass: '#9db0b3'})));
+    for (const z of [z0, z1]) wall('x', z, x0, x1, 3.4, 6.8, .26, tone, Array.from({length: 4}, (_, k) => ({a: x0 + 1.2 + k * 3.1, b: x0 + 3 + k * 3.1, lo: 4.3, hi: 5.9, glass: '#9db0b3'})));
+    for (const x of [x0, x1]) wall('z', x, z0, z1, 0, 6.8, .25, tone);
+    slab(x0 - .3, x1 + .3, 6.8, 7.1, z0 - .3, z1 + .3, '#b9b3a4', look('stone'));
+    slab(x0, x1, 3.3, 3.5, z1, z1 + 1.6, tone, look('stone'));
+    for (let x = x0 + .4; x < x1; x += 3.1) box(x, 1.65, z1 + 1.4, .3, 3.3, .3, '#c9c0ae', solid('stone'));
+    slab(x0, x1, 4.3, 4.4, z1 + 1.5, z1 + 1.6, '#8d9b8f', look('metal'));
+    rod([-16, 0, -30], [-16, 8, -30], .05, .03, '#c7c5bd');
+    slab(-15.95, -14.9, 7.0, 7.7, -30.02, -29.98, '#d6584a', look('fabric', {wind: true}));
+    slab(-28, -15, .001, .015, -32.4, -22, '#b98a67', look('ground'));
+    for (let k = 0; k < 28; k++) { const a = k * TAU / 28; slab(-21.5 + Math.cos(a) * 5 - .3, -21.5 + Math.cos(a) * 5 + .3, .016, .022, -27 + Math.sin(a) * 3.2 - .3, -27 + Math.sin(a) * 3.2 + .3, '#e6e1d4', look('ground')); }
+    for (let x = -28; x <= -15; x += 1.6) if (x < -23 || x > -20) box(x, .6, -22, .05, 1.2, .05, '#55706c', look('metal'));
+    slab(-28, -23, 1.15, 1.2, -22.03, -21.97, '#55706c', look('metal')); slab(-20, -15, 1.15, 1.2, -22.03, -21.97, '#55706c', look('metal'));
+    api.block(-25.5, -22, 5, .3); api.block(-17.5, -22, 5, .3);
+    for (const x of [-28, -15]) api.block(x, -27.2, .3, 10.4);
+  }
+  {
+    // Earth god shrine at the corner of the fields.
+    slab(54.8, 57.2, 0, 1.6, -42.4, -40.8, '#b33c2c', solid('stone'));
+    slab(54.6, 57.4, 1.6, 1.75, -42.6, -40.6, '#3f6e5c', look('stone'));
+    ellipsoid(56, 2.0, -41.6, .9, .35, .7, '#a3402e', look('stone', {segments: 10}));
+    slab(55.4, 56.6, .6, 1.3, -40.81, -40.78, '#2c2420', look('stone'));
+    cone(56, .55, -39.8, .2, .25, .3, '#7d6a4a', look('metal', {segments: 12}));
+  }
+  {
+    // Rice paddies with raised bunds; the flooded plots block walking, the bunds do not.
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) {
+      const x0 = 58.6 + i * 11, x1 = x0 + 9.8, z0 = -44 + j * 9.4, z1 = z0 + 8.2;
+      // Shallow water over mud, a little above the surrounding ground so it reads as flooded.
+      slab(x0, x1, .02, .06, z0, z1, '#4f6658', look('water'));
+      api.block((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0 - .3, z1 - z0 - .3, 0, .5);
+      for (let r = z0 + .35; r < z1 - .2; r += .55) for (let c = x0 + .3; c < x1 - .2; c += .5)
+        if (rnd() < .93) tuft(c + (rnd() - .5) * .08, r + (rnd() - .5) * .08, .5 + rnd() * .12, 4, .05, pick(['#7aa04a', '#6f9644', '#86a852']));
+      // Raised earth bunds around each plot.
+      for (const [a, b, c, d] of [[x0 - .5, x1 + .5, z0 - .5, z0], [x0 - .5, x1 + .5, z1, z1 + .5], [x0 - .5, x0, z0, z1], [x1, x1 + .5, z0, z1]])
+        slab(a, b, 0, .14, c, d, '#7d7451', look('ground'));
+    }
+    slab(58, 82, -.02, .01, -44.6, -6.4, '#867f58', look('ground'));
+    // Farm shed and tools.
+    wall('x', -6, 60, 66, 0, 2.6, .2, '#9d9e96'); wall('z', 65.9, -6, -1, 0, 2.6, .2, '#9d9e96');
+    slab(59.6, 66.4, 2.6, 2.7, -6.4, -.6, '#83908f', look('metal'));
+    box(60.1, 1.3, -1, .1, 2.6, .1, '#6b6b64', solid('metal'));
+    slab(61.8, 63, .42, .47, -4, -3.2, '#8a7b62', solid('wood')); api.seat(62.4, -3.6, -Math.PI / 2, .47);
+    rod([64.8, 0, -5.6], [65.2, 1.6, -5.7], .02, .02, '#7a6448', 'wood', 5); rod([65.3, 0, -5.6], [65.5, 1.5, -5.7], .02, .02, '#7a6448', 'wood', 5);
+    cone(63.6, .4, -5.4, .3, .3, .8, '#3f6d9a', look('fabric', {segments: 10}));
+  }
+  {
+    // Fish ponds (魚塭) with concrete rims and paddlewheel aerators.
+    for (const [z0, z1] of [[-30, -10], [-6, 14]]) {
+      slab(-80, -62, -.5, -.48, z0, z1, '#56786f', look('water'));
+      slab(-80, -62, -.6, 0, z0 - .3, z0, '#a3a093', look('stone'));
+      slab(-80, -62, -.6, 0, z1, z1 + .3, '#a3a093', look('stone'));
+      slab(-62, -61.7, -.6, 0, z0, z1, '#a3a093', look('stone'));
+      api.block(-71, (z0 + z1) / 2, 18, z1 - z0, 0, 1);
+      for (const [x, z] of [[-74, z0 + 6], [-68, z1 - 5]]) {
+        box(x, -.35, z, 1.4, .25, .6, '#e6e2d6', look('fabric'));
+        for (let k = 0; k < 6; k++) { const a = k * TAU / 6; box(x + .9, -.4 + Math.sin(a) * .35, z + Math.cos(a) * .35, .1, .24, .1, '#d14a3a', look('metal')); }
+      }
+    }
+    slab(-80, -62, -.06, 0, -10, -6, '#8a876c', look('ground'));
+    wall('x', -38, -70, -64, 0, 2.5, .2, '#a6a394'); wall('z', -69.9, -38, -33, 0, 2.5, .2, '#a6a394');
+    slab(-70.4, -63.6, 2.5, 2.6, -38.4, -32.6, '#7f8b88', look('metal'));
+    slab(-67.2, -66, .42, .47, -36, -35.2, '#8a7b62', solid('wood')); api.seat(-66.5, -35.6, Math.PI / 2, .47);
+    for (let k = 0; k < 6; k++) slab(-69.6, -68.8, k * .22, k * .22 + .2, -37.6, -36.6, '#d6c79a', look('fabric'));
+  }
+
+  // ---------- Benches by the shore and the street ----------
+  for (const [x, z, h] of [[24, 30.5, 0], [44, 30.8, 0]]) {
+    slab(x - 1, x + 1, .42, .47, z - .25, z + .25, '#8a7b62', solid('wood'));
+    slab(x - 1, x + 1, .5, .9, z - .3, z - .26, '#8a7b62', look('wood'));
+    api.seat(x, z, h, .47);
+  }
+  // Inn breakfast table seat, clinic waiting seats and other places to sit inside.
+  for (const id of ['inn.table', 'clinic.wait1', 'clinic.wait2', 'clinic.desk', 'hall.office', 'hall.read1', 'hall.read2', 'yijun.desk', 'cai.chair', 'temple.keeper', 'sundry.stool', 'noodle.t1', 'noodle.t2', 'noodle.t3', 'noodle.t4', 'noodle.t5']) {
+    const s = L.spots[id]; api.seat(s.x, s.z, s.heading, .46);
+  }
+
+  // ---------- Utility poles, wires, street lamps ----------
+  {
+    const poles = [];
+    for (let x = -62; x <= 62; x += 18) poles.push([x, 2.5]);
+    for (const [x, z] of poles) {
+      rod([x, 0, z], [x, 8.2, z], .14, .1, '#a9a69c', 'stone', 10); api.block(x, z, .32, .32);
+      slab(x - .9, x + .9, 7.6, 7.72, z - .05, z + .05, '#5f625e', look('metal'));
+      cone(x + .5, 6.9, z, .22, .22, .6, '#7e8480', look('metal', {segments: 10}));
+      rod([x, 6.2, z], [x, 6.4, z + 1.6], .03, .03, '#5f625e');
+      box(x, 6.3, z + 1.7, .3, .08, .5, '#5f625e', look('metal'));
+      box(x, 6.24, z + 1.7, .24, .03, .42, '#fff1d6', look('lamp')); lamps.push([x, 6.0, z + 1.7, 2.4]);
+    }
+    for (let k = 0; k + 1 < poles.length; k++) for (const dx of [-.8, -.3, .3, .8]) {
+      const [a, z] = poles[k], [b] = poles[k + 1], sag = .45, n = 6;
+      for (let j = 0; j < n; j++) {
+        const f0 = j / n, f1 = (j + 1) / n, y0 = 7.72 - sag * Math.sin(Math.PI * f0), y1 = 7.72 - sag * Math.sin(Math.PI * f1);
+        rod([a + (b - a) * f0, y0, z + dx * .05], [a + (b - a) * f1, y1, z + dx * .05], .012, .012, '#262826', 'metal', 4);
+      }
+    }
+  }
+
+  // ---------- Trees, palms, bamboo and shrubs ----------
+  function palm(x, z, h, betel = false) {
+    const lean = (rnd() - .5) * .5, top = [x + lean, h, z + (rnd() - .5) * .5];
+    rod([x, 0, z], top, betel ? .12 : .2, betel ? .1 : .15, betel ? '#8f8f78' : '#7d6a55', 'wood', 8);
+    for (let k = 0; k < (betel ? 7 : 9); k++) {
+      const a = k * TAU / (betel ? 7 : 9) + rnd() * .3, len = betel ? 1.6 : 2.8, droop = betel ? .5 : 1.2;
+      const mid = [top[0] + Math.cos(a) * len * .5, top[1] + .25, top[2] + Math.sin(a) * len * .5], end = [top[0] + Math.cos(a) * len, top[1] - droop, top[2] + Math.sin(a) * len];
+      const side = [-Math.sin(a) * .35, 0, Math.cos(a) * .35];
+      mesh([...top, ...mid.map((v, i) => v + side[i]), ...end, ...mid.map((v, i) => v - side[i])], [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2], pick(['#5b7a3d', '#4e6d35', '#668542']), {material: 'leaf', wind: true});
+    }
+    if (betel) for (let k = 0; k < 3; k++) ellipsoid(top[0] + (rnd() - .5) * .2, h - .5 - k * .1, top[2] + (rnd() - .5) * .2, .12, .16, .12, '#7a8a3a', look('leaf', {segments: 6}));
+    api.block(x, z, .4, .4);
+  }
+  function broadTree(x, z, h) {
+    rod([x, 0, z], [x + (rnd() - .5) * .6, h * .45, z + (rnd() - .5) * .6], .22, .16, '#6a5d4b', 'wood', 9);
+    for (let k = 0; k < 9; k++) {
+      const a = rnd() * TAU, r = rnd() * h * .3;
+      ellipsoid(x + Math.cos(a) * r, h * (.55 + rnd() * .3), z + Math.sin(a) * r, h * (.18 + rnd() * .1), h * (.14 + rnd() * .08), h * (.18 + rnd() * .1), pick(['#486538', '#53703e', '#3f5b31', '#5d7a45']), look('leaf', {segments: 9, wind: true}));
+    }
+    api.block(x, z, .45, .45);
+  }
+  function bamboo(x, z) {
+    for (let k = 0; k < 14; k++) {
+      const a = rnd() * TAU, r = rnd() * .9, h = 5 + rnd() * 3, bx = x + Math.cos(a) * r, bz = z + Math.sin(a) * r;
+      rod([bx, 0, bz], [bx + (rnd() - .5) * 1.4, h, bz + (rnd() - .5) * 1.4], .04, .03, '#7f9a52', 'wood', 5, true);
+      ellipsoid(bx + (rnd() - .5) * 1.2, h * .8, bz + (rnd() - .5) * 1.2, .8, 1.3, .8, pick(['#6b8a3f', '#5f7d39']), look('leaf', {segments: 7, wind: true}));
+    }
+    api.block(x, z, 1.8, 1.8);
+  }
+  // A clump of thin leaf blades leaning out from one root: rice seedlings, grass.
+  function tuft(x, z, h, n, spread, col) {
+    const v = [], idx = [];
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * TAU + rnd() * .8, lean = spread * (.5 + rnd()), w = .012 + rnd() * .01, ca = Math.cos(a), sa = Math.sin(a);
+      const b = v.length / 3, hh = h * (.75 + rnd() * .35);
+      v.push(x - sa * w, 0, z + ca * w, x + sa * w, 0, z - ca * w, x + ca * lean, hh, z + sa * lean);
+      idx.push(b, b + 1, b + 2, b, b + 2, b + 1);
+    }
+    mesh(v, idx, col, {material: 'leaf', wind: true});
+  }
+  function shrub(x, z, s = 1) { ellipsoid(x, .45 * s, z, .7 * s, .55 * s, .7 * s, pick(['#4f6b3d', '#5a7643', '#476236']), look('leaf', {segments: 9, wind: true})); }
+  for (const [x, z] of [[11, 31], [16, 33], [30, 33.5], [38, 32], [56, 33], [64, 31], [72, 34]]) palm(x, z, 6.5 + rnd() * 2.5);
+  for (const [x, z] of [[-60, -40], [-62, -36], [-36, -40], [52, -36], [50, -40], [40, -38], [-8, -36], [62, -55], [70, -55], [76, -55]]) palm(x, z, 7 + rnd() * 3, true);
+  for (const [x, z] of [[-62, -24], [-26, -24.6], [20, -38], [58, -2.5], [-70, 24], [-56, 26], [70, 20], [-17, -24.6], [12.5, -26], [-66, -44], [44, -14], [-8, -42.5]]) broadTree(x, z, 6 + rnd() * 3);
+  for (const [x, z] of [[-60, -18], [-35.5, -12], [40, -24], [-76, -40], [78, -2]]) bamboo(x, z);
+  for (let k = 0; k < 40; k++) { const x = -80 + rnd() * 160, z = -60 + rnd() * 8; if (Math.abs(x - 6) > 4 && (x < 14.5 || x > 33.5) && (x < -36.5 || x > -19.5)) shrub(x, z, .8 + rnd() * .6); }
+  for (let k = 0; k < 46; k++) { const x = -80 + rnd() * 160, z = -75 + rnd() * 3; if (x < 14.5 || x > 33.5) shrub(x, z, 1 + rnd() * .8); }
+  for (const [x, z] of [[-37.4, -14.6], [11, -11.6], [37, -12], [57, -12], [-10.5, -20], [-10.5, -26], [20.5, -30], [-58.5, -11]]) shrub(x, z, .9 + rnd() * .5);
+  // Bougainvillea spilling over walls and arcades, and weeds where walls meet the ground.
+  function bougainvillea(x, y, z, w) {
+    for (let k = 0; k < 16; k++) ellipsoid(x + (rnd() - .5) * w, y - rnd() * 1.1, z + (rnd() - .5) * .5, .22 + rnd() * .2, .16 + rnd() * .14, .2, pick(['#c2307a', '#d2418a', '#a8295f', '#4f6b3d', '#5d7a45']), look('leaf', {segments: 7, wind: true}));
+  }
+  for (const [x, y, z, w] of [[-46, 3.4, 9.7, 3], [50, 3.6, 9.7, 2.4], [-26, 3.6, 2.3, 2.2], [40, 3.5, 2.3, 2.4], [-44.6, 3.4, -15.9, 2.6], [32.6, 3.2, -21.6, 2], [16.4, 1.3, -52.5, 1.6]]) bougainvillea(x, y, z, w);
+  for (const b of Object.values(BL)) {
+    if (!b.floors && !b.room) continue;
+    for (let k = 0; k < 7; k++) {
+      const along = rnd(), side = Math.floor(rnd() * 4);
+      const x = side < 2 ? b.x0 + (b.x1 - b.x0) * along : side === 2 ? b.x0 - .15 : b.x1 + .15;
+      const z = side >= 2 ? b.z0 + (b.z1 - b.z0) * along : side === 0 ? b.z0 - .15 : b.z1 + .15;
+      tuft(x, z, .14 + rnd() * .16, 5, .1, pick(['#6f8446', '#7c8d4f', '#657a40', '#5c7038']));
+    }
+  }
+  // Grass tufts in the open ground.
+  for (let k = 0; k < 900; k++) {
+    const x = -80 + rnd() * 160, z = -74 + rnd() * 100;
+    const busy = (x > 15 && x < 33 && z < -52) || (x > -37 && x < -19 && z < -52) || (z > 1 && z < 23) || (x > -13 && x < 17 && z > -31 && z < 3) || (x > -59 && x < -35 && z > -39 && z < -15) || (x > 57 && z > -45 && z < -6) || (x < -61 && z > -31 && z < 15) || (z > -53 && z < -43);
+    if (busy) continue;
+    tuft(x, z, .22 + rnd() * .22, 6, .16, pick(['#6f8446', '#7c8d4f', '#657a40', '#8a9257']));
+  }
+  // Distant hills behind the village.
+  for (let k = 0; k < 14; k++) {
+    const x = -320 + k * 50 + rnd() * 20, z = -170 - rnd() * 90, h = 40 + rnd() * 60;
+    ellipsoid(x, 0, z, 60 + rnd() * 40, h, 50 + rnd() * 30, pick(['#5d7457', '#61795c', '#57705a', '#68805f']), look('leaf', {segments: 14}));
+  }
+  ellipsoid(260, -2, 200, 60, 18, 26, '#6b7f66', look('leaf', {segments: 12}));
+
+  // ---------- 朱教授's house: a Japanese-era timber dormitory behind a stone garden wall ----------
+  {
+    const id = 'prof', roof = id, wood = '#5c4636', dark = '#3b2d23', plaster = '#e2d9c6', tile = '#383b3f', glassC = '#c7d1cd';
+    const x0 = 18, x1 = 30, z0 = -66, z1 = -57, eave = 2.4, top = 3.05;
+    // Stone footing around the base, weatherboard walls, a plaster band under the eaves.
+    for (const [a, b, c, d] of [[x0 - .12, x1 + .12, z1 - .02, z1 + .12], [x0 - .12, x1 + .12, z0 - .12, z0 + .02], [x0 - .12, x0 + .02, z0, z1], [x1 - .02, x1 + .12, z0, z1]])
+      slab(a, b, 0, .42, c, d, '#8a877d', look('stone'));
+    const win = (a, b, lo = .85, hi = 2.1) => ({a, b, lo, hi, glass: glassC, frame: dark});
+    wall('x', z1, x0, x1, 0, eave, .16, wood, [win(18.7, 22.3), {a: 23.2, b: 24.8, lo: 0, hi: 2.25}, win(25.7, 29.3)]);
+    wall('x', z0, x0, x1, 0, eave, .16, wood, [win(19.4, 21.2, 1.55, 2.25)]);
+    wall('z', x0, z0, z1, 0, eave, .16, wood, [win(-63.7, -60.7)]);
+    wall('z', x1, z0, z1, 0, eave, .16, wood);
+    wall('x', z1, x0, x1, eave, top, .16, plaster); wall('x', z0, x0, x1, eave, top, .16, plaster);
+    wall('z', x0, z0, z1, eave, top, .16, plaster); wall('z', x1, z0, z1, eave, top, .16, plaster);
+    // Weatherboard lines where the walls are unbroken.
+    for (let y = .5; y < eave; y += .21) {
+      slab(x0 - .1, x0 - .085, y, y + .025, z0, -63.75, dark, look('wood')); slab(x0 - .1, x0 - .085, y, y + .025, -60.65, z1, dark, look('wood'));
+      slab(x1 + .085, x1 + .1, y, y + .025, z0, z1, dark, look('wood'));
+      slab(21.25, x1, y, y + .025, z0 - .1, z0 - .085, dark, look('wood'));
+      if (y < .85 || y > 2.12) { slab(x0, 23.15, y, y + .025, z1 + .085, z1 + .1, dark, look('wood')); slab(24.85, x1, y, y + .025, z1 + .085, z1 + .1, dark, look('wood')); }
+    }
+    for (const x of [x0, x1]) for (const z of [z0, z1]) box(x, top / 2, z, .2, top, .2, dark, look('wood'));
+    // Gabled tile roof running east to west, with a deep eave over the porch.
+    {
+      const yE = top - .05, yR = top + 1.85, zm = (z0 + z1) / 2, za = z0 - .9, zb = z1 + 1.45, xa = x0 - .8, xb = x1 + .8;
+      const v = [[xa, yE, za], [xb, yE, za], [xb, yR, zm], [xa, yR, zm], [xa, yE, zb], [xb, yE, zb]];
+      mesh(v.flat(), [0, 1, 2, 0, 2, 3, 3, 2, 5, 3, 5, 4, 0, 2, 1, 0, 3, 2, 3, 5, 2, 3, 4, 5], tile, {material: 'stone', roof});
+      for (const e of [x0, x1]) mesh([e, top, z0, e, yR - .1, zm, e, top, z1], [0, 1, 2, 0, 2, 1], plaster, {material: 'stone', roof});
+      // Rows of tiles: darker ridges laid just above each slope.
+      for (let t = .06; t < 1; t += .07) for (const [zs, zm2] of [[za, zm], [zb, zm]]) {
+        const z = zs + (zm2 - zs) * t, y = yE + (yR - yE) * t + .03, w = .035 * Math.sign(zm2 - zs);
+        quad([[xa, y, z], [xb, y, z], [xb, y + .03, z + w], [xa, y + .03, z + w]], '#26292c', {material: 'stone', roof});
+      }
+      slab(xa, xb, yR - .02, yR + .16, zm - .14, zm + .14, '#2a2c2f', look('stone', {roof}));
+      for (const x of [xa, xb]) slab(x - .12, x + .12, yR - .05, yR + .3, zm - .2, zm + .2, '#2a2c2f', look('stone', {roof}));
+      slab(x0 + .1, x1 - .1, top - .06, top - .02, z0 + .1, z1 - .1, '#8c7356', look('wood', {roof}));
+    }
+    // The porch (緣側): a plank deck under the eave, its posts clear of the door.
+    slab(x0, x1, 0, .05, z1, z1 + 1.25, '#8a6b4f', look('wood'));
+    for (let x = x0 + .3; x < x1; x += .3) slab(x, x + .012, .05, .052, z1, z1 + 1.25, dark, look('wood'));
+    for (const x of [x0 + .2, 21.6, 26.4, x1 - .2]) { box(x, (top - .1) / 2, z1 + 1.3, .13, top - .1, .13, dark, look('wood')); api.block(x, z1 + 1.3, .2, .2); }
+    slab(x0, x1, top - .25, top - .1, z1 + 1.22, z1 + 1.38, dark, look('wood'));
+    // Inside: tatami with dark borders, the desk by the west window, a tea table, bookshelves.
+    slab(x0 + .1, x1 - .1, .01, .03, z0 + .1, z1 - .1, '#b9ae7d', look('fabric'));
+    for (let x = x0 + 1.9; x < x1; x += 1.9) slab(x - .025, x + .025, .03, .034, z0 + .1, z1 - .1, '#3f3b2b', look('fabric'));
+    for (let z = z0 + .95; z < z1; z += .95) slab(x0 + .1, x1 - .1, .03, .034, z - .025, z + .025, '#3f3b2b', look('fabric'));
+    table(20.05, -62.2, .66, 1.5, .74, '#4f3828', '#36271c');
+    chair(20.9, -62.2, -Math.PI / 2, '#4f3828', roof);
+    for (let k = 0; k < 4; k++) box(19.9, .78 + k * .05, -62.85, .24, .045, .32, pick(['#7b2f2a', '#2f4b6b', '#ddd3bd', '#5c6b3e']), look('fabric'));
+    box(20.05, .755, -62.05, .34, .015, .24, '#2a2c2e', look('metal'));
+    box(19.9, .99, -61.62, .08, .48, .08, '#2e2b27', look('metal'));
+    box(20.02, 1.24, -61.62, .3, .05, .18, '#fff0d0', look('lamp')); lamps.push([20.1, 1.1, -61.6, .8]);
+    cone(20.25, .8, -61.75, .05, .045, .1, '#e7e1d1', look('stone', {segments: 10}));
+    for (let k = 0; k < 6; k++) box(20.1 + (rnd() - .5) * .25, .742 + k * .004, -62.5 + (rnd() - .5) * .3, .21, .003, .3, pick(['#f1ece0', '#e9e1cc', '#f4f0e6']), look('fabric', {ry: rnd() - .5}));
+    table(24, -61.55, .9, .7, .7, '#6b4c35', '#4a3527'); chair(24, -60.75, Math.PI, '#6b4c35', roof); chair(24, -62.35, 0, '#6b4c35', roof);
+    cone(23.85, .78, -61.55, .08, .06, .13, '#3d4a45', look('stone', {segments: 12})); ellipsoid(23.85, .86, -61.55, .055, .03, .055, '#3d4a45', look('stone', {segments: 10}));
+    for (const [dx, dz] of [[.18, .1], [.25, -.12]]) cone(24 + dx, .74, -61.55 + dz, .035, .03, .06, '#ece6d6', look('stone', {segments: 10}));
+    for (const z of [-64.6, -62.85, -61.1]) shelf(29.6, z, 1.6, .36, 2.15, -Math.PI / 2, true, '#5a4434', roof);
+    cone(29.3, .25, -58.3, .14, .11, .3, '#8a5a3e', look('stone', {segments: 10}));
+    for (let k = 0; k < 5; k++) rod([29.3, .4, -58.3], [29.3 + (rnd() - .5) * .3, .75 + rnd() * .2, -58.3 + (rnd() - .5) * .3], .006, .004, '#8a7a4e', 'wood', 4);
+    box(18.6, 1.0, -58.4, .4, .3, .25, '#2e3236', look('metal')); box(18.6, .42, -58.4, .5, .84, .4, '#6b5240', solid('wood'));
+    box(18.13, 1.6, -64.6, .02, .5, .36, '#f2eee3', look('fabric')); box(18.13, 1.45, -64.6, .021, .12, .3, '#c33b2e', look('fabric'));
+    box(24, top - .14, -61.5, .5, .04, .5, '#fff3dc', look('lamp', {roof})); lamps.push([24, 2.7, -61.5, 1.1]);
+    // The pinned wall: a cork board with a village map, notes, photographs, pins and red string.
+    slab(24.1, 28.7, .9, 2.35, z0 + .09, z0 + .12, '#9a7450', look('fabric'));
+    slab(24.5, 26.7, 1.28, 2.22, z0 + .12, z0 + .125, '#e6dfc8', look('fabric'));
+    for (let k = 0; k < 16; k++) box(24.7 + rnd() * 1.8, 1.4 + rnd() * .7, z0 + .127, .05 + rnd() * .2, .03 + rnd() * .1, .003, pick(['#b9b2a0', '#c9c1aa', '#a9a596', '#8fa0a8']), look('fabric'));
+    const pins = [];
+    for (let k = 0; k < 15; k++) {
+      const x = 24.35 + rnd() * 4.1, y = 1.05 + rnd() * 1.15, ph = rnd() < .3, w = ph ? .1 : .14, h = ph ? .13 : .1;
+      if (x > 24.5 && x < 26.7 && y > 1.28) { pins.push([x, y]); ellipsoid(x, y, z0 + .14, .018, .018, .018, '#c8281f', look('lamp', {segments: 6})); continue; }
+      box(x, y - h / 2 + .02, z0 + .128, w, h, .004, ph ? '#6e6a62' : pick(['#f5f1e6', '#f3e7a8', '#e9efe9']), look('fabric'));
+      ellipsoid(x, y + .02, z0 + .14, .018, .018, .018, '#c8281f', look('lamp', {segments: 6})); pins.push([x, y + .02]);
+    }
+    for (let k = 0; k + 1 < pins.length; k += 1 + (k % 2)) rod([pins[k][0], pins[k][1], z0 + .145], [pins[k + 1][0], pins[k + 1][1], z0 + .145], .003, .003, '#b3261e', 'fabric', 3);
+    api.room(id, x0 + .2, x1 - .2, z0 + .2, z1 - .2);
+    for (const k of ['prof.desk', 'prof.tea', 'prof.porch']) { const sp = L.spots[k]; api.seat(sp.x, sp.z, sp.heading, k === 'prof.porch' ? .32 : .46); }
+    // Garden: a stone wall with a gate, stepping stones, a lantern, potted plants, a persimmon tree,
+    // washing on a line, and bamboo behind.
+    const gw = '#8f8b7f';
+    slab(15.8, 23.1, 0, .8, -52.8, -52.45, gw, solid('stone')); slab(24.9, 32.2, 0, .8, -52.8, -52.45, gw, solid('stone'));
+    for (const x of [15.8, 32.2]) slab(x - .18, x + .18, 0, .95, -69, -52.45, gw, solid('stone'));
+    for (const x of [23.1, 24.9]) box(x, .65, -52.62, .32, 1.3, .32, '#7c786d', solid('stone'));
+    box(25.25, 1.05, -52.42, .26, .18, .03, '#e9e3d3', look('fabric')); box(25.25, 1.05, -52.405, .1, .12, .005, '#2b2b2b', look('fabric'));
+    box(22.7, .95, -52.36, .22, .28, .16, '#b83a2c', look('metal'));
+    for (const [x, z] of [[24, -53.6], [24.2, -54.5], [23.9, -55.4], [24.1, -56.2]]) ellipsoid(x, .03, z, .34, .05, .27, '#9d998e', look('stone', {segments: 10}));
+    {
+      const lx = 20.2, lz = -54.3;
+      box(lx, .15, lz, .5, .3, .5, '#8b887f', solid('stone')); cone(lx, .55, lz, .1, .13, .5, '#8b887f', look('stone', {segments: 8}));
+      box(lx, .9, lz, .44, .2, .44, '#8b887f', look('stone')); box(lx, 1.12, lz, .34, .26, .34, '#5d5a52', look('stone'));
+      box(lx, 1.12, lz, .2, .14, .36, '#ffd9a0', look('lamp')); cone(lx, 1.38, lz, .42, .05, .28, '#7d7a71', look('stone', {segments: 6}));
+      lamps.push([lx, 1.15, lz, .6]);
+    }
+    for (const [x, z] of [[19, -55.5], [29, -55.5], [22.5, -55.3], [25.6, -55.3]]) pot(x, z, .8);
+    broadTree(30.5, -54.2, 5.2);
+    for (let k = 0; k < 6; k++) ellipsoid(30.5 + (rnd() - .5) * 2.4, 3.2 + rnd() * 1.2, -54.2 + (rnd() - .5) * 2.4, .07, .07, .07, '#e0782a', look('leaf', {segments: 6}));
+    for (const z of [-58.6, -64.4]) rod([31.1, 0, z], [31.1, 1.95, z], .03, .03, '#7d7a72');
+    rod([31.1, 1.9, -58.6], [31.1, 1.9, -64.4], .008, .008, '#d8d4c8', 'metal', 4);
+    for (let k = 0; k < 6; k++) {
+      const z = -59.2 - k * .9, w = .5 + rnd() * .3, h = .5 + rnd() * .35, c = pick(['#e8e4da', '#7c8ca0', '#b65a4a', '#d9cfa6', '#6b7b5e']);
+      mesh([31.1, 1.9, z, 31.1, 1.9, z - w, 31.1, 1.9 - h, z - w, 31.1, 1.9 - h, z], [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2], c, {material: 'fabric', wind: true});
+    }
+    for (const [x, z] of [[18.5, -69.5], [22.5, -70.5], [26.5, -69.8], [30.2, -70.6], [20.5, -73.2], [24.6, -73.8], [28.6, -73.2]]) bamboo(x, z);
+    for (let k = 0; k < 70; k++) { const x = 16.3 + rnd() * 15.5, z = -68.5 + rnd() * 15.6; if ((z > -66.4 && z < -55.4 && x < 30.4) || Math.abs(x - 24) < .7) continue; tuft(x, z, .2 + rnd() * .2, 6, .14, pick(['#6f8446', '#7c8d4f', '#657a40'])); }
+  }
+
+  // ---------- 羊教授's house: a 1970s concrete house with a tiled front, a vegetable plot and a goat ----------
+  {
+    const id = 'yang', roof = id, tone = '#d9d4c6', trim = '#8f8b80', glassC = '#a9bcbc';
+    const x0 = -34, x1 = -22, z0 = -66, z1 = -57, top = 3.3;
+    const win = (a, b, lo = .95, hi = 2.25) => ({a, b, lo, hi, glass: glassC});
+    wall('x', z1, x0, x1, 0, top, .22, tone, [win(-33.2, -30.2), {a: -28.8, b: -27.2, lo: 0, hi: 2.3}, win(-25.6, -22.8)]);
+    wall('x', z0, x0, x1, 0, top, .22, tone, [win(-31.5, -30, 1.5, 2.2)]);
+    wall('z', x0, z0, z1, 0, top, .22, tone, [win(-63.6, -60.8)]);
+    wall('z', x1, z0, z1, 0, top, .22, tone);
+    // Front: small square wall tiles up to the windows, iron grilles, an aluminum door, a rain canopy.
+    for (let y = .05; y < .92; y += .1) for (let x = x0; x < x1 - .05; x += .1)
+      if (!(x > -28.85 && x < -27.15)) slab(x, x + .095, y, y + .095, z1 + .11, z1 + .125, pick(['#b9b19c', '#bdb5a0', '#b3ab97']), look('stone'));
+    for (const [a, b] of [[-33.2, -30.2], [-25.6, -22.8]]) grille('x', z1, 1, a, b, .95, 2.25, roof);
+    slab(-28.8, -27.2, 0, 2.3, z1 - .02, z1 + .03, '#a8acab', solid('metal'));
+    slab(-28.7, -28.05, .9, 2.15, z1 + .03, z1 + .04, '#7f9394', look('glass')); slab(-27.95, -27.3, .9, 2.15, z1 + .03, z1 + .04, '#7f9394', look('glass'));
+    slab(x0 - .2, x1 + .2, 2.55, 2.65, z1, z1 + 1.1, '#9aa09e', look('metal', {roof}));
+    slab(x0, x1, top, top + .18, z0, z1, '#a7a399', look('stone', {roof}));
+    for (const z of [z0, z1]) slab(x0, x1, top, top + .9, z - .08, z + .08, tone, look('stone', {roof}));
+    for (const x of [x0, x1]) slab(x - .08, x + .08, top, top + .9, z0, z1, tone, look('stone', {roof}));
+    waterTank(-24.5, top + .18, -63.5, roof);
+    slab(x0 + .4, x0 + 4.4, top + .18, top + 2.2, z0 + .4, z0 + 3.6, '#b4b8b3', look('metal', {roof}));
+    slab(x0 + .2, x0 + 4.6, top + 2.2, top + 2.3, z0 + .2, z0 + 3.8, '#8c9290', look('metal', {roof}));
+    slab(x1 - .32, x1 - .22, 0, top + .2, z1 + .02, z1 + .12, '#8c8f8a', look('metal', {roof}));
+    // Inside: terrazzo floor, a fluorescent tube, the desk with ledgers, the tally chart, newspapers.
+    slab(x0 + .1, x1 - .1, .01, .03, z0 + .1, z1 - .1, '#bdb8ac', look('stone'));
+    slab(x0 + .1, x1 - .1, top - .08, top - .04, z0 + .1, z1 - .1, '#ece8dc', look('stone', {roof}));
+    box(-28, top - .14, -61.5, 1.2, .05, .1, '#f4f6ff', look('lamp', {roof})); lamps.push([-28, 2.9, -61.5, 1.1]);
+    table(-33.05, -62.2, .7, 1.6, .76, '#7a6046', '#4a4a48');
+    chair(-32.15, -62.2, -Math.PI / 2, '#5d6a72', roof);
+    for (let k = 0; k < 4; k++) for (let j = 0; j < 2; j++) box(-33.15, .8 + k * .045, -62.75 + j * .3, .26, .04, .2, pick(['#2f4b6b', '#7b2f2a', '#3d5a3a', '#6b5a3e']), look('fabric'));
+    box(-33.0, .79, -61.8, .3, .02, .22, '#f2eee2', look('fabric')); box(-32.95, .8, -61.45, .12, .02, .17, '#3a3c3e', look('metal'));
+    box(-33.15, 1.05, -61.3, .12, .5, .12, '#2e2b27', look('metal')); box(-33.05, 1.32, -61.3, .3, .05, .18, '#fff0d0', look('lamp')); lamps.push([-33, 1.2, -61.3, .7]);
+    // The tally chart: graph paper with rows of hand-drawn tallies, and a village map stuck with pins.
+    slab(-27.6, -23.4, 1.0, 2.4, z0 + .11, z0 + .13, '#efece2', look('fabric'));
+    for (let y = 1.1; y < 2.35; y += .1) slab(-27.5, -25.7, y, y + .006, z0 + .131, z0 + .133, '#a9b8c0', look('fabric'));
+    for (let r = 0; r < 11; r++) for (let k = 0, n = 2 + Math.floor(rnd() * 9); k < n; k++) slab(-27.4 + k * .07, -27.385 + k * .07, 1.13 + r * .1, 1.2 + r * .1, z0 + .133, z0 + .135, '#2a2a2a', look('fabric'));
+    slab(-25.4, -23.6, 1.3, 2.3, z0 + .131, z0 + .133, '#dfe6d8', look('fabric'));
+    for (let k = 0; k < 24; k++) { const x = -25.3 + rnd() * 1.6, y = 1.36 + rnd() * .9; ellipsoid(x, y, z0 + .145, .018, .018, .018, k < 15 ? '#c8281f' : pick(['#2f6db0', '#e0b13a']), look('lamp', {segments: 6})); }
+    for (let k = 0; k < 6; k++) slab(-25.3 + rnd() * 1.4, -25.25 + rnd() * 1.4 + .3, 1.35 + rnd() * .8, 1.36 + rnd() * .8, z0 + .135, z0 + .137, '#5a6a8a', look('fabric'));
+    // Tea table with plastic stools, newspapers in stacks, bookshelves, a wall clock and a calendar.
+    roundTable(-28, -61.4, .45, '#c9c2b0');
+    stool(-28, -60.5, '#2f6db0', roof); stool(-28.8, -61.9, '#2f6db0', roof); stool(-27.2, -61.9, '#e2b33c', roof);
+    cone(-28.1, .78, -61.4, .07, .055, .12, '#8a5a3e', look('stone', {segments: 12})); for (const dx of [.15, .26]) cone(-28 + dx, .74, -61.3, .03, .028, .05, '#ece6d6', look('stone', {segments: 8}));
+    for (const [x, z, n] of [[-33.4, -65.2, 9], [-32.7, -65.3, 6], [-33.4, -58, 7]]) for (let k = 0; k < n; k++) box(x + (rnd() - .5) * .04, .02 + k * .05, z, .58, .045, .4, pick(['#e6e1d4', '#ddd7c8', '#ece8dc']), look('fabric', {ry: (rnd() - .5) * .2}));
+    for (const z of [-64.6, -62.85, -61.1, -59.35]) shelf(-22.4, z, 1.6, .36, 2.15, Math.PI / 2, true, '#6d6a62', roof);
+    ellipsoid(-29.5, 2.55, z0 + .14, .2, .2, .03, '#f4f1e8', look('stone', {segments: 14})); box(-29.5, 2.55, z0 + .17, .015, .14, .01, '#222', look('metal'));
+    box(x0 + .13, 1.7, -59.6, .02, .55, .38, '#f2eee3', look('fabric')); box(x0 + .135, 1.52, -59.6, .02, .14, .32, '#c33b2e', look('fabric'));
+    api.room(id, x0 + .2, x1 - .2, z0 + .2, z1 - .2);
+    for (const k of ['yang.desk', 'yang.tea', 'yang.porch']) { const sp = L.spots[k]; if (sp) api.seat(sp.x, sp.z, sp.heading, k === 'yang.tea' ? .45 : .46); }
+    // Front yard: a low brick wall with an iron gate, a bench, a bicycle, a vegetable plot and the goat.
+    const brick = '#a5664c';
+    // A knee-high brick wall with iron railings on top, so the yard shows from the road.
+    slab(-36, -28.9, 0, .55, -52.8, -52.5, brick, solid('stone')); slab(-27.1, -20, 0, .55, -52.8, -52.5, brick, solid('stone'));
+    for (const x of [-36, -20]) slab(x - .15, x + .15, 0, .9, -67.5, -52.5, brick, solid('stone'));
+    for (const [a, b] of [[-36, -28.9], [-27.1, -20]]) {
+      slab(a, b, .55, .6, -52.85, -52.45, '#c9c3b4', look('stone'));
+      for (let x = a + .12; x < b; x += .16) rod([x, .6, -52.65], [x, 1.15, -52.65], .01, .01, '#3d4a4e', 'metal', 4);
+      slab(a, b, 1.13, 1.17, -52.68, -52.62, '#3d4a4e', look('metal'));
+    }
+    for (const x of [-28.9, -27.1]) box(x, .6, -52.65, .3, 1.2, .3, '#c9c3b4', solid('stone'));
+    for (let k = 0; k < 9; k++) rod([-28.75 + k * .2, 0, -52.7], [-28.75 + k * .2, 1.05, -52.7], .012, .012, '#3d4a4e', 'metal', 4);
+    box(-26.7, 1.05, -52.44, .28, .18, .03, '#e9e3d3', look('fabric')); box(-26.7, 1.05, -52.425, .12, .12, .005, '#2b2b2b', look('fabric'));
+    slab(-32, -30, .42, .47, -56.7, -56.3, '#7a6046', look('wood')); for (const x of [-31.8, -30.2]) box(x, .21, -56.5, .06, .42, .35, '#4a4a48', look('metal'));
+    {
+      // A black bicycle leaning on the wall: two wheels, a frame, a basket.
+      const bx = -33.4, bz = -56.6;
+      for (const dx of [-.55, .55]) rod([bx + dx, .34, bz - .02], [bx + dx, .34, bz + .02], .33, .33, '#1e1e1e', 'fabric', 14);
+      rod([bx - .55, .34, bz], [bx, .6, bz], .02, .02, '#2a2d2e'); rod([bx, .6, bz], [bx + .5, .85, bz], .02, .02, '#2a2d2e'); rod([bx - .1, .9, bz], [bx, .34, bz], .02, .02, '#2a2d2e');
+      box(bx + .62, .95, bz, .3, .2, .28, '#3a3c3e', look('metal')); box(bx - .1, .93, bz, .22, .05, .12, '#2a2a2a', look('fabric'));
+    }
+    for (let r = 0; r < 2; r++) {
+      slab(-26.6, -21, .0, .12, -56.4 + r * 1.0, -55.9 + r * 1.0, '#6e5a44', look('ground'));
+      for (let x = -26.3; x < -21.3; x += .45) ellipsoid(x, .22, -56.15 + r * 1.0, .17, .14 + (r === 1 ? .08 : 0), .17, pick(['#5f8a3c', '#6f9a44', '#4f7a34']), look('leaf', {segments: 7, wind: true}));
+    }
+    {
+      // 院長, a brown goat on a rope, grazing by the gate.
+      const gx = -24, gz = -53.6, hide = '#8a6a4a', dark = '#3f3229';
+      ellipsoid(gx, .62, gz, .42, .24, .2, hide, look('fabric', {segments: 12}));
+      for (const [dx, dz] of [[-.28, -.12], [-.28, .12], [.26, -.12], [.26, .12]]) rod([gx + dx, .5, gz + dz], [gx + dx, 0, gz + dz], .035, .025, dark, 'fabric', 6);
+      rod([gx + .36, .7, gz], [gx + .55, .45, gz], .07, .06, hide, 'fabric', 8);
+      ellipsoid(gx + .62, .38, gz, .12, .08, .08, hide, look('fabric', {segments: 9}));
+      for (const dz of [-.04, .04]) rod([gx + .56, .48, gz + dz], [gx + .48, .62, gz + dz * 2], .015, .008, '#c9bfa8', 'stone', 5);
+      rod([gx + .66, .32, gz], [gx + .66, .2, gz], .02, .005, '#e8e2d2', 'fabric', 5);
+      ellipsoid(gx - .42, .7, gz, .05, .09, .04, hide, look('fabric', {segments: 6}));
+      rod([gx + .5, .45, gz], [-25.6, .1, -53.1], .008, .008, '#b6a480', 'fabric', 4); cone(-25.6, .12, -53.1, .03, .03, .25, '#6e5a44', look('wood', {segments: 6}));
+      ellipsoid(-24.7, .04, -53.2, .45, .04, .35, '#7d6a44', look('ground', {segments: 10}));
+    }
+    for (const [x, z] of [[-35.2, -55], [-35.2, -58.5], [-21, -58]]) pot(x, z, 1.1);
+    broadTree(-35, -64.6, 5.4);
+    for (let k = 0; k < 50; k++) { const x = -35.8 + rnd() * 15.6, z = -67.5 + rnd() * 14.8; if ((z > -66.4 && z < -52.8 && x > -34.4 && x < -21.6) || Math.abs(x + 28) < .8) continue; tuft(x, z, .2 + rnd() * .2, 6, .14, pick(['#6f8446', '#7c8d4f', '#657a40'])); }
+  }
+
+  // ---------- Village clutter: what people leave outside ----------
+  {
+    const nearDoor = (x, z, r = 1.6) => Object.values(L.doors).some(([dx, dz]) => Math.hypot(dx - x, dz - z) < r);
+    // Scooters parked nose-in along both arcades, the way every street in Taiwan looks.
+    for (const [x0, x1, z, h] of [[-58, -50, 11.5, Math.PI], [-42, -34, 11.5, Math.PI], [6, 14, 11.5, Math.PI], [36, 46, 11.5, Math.PI], [54, 62, 11.5, Math.PI],
+      [-60, -44, .5, 0], [-44, -36, .5, 0], [-30, -14, .5, 0], [36, 52, .5, 0]])
+      for (let x = x0 + .9; x < x1 - .6; x += .85) if (rnd() < .55 && !nearDoor(x, z, 1.7) && !nearDoor(x, z + (h ? -1.2 : 1.2), 1.7))
+        scooter(x, z, h + (rnd() - .5) * .25, pick(['#c9c5bc', '#8f1f24', '#2d4a68', '#e7e3da', '#6b7a57', '#1f1f1f', '#b7b9bd', '#d8c25a']));
+    // Styrofoam boxes of green onions and chillies, potted plants and a few red stools by house fronts.
+    for (const [x0, x1, z] of [[-60, -44, -.2], [-30, -14, -.2], [36, 52, -.2], [-50, -42, 12.2], [46, 54, 12.2]])
+      for (let x = x0 + .7; x < x1 - .5; x += 1.4) {
+        if (nearDoor(x, z, 1.3)) continue;
+        const r = rnd();
+        if (r < .3) { foam(x, 0, z); for (let k = 0; k < 5; k++) tuft(x - .25 + k * .12, z + (rnd() - .5) * .2, .16 + rnd() * .1, 4, .04, pick(['#5f8a3c', '#6f9a44', '#c0392b'])); }
+        else if (r < .6) pot(x, z, .7 + rnd() * .5);
+        else if (r < .7) stool(x, z, pick(['#c23d2f', '#2f6db0', '#e2b33c']));
+      }
+    // Bamboo laundry poles on stands in front of a few houses.
+    for (const [x, z] of [[-57.5, -1.2], [-27.6, -1.2], [40.4, -1.2]]) {
+      for (const dx of [-1.1, 1.1]) rod([x + dx, 0, z], [x + dx, 1.9, z], .03, .03, '#8d7a55', 'wood', 6);
+      rod([x - 1.1, 1.9, z], [x + 1.1, 1.9, z], .025, .025, '#b9a46e', 'wood', 6);
+      for (let k = 0; k < 4; k++) { const cx = x - .9 + k * .5; slab(cx, cx + .38, 1.3 + rnd() * .2, 1.88, z - .01, z + .01, pick(['#e9e4d6', '#3f6c8e', '#d6584a', '#f1efe8', '#7a8f6a']), look('fabric', {wind: true})); }
+    }
+    // Manhole covers and curb drains on the main street, and green and red post boxes by the office.
+    for (const x of [-34, -6, 22, 47]) cone(x, .015, 5.6, .36, .36, .03, '#45474a', look('metal', {segments: 16}));
+    for (let x = -60; x <= 60; x += 7.5) for (const z of [2.25, 9.05]) slab(x, x + .9, .005, .02, z - .14, z + .14, '#2e3032', look('metal'));
+    for (const [x, col] of [[16.4, '#2f7a46'], [17.2, '#b8322a']]) {
+      slab(x - .07, x + .07, 0, .8, 1.25, 1.39, '#6b6d6a', look('metal'));
+      box(x, 1.05, 1.32, .5, .55, .42, col, look('metal')); box(x, 1.36, 1.32, .55, .08, .47, col, look('metal'));
+    }
+    // Red lanterns strung across the plaza for the goddess's festival month.
+    for (const z of [-11.2, -7.8]) {
+      for (const x of [-7.6, 11.6]) rod([x, 0, z], [x, 4, z], .06, .06, '#6e5a44', 'wood', 8);
+      for (let k = 0; k <= 12; k++) {
+        const t = k / 12, x = -7.6 + 19.2 * t, y = 3.85 - Math.sin(Math.PI * t) * .55;
+        if (k < 12) rod([x, y, z], [x + 1.6, 3.85 - Math.sin(Math.PI * (k + 1) / 12) * .55, z], .008, .008, '#2a2a2a', 'metal', 4);
+        if (k > 0 && k < 12) { ellipsoid(x, y - .3, z, .2, .24, .2, '#c8312a', look('lamp', {segments: 10})); cone(x, y - .02, z, .08, .08, .06, '#d8b23c', look('metal', {segments: 8})); }
+      }
+    }
+    // Harbor: crates, foam boxes, floats, coiled rope and a fish-drying rack.
+    for (const [x, z, n] of [[-9, 27.4, 3], [-8.3, 28.1, 2], [1.6, 26.8, 4], [-36.5, 26.2, 2], [-17.5, 26.6, 3]])
+      for (let k = 0; k < n; k++) crate(x + (rnd() - .5) * .05, k * .3, z, pick(['#3f78a8', '#c24b3a', '#e0b13a', '#3f8a5a']));
+    for (const [x, z] of [[-6, 27.2], [-5.25, 27.2], [-5.6, 27.9], [-14.5, 27.5]]) { foam(x, 0, z); if (rnd() < .5) foam(x, .34, z); }
+    for (let k = 0; k < 14; k++) ellipsoid(-38.8 + (rnd() - .5) * 1.6, .22 + (k > 8 ? .3 : 0), 28.9 + (rnd() - .5) * .9, .22, .22, .22, pick(['#e8692c', '#f07a2f', '#d95a26']), look('fabric', {segments: 9}));
+    for (const [x, z] of [[-16, 29.6], [-3.8, 29.5], [-28.4, 29.7]]) for (let k = 0; k < 3; k++) cone(x, .03 + k * .05, z, .34 - k * .05, .3 - k * .05, .05, '#c9b07a', look('fabric', {segments: 14}));
+    {
+      const x0 = -3.2, x1 = 1.2, z = 23.6;
+      for (const x of [x0, x1]) rod([x, 0, z], [x, 1.7, z], .04, .04, '#8d7a55', 'wood', 6);
+      for (const y of [1.65, 1.2]) rod([x0, y, z], [x1, y, z], .015, .015, '#9a9c9e', 'metal', 5);
+      for (let k = 0; k < 22; k++) { const x = x0 + .2 + (k % 11) * .38, y = k < 11 ? 1.65 : 1.2; slab(x, x + .1, y - .34, y - .02, z - .015, z + .015, pick(['#b8a17c', '#a88f68', '#c4ae88']), look('fabric', {wind: true})); }
+    }
+    // Beach: a bamboo raft pulled up on the sand, driftwood, a lost float.
+    for (let k = 0; k < 9; k++) rod([15.5, .12, 35.4 + k * .22], [21.5, .12 + (k % 2) * .01, 35.4 + k * .22], .1, .1, '#b59a62', 'wood', 8);
+    for (const zz of [35.6, 37.0]) rod([15.8, .25, zz], [15.8, .25, zz + .1], .05, .05, '#7a6a4a', 'wood', 6);
+    for (const [a, b] of [[[27, .1, 40.2], [29.6, .14, 40.9]], [[40.5, .08, 38.4], [41.8, .1, 37.6]], [[47, .1, 42.6], [48.1, .1, 42.1]]]) rod(a, b, .09, .06, '#9c8c74', 'wood', 7);
+    ellipsoid(33.4, .2, 43.3, .24, .2, .24, '#e8692c', look('fabric', {segments: 9}));
+    // Paddy: a scarecrow in an old shirt and straw bundles by the shed.
+    {
+      const x = 71.5, z = -21;
+      rod([x, 0, z], [x, 1.95, z], .035, .035, '#7a6a4a', 'wood', 6);
+      rod([x - .6, 1.45, z], [x + .6, 1.45, z], .03, .03, '#7a6a4a', 'wood', 6);
+      box(x, 1.25, z, .62, .55, .16, '#5d7aa0', look('fabric', {wind: true}));
+      ellipsoid(x, 1.75, z, .15, .17, .15, '#cdb98e', look('fabric', {segments: 9}));
+      cone(x, 1.88, z, .36, .05, .12, '#d8c48a', look('fabric', {segments: 14}));
+      for (let k = 0; k < 5; k++) cone(63.2 + k * .55, .3, -6.9 + (k % 2) * .4, .2, .12, .6, '#c9b27a', look('fabric', {segments: 9}));
+    }
+  }
+
+  // ---------- Items that can be examined ----------
+  for (const a of api.items || []) {
+    if (a.type !== 'item') continue;
+    api.beginObject(a.index);
+    window.villageItemModel?.(api, a.model, a.x, a.y || 0, a.z, a.heading || 0);
+    api.endObject();
+  }
+  api.spawn(L.spots.arrive.x, L.spots.arrive.z);
+};
+
+// Vehicles that drive through, built at the origin facing +Z: a scooter with its rider, and the
+// small blue truck every Taiwanese village has.
+window.villageVehicleModel = function (api, kind, col) {
+  const {box, cone, ellipsoid} = api, m = (material, extra = {}) => ({material, ...extra});
+  if (kind === 'boat') {
+    // Reuse the moored workboat, shifted from its quay position to the origin.
+    const dx = -6.4, dy = .95, dz = -21.2, at = (x, y, z) => [x + dx, y + dy, z + dz];
+    window.buildHarborBoat?.({...api,
+      box: (x, y, z, ...r) => box(...at(x, y, z), ...r), cone: (x, y, z, ...r) => cone(...at(x, y, z), ...r), ellipsoid: (x, y, z, ...r) => ellipsoid(...at(x, y, z), ...r),
+      mesh: (v, idx, ...r) => api.mesh(v.map((c, i) => c + [dx, dy, dz][i % 3]), idx, ...r)});
+    return;
+  }
+  if (kind === 'scooter') {
+    for (const z of [.62, -.55]) box(0, .24, z, .1, .46, .46, '#222', m('fabric'));
+    box(0, .5, -.2, .36, .3, 1.05, col, m('metal')); box(0, .74, -.32, .3, .12, .66, '#2b2a28', m('fabric'));
+    box(0, .82, .52, .32, .62, .14, col, m('metal')); box(0, 1.12, .55, .62, .05, .05, '#333', m('metal'));
+    box(0, 1.0, .6, .14, .08, .04, '#fff4d8', m('lamp')); box(0, .62, -.74, .16, .06, .03, '#c22', m('lamp'));
+    // Rider: legs on the floorboard, a jacket, arms to the bars, a helmet.
+    for (const x of [-.12, .12]) { box(x, .62, .05, .13, .14, .5, '#3b4250', m('fabric')); box(x, .45, .28, .11, .34, .12, '#3b4250', m('fabric')); }
+    box(0, 1.08, -.18, .4, .58, .26, '#5a6b4e', m('fabric'));
+    for (const x of [-.22, .22]) box(x, 1.12, .2, .09, .09, .62, '#5a6b4e', m('fabric'));
+    ellipsoid(0, 1.52, -.14, .16, .18, .17, '#d3a185', m('skin', {segments: 10}));
+    ellipsoid(0, 1.58, -.15, .2, .16, .21, '#e8e4da', m('metal', {segments: 12}));
+  } else {
+    for (const x of [-.72, .72]) for (const z of [1.05, -1.15]) cone(x, .3, z, .3, .3, .2, '#1f1f1f', m('fabric', {segments: 12}));
+    box(0, .62, .05, 1.55, .3, 3.6, '#3b3d3f', m('metal'));
+    box(0, 1.25, 1.15, 1.5, 1.05, 1.25, col, m('metal')); box(0, 1.5, 1.79, 1.36, .5, .03, '#9fb3bb', m('glass'));
+    for (const x of [-.76, .76]) box(x, 1.5, 1.15, .02, .42, .9, '#9fb3bb', m('glass'));
+    box(0, .9, -.75, 1.55, .3, 2.0, col, m('metal')); for (const x of [-.75, .75]) box(x, 1.15, -.75, .05, .32, 2.0, col, m('metal'));
+    box(0, 1.15, -1.73, 1.5, .32, .05, col, m('metal'));
+    for (let k = 0; k < 4; k++) box(-.4 + (k % 2) * .8, 1.25, -.4 - Math.floor(k / 2) * .7, .5, .4, .5, ['#3f78a8', '#c24b3a', '#e8e2cf', '#3f8a5a'][k], m('fabric'));
+    for (const x of [-.55, .55]) box(x, .95, 1.8, .2, .1, .03, '#fff4d8', m('lamp'));
+    box(0, .62, 1.84, 1.5, .14, .06, '#9aa0a2', m('metal'));
+  }
+};
+
+// Small examinable things, modelled at true size and resting on whatever surface y gives.
+window.villageItemModel = function villageItemModel(api, kind, x, y, z, h) {
+  const {box, cone, ellipsoid} = api, o = (m = 'fabric') => ({material: m, ry: h});
+  const at = (dx, dz) => [x + Math.cos(h) * dx + Math.sin(h) * dz, z - Math.sin(h) * dx + Math.cos(h) * dz];
+  const put = (dx, dy, dz, w, hh, d, c, m) => { const [a, b] = at(dx, dz); box(a, y + dy, b, w, hh, d, c, o(m)); };
+  switch (kind) {
+    case 'album': put(0, .03, 0, .34, .06, .27, '#6d3a2c'); put(0, .062, 0, .3, .004, .23, '#e9e2cf'); break;
+    case 'folder': put(0, .015, 0, .24, .03, .32, '#3d6c8e'); put(.02, .032, .01, .21, .004, .29, '#f1eee4'); break;
+    case 'letter': put(0, .004, 0, .21, .006, .29, '#f3f0e6'); put(.03, .009, -.04, .22, .006, .11, '#dbe4ea'); break;
+    case 'clipping': for (let k = 0; k < 3; k++) put(-.05 + k * .06, .004 + k * .002, k * .03, .19, .004, .26, k % 2 ? '#e6dfc9' : '#efe9d6'); break;
+    case 'leaflet': put(0, .004, 0, .15, .006, .21, '#f6e7b5'); put(0, .009, -.05, .12, .002, .05, '#c94b3a'); break;
+    case 'bottle': cone(x, y + .07, z, .035, .035, .14, '#e9e6dd', {material: 'stone', segments: 10}); cone(x, y + .15, z, .03, .03, .03, '#d24a3a', {material: 'stone', segments: 10}); break;
+    case 'calendar': put(0, .25, 0, .32, .46, .01, '#f4f1e8'); put(0, .43, -.005, .32, .08, .01, '#c43a2e'); break;
+    case 'laptop': put(0, .012, 0, .33, .02, .23, '#9da3a6', 'metal'); { const [a, b] = at(0, -.11); box(a, y + .13, b, .33, .22, .012, '#2b3033', {material: 'metal', ry: h}); } break;
+    case 'photo': put(0, .12, 0, .2, .25, .02, '#5a4030', 'wood'); put(0, .12, .012, .16, .2, .004, '#cbb79c'); break;
+    case 'box': put(0, .1, 0, .34, .2, .26, '#b48f5e'); break;
+    case 'notebook': put(0, .01, 0, .17, .016, .23, '#41604f'); break;
+    case 'journal': put(0, .02, 0, .21, .035, .28, '#7e2f2b'); put(0, .039, 0, .19, .004, .26, '#ece6d4'); break;
+    case 'chart': put(0, .004, 0, .3, .006, .21, '#eef1ee'); for (let k = 0; k < 5; k++) put(-.1 + k * .05, .008, .03 - (k % 3) * .02, .02, .004, .05, '#3c76a8'); break;
+    case 'poster': put(0, .6, 0, .6, .84, .012, '#f1ead6'); put(0, .82, -.008, .5, .14, .006, '#2f6a9f'); break;
+    case 'jar': cone(x, y + .12, z, .09, .07, .24, '#d8d0bc', {material: 'glass', segments: 12}); break;
+    default: put(0, .02, 0, .2, .04, .2, '#bbb');
+  }
+};

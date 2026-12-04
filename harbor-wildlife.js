@@ -44,19 +44,22 @@ window.createHarborWildlife=function createHarborWildlife(makeMesh,trs,mul,setup
       }
     }
   }
-  function catGeometry(w){
-    const fur='#ac8260',dark='#745c49',pale='#d1b89a',black='#383a35';
+  function catGeometry(w,dog=false){
+    const fur=dog?'#2a2927':'#ac8260',dark=dog?'#1c1b1a':'#745c49',pale=dog?'#4b4741':'#d1b89a',black='#383a35';
     const e=(b,x,y,z,rx,ry,rz,col,n=12)=>w.ellipsoid(x,y,z,rx,ry,rz,col,{bone:b,material:'fabric',segments:n,rings:Math.ceil(n*.60)});
     const torso=[];
     for(let i=0;i<=42;i++){
       const u=i/42,profile=Math.sin(Math.PI*u)**.49,shoulder=.91+.13*Math.cos(tau*u)+.1*Math.sin(2*tau*u);
       torso.push([-.25+u*.47,.010+.018*Math.cos(tau*u),Math.max(.002,.095*profile*shoulder),Math.max(.002,.108*profile)]);
     }
-    loft(w,0,torso,'#af8360','#d3b69a',(z,sn,cs)=>1-.21*Math.max(0,Math.sin(z*122+sn*4+cs*.45))**5*Math.max(0,Math.min(1,1.2+sn)));
+    loft(w,0,torso,dog?'#2c2b29':'#af8360',dog?'#3f3c37':'#d3b69a',(z,sn,cs)=>1-.21*Math.max(0,Math.sin(z*122+sn*4+cs*.45))**5*Math.max(0,Math.min(1,1.2+sn)));
     loft(w,1,[[-.055,.012,.01,.022],[-.041,.015,.057,.055],[-.010,.016,.076,.071],[.030,.018,.077,.066],[.058,.010,.064,.056],[.081,0,.047,.037],[.102,-.011,.028,.026],[.112,-.012,.012,.012]],fur,pale);
     e(1,-.027,-.021,.096,.034,.023,.035,pale);e(1,.027,-.021,.096,.034,.023,.035,pale);
     e(1,0,-.003,.121,.014,.008,.008,'#836357',8);
+    // A dog gets a longer muzzle and ears that fold forward instead of standing up.
+    if(dog){e(1,0,-.016,.128,.030,.026,.050,dark,10);e(1,0,-.004,.176,.012,.010,.009,'#111',8)}
     for(const s of [-1,1]){
+      if(dog){wmesh(w,1,[[s*.034,.046,.030],[s*.072,.040,.020],[s*.084,-.010,.036],[s*.060,-.002,.050]],[0,1,2,0,2,3],dark);continue}
       wmesh(w,1,[[s*.031,.041,.035],[s*.075,.023,.031],[s*.064,.113,-.006],[s*.051,.037,-.032]], [0,1,2,1,3,2,3,0,2],dark);
       wmesh(w,1,[[s*.043,.050,.032],[s*.066,.043,.03],[s*.062,.093,.005]],[0,1,2],'#b48e79');
       e(1,s*.040,.019,.098,.014,.008,.006,'#b8ae80',8);e(1,s*.04,.019,.104,.003,.006,.002,black,7);
@@ -92,8 +95,8 @@ window.createHarborWildlife=function createHarborWildlife(makeMesh,trs,mul,setup
   const flight=setup?.wildlife?.find(p=>p.kind==='flight')||{x:-1,z:5.4};
   const models=new Map();
   function model(name,build){if(!models.has(name))models.set(name,makeMesh(build));return models.get(name)}
-  const gull=species[1]==='gull'?model('flying-gull',birdGeometry):null;
-  const cat=species[0]==='cat'?model('tabby',catGeometry):null;
+  const gull=model('flying-gull',birdGeometry);
+  const quad=kind=>model(kind,w=>catGeometry(w,kind==='dog'));
   const pulse=(t,a,b)=>t<=a||t>=b?0:Math.sin(Math.PI*(t-a)/(b-a))**2;
   const clamp=n=>Math.min(1,Math.max(0,n));
   const angleTo=(x,z,player,heading)=>player?Math.atan2(Math.sin(Math.atan2(player.x-x,player.z-z)-heading),Math.cos(Math.atan2(player.x-x,player.z-z)-heading)):0;
@@ -126,8 +129,13 @@ window.createHarborWildlife=function createHarborWildlife(makeMesh,trs,mul,setup
       e(6+j,0,-.046,0,.021,.058,.023,tan);e(6+j,0,-.095,.022,.025,.015,.039,light);
     }
   }
-  function perchedBird(w,gullType){
-    const e=(...a)=>bodyPart(w,...a), back=gullType?'#b6babc':'#82644e',breast=gullType?'#ece9da':'#d7c4a8';
+  function perchedBird(w,kind){
+    if(kind===true)kind='gull';if(kind===false)kind='sparrow';
+    const gullType=kind!=='sparrow',hen=kind==='chicken',egret=kind==='egret';
+    const e=(...a)=>bodyPart(w,...a);
+    const back={gull:'#b6babc',sparrow:'#82644e',chicken:'#a5683a',egret:'#f1f0ea'}[kind],breast={gull:'#ece9da',sparrow:'#d7c4a8',chicken:'#c98a52',egret:'#f6f5ef'}[kind];
+    if(hen){e(1,0,.07,.046,.010,.026,.030,'#c4352b',9);e(1,0,-.022,.078,.010,.018,.010,'#c4352b',8)}
+    if(egret){wire(w,1,[0,.004,.060],[0,.004,.165],.0045,'#d6b23e');wire(w,0,[0,.04,.06],[0,.15,.11],.022,'#f3f2ec')}
     loft(w,0,[[-.162,.023,.008,.010],[-.13,.025,.032,.032],[-.094,.024,.054,.047],[-.05,.014,.068,.062],[.005,.011,.071,.072],[.041,.018,.066,.073],[.071,.029,.055,.065],[.091,.046,.040,.052],[.100,.064,.019,.030]],back,breast);
     loft(w,1,[[-.052,.018,.009,.019],[-.040,.021,.030,.041],[-.021,.022,.044,.050],[.002,.020,.049,.052],[.024,.018,.046,.049],[.043,.010,.034,.035],[.058,.005,.022,.024],[.067,.007,.012,.012]],gullType?'#e5e4db':'#90694e',breast);
     for(let j=0;j<2;j++){
@@ -136,9 +144,9 @@ window.createHarborWildlife=function createHarborWildlife(makeMesh,trs,mul,setup
       e(1,s*.044,.027,.030,.006,.007,.007,'#292c27',9);e(1,s*.048,.029,.033,.0018,.0018,.0018,'#e5e5db',7);
       const b=2+j;
       loft(w,b,[[-.137,-.002,.002,.004,s*.024],[-.097,-.002,.008,.012,s*.026],[-.060,0,.017,.024,s*.025],[-.018,.004,.023,.034,s*.022],[.020,.008,.021,.036,s*.016],[.055,.019,.013,.020,s*.006],[.069,.022,.002,.005]],back,gullType?'#8e9b9f':'#70614f');
-      for(let f=0;f<4;f++)wmesh(w,b,[[s*.022,.027-f*.012,.045-f*.014],[s*.030,.018-f*.012,.035-f*.014],[s*.034,-.012-f*.003,-.154+f*.012]],[0,1,2],gullType?'#596265':f%2?'#544b40':'#b29b7f');
-      const leg=gullType?'#af9479':'#a58b73';
-      wire(w,5+j,[0,.072,-.012],[0,.010,0],.0042,leg);
+      for(let f=0;f<4;f++)if(!egret)wmesh(w,b,[[s*.022,.027-f*.012,.045-f*.014],[s*.030,.018-f*.012,.035-f*.014],[s*.034,-.012-f*.003,-.154+f*.012]],[0,1,2],gullType?'#596265':f%2?'#544b40':'#b29b7f');
+      const leg=egret?'#2d2d29':hen?'#c9a14a':gullType?'#af9479':'#a58b73';
+      wire(w,5+j,[0,egret?.24:.072,-.012],[0,.010,0],egret?.0055:.0042,leg);
       for(let f=-1;f<=1;f++)wire(w,5+j,[0,.009,0],[f*.015,.002,.033-Math.abs(f)*.006],.0026,leg);
       wire(w,5+j,[0,.009,0],[0,.003,-.018],.0026,leg);
     }
@@ -169,9 +177,9 @@ window.createHarborWildlife=function createHarborWildlife(makeMesh,trs,mul,setup
       }
     }
   }
-  function glide(time,i){
+  function glide(time,i,center=flight){
     const a=time*(i?.191:.218)+i*2.45-1.64,rx=i?17.6:13.9,rz=i?9.1:12.1,
-      x=flight.x+(i?-2:0)+rx*Math.cos(a),z=flight.z+(i?11:0)+rz*Math.sin(a);
+      x=center.x+(i?-2:0)+rx*Math.cos(a),z=center.z+(i?11:0)+rz*Math.sin(a);
     const dx=-rx*Math.sin(a),dz=rz*Math.cos(a),heading=Math.atan2(dx,dz);
     const y=(i?6.8:6.25)+.52*Math.sin(a*2+i*.2),pitch=-Math.atan2(1.04*Math.cos(a*2+i*.2),Math.hypot(dx,dz));
     const bank=-.11-.24*Math.pow(Math.abs(Math.cos(a)),2);
@@ -192,14 +200,14 @@ window.createHarborWildlife=function createHarborWildlife(makeMesh,trs,mul,setup
   const arc=[0],steps=256;
   for(let k=1;k<=steps;k++){const a=(k-.5)/steps*tau;arc[k]=arc[k-1]+Math.hypot(3.37*Math.cos(a),.72*Math.sin(a))*tau/steps}
   function tabby(time,st,act,player){
-    const extent=configured ? .22 : 1;
+    const extent=st.extent??(configured ? .22 : 1),S=st.scale||1,home=st.anchor||ground;
     const t=st.clock*.148,a=t-.93*Math.sin(t)+2.0,rate=.148*(1-.93*Math.cos(t)),rx=3.37,rz=.72;
     const dx=rx*Math.cos(a),dz=-rz*Math.sin(a),speed=Math.hypot(dx,dz)*rate*extent*st.clockRate;
     const u=(a%tau)/tau*steps,i=Math.floor(u),distance=Math.floor(a/tau)*arc[steps]+arc[i]+(arc[i+1]-arc[i])*(u-i);
     const stride=.285,heading=Math.atan2(dx,dz),phase=tau*distance*extent/stride,amount=Math.min(1,speed/.35);
-    const x=ground.x+extent*rx*Math.sin(a),z=ground.z+extent*rz*Math.cos(a),look=angleTo(x,z,player,heading);
+    const x=home.x+extent*rx*Math.sin(a),z=home.z+extent*rz*Math.cos(a),look=angleTo(x,z,player,heading);
     const greet=pulse(act,.05,3.6),paw=st.count%2?pulse(act,.60,1.45)+.6*pulse(act,1.50,2.27):.45*pulse(act,.3,2.1);
-    const y=.295+amount*.009*Math.cos(phase*2),root=trs(x,y,z,0,heading,0);
+    const y=.295+amount*.009*Math.cos(phase*2),root=trs(x,y*S,z,0,heading,0,S);
     const bones=palette();bones.set(root,0);
     const sniff=(1-amount)*(.08+.15*(1+Math.sin(time*1.68)));
     bones.set(mul(root,trs(0,.089,.202,.05+sniff-.34*greet,st.notice*Math.max(-.77,Math.min(.77,look))+.105*Math.sin(time*.80)*(1-amount),.08*Math.sin(act*2)*greet)),16);
@@ -222,10 +230,12 @@ window.createHarborWildlife=function createHarborWildlife(makeMesh,trs,mul,setup
       joint=mul(joint,k?trs(0,0,-.107,.04+.12*Math.sin(time*1.25-k*.65),.14*Math.sin(time*.94-k*.57)):trs(0,.059,-.205,.75+.40*greet,-.09,0));
       bones.set(joint,(10+k)*16);
     }
-    return {geometry:cat,bones};
+    return {geometry:quad(st.species==='dog'?'dog':'tabby'),bones};
   }
-  const speciesName={cat:'虎斑貓',rabbit:'野兔',sparrow:'麻雀',gull:'海鷗',butterfly:'蝴蝶'};
-  const animals=[
+  const speciesName={cat:'虎斑貓',rabbit:'野兔',sparrow:'麻雀',gull:'海鷗',butterfly:'蝴蝶',dog:'黑狗',chicken:'雞',egret:'白鷺鷥'};
+  const listed=Array.isArray(setup?.animals)&&setup.animals.length?setup.animals:null;
+  const animals=listed?listed.map((a,id)=>({id,species:a.species,anchor:{x:a.x,z:a.z},room:a.room||'',extent:a.extent,scale:a.scale,
+    clock:id*3.7,notice:0,activeAt:-100,count:0,flying:Boolean(a.flying)})):[
     {id:0,species:species[0],anchor:ground,room:ground.room||'',clock:0,notice:0,activeAt:-100,count:0,flying:false},
     {id:1,species:species[1],anchor:flight,room:flight.room||'',clock:0,notice:0,activeAt:-100,count:0,flying:true}
   ];
@@ -250,15 +260,16 @@ window.createHarborWildlife=function createHarborWildlife(makeMesh,trs,mul,setup
     return {geometry:geo,bones};
   }
   function percher(time,st,act,player){
-    const big=st.species==='gull',scale=big?1.85:.88;
-    const geo=model(big?'shore-gull':'tree-sparrow',w=>perchedBird(w,big)),bones=palette();
-    const base=st.anchor,period=big?5.4:3.45,cycle=st.clock%period;
+    const kind=st.species,big=kind!=='sparrow',scale=st.scale||{gull:1.85,sparrow:.88,chicken:1.7,egret:2.3}[kind]||1;
+    const tall=kind==='egret',roam=kind==='chicken'?5:tall?3:1;
+    const geo=model('perch-'+kind,w=>perchedBird(w,kind)),bones=palette();
+    const base=st.anchor,period=kind==='chicken'?2.6:tall?7:big?5.4:3.45,cycle=st.clock%period;
     const idle=pulse(cycle,.08,.40),hops=pulse(act,.35,.67)+pulse(act,.84,1.17);
     const hopProgress=clamp((cycle-.08)/.32),orbit=(Math.floor(st.clock/period)+hopProgress*hopProgress*(3-2*hopProgress))*.76+st.id*.48;
     const air=st.flying?pulse(st.clock%12,5.2,8.5):0;
-    const x=base.x+.21*Math.sin(orbit)+.48*air,z=base.z+.13*Math.sin(orbit*1.9)+.12*air;
+    const x=base.x+.21*roam*Math.sin(orbit)+.48*air,z=base.z+.13*roam*Math.sin(orbit*1.9)+.12*air;
     const heading=.45+.68*Math.sin(orbit*.65),pitch=.39*pulse(cycle,1.12,1.66)*(1-st.notice);
-    const root=trs(x,.114*scale+idle*.033+(big?.028:.072)*hops+.68*air,z,pitch-.12*air,heading,.035*Math.sin(orbit),scale);
+    const root=trs(x,(tall?.25:.114)*scale+idle*.033+(big?.028:.072)*hops+.68*air,z,pitch-.12*air,heading,.035*Math.sin(orbit),scale);
     bones.set(root,0);
     const attention=st.notice*Math.max(-.95,Math.min(.95,angleTo(x,z,player,heading)));
     const chirp=pulse(act,.12,.35)+pulse(act,.46,.67);
@@ -267,7 +278,7 @@ window.createHarborWildlife=function createHarborWildlife(makeMesh,trs,mul,setup
     for(let j=0;j<2;j++){
       const s=j?1:-1,wave=Math.sin((act-.35)*23)*(pulse(act,.35,1.18));
       bones.set(mul(root,trs(s*.047,.012,0,-.06,s*(.10-1.27*air),s*(.12+.36*wave+.54*air*Math.sin(time*30)))),(2+j)*16);
-      bones.set(mul(root,trs(s*.025,-.113,.013,-.13-.60*hops*(j?.8:1))),(5+j)*16);
+      bones.set(mul(root,trs(s*.025,tall?-.25:-.113,.013,-.13-.60*hops*(j?.8:1))),(5+j)*16);
     }
     bones.set(mul(root,trs(0,.024,-.115,.12+.18*pulse(cycle,.58,.94)+.17*hops)),4*16);
     return {geometry:geo,bones};
@@ -293,14 +304,14 @@ window.createHarborWildlife=function createHarborWildlife(makeMesh,trs,mul,setup
     const result=[];
     for(const a of animals){
       if(a.flying&&a.species==='gull'){
-        result.push(glide(time,0),glide(time,1));continue;
+        if(listed)result.push(glide(time,a.id%2,a.anchor));else result.push(glide(time,0),glide(time,1));continue;
       }
       const dist=player&&a.room===(room||'')?Math.hypot(player.x-(a.x??a.anchor.x),player.z-(a.z??a.anchor.z)):Infinity;
       const interest=clamp((2.9-dist)/1.30),age=time-a.activeAt;
       a.notice+=(Math.max(interest,pulse(age,0,2.75))-a.notice)*(1-Math.exp(-dt*4.0));
       a.clockRate=age<2.8?0:Math.max(.03,1-a.notice*.97);
       a.clock+=dt*a.clockRate; a.flap=((a.flap||0)+dt*(24-4*a.notice))%tau;
-      const current=a.species==='cat'?tabby(time,a,age,player):a.species==='rabbit'?rabbit(time,a,age,player):
+      const current=a.species==='cat'||a.species==='dog'?tabby(time,a,age,player):a.species==='rabbit'?rabbit(time,a,age,player):
         a.species==='butterfly'?pollinator(time,a,age):percher(time,a,age,player);
       a.x=current.bones[12];a.y=current.bones[13];a.z=current.bones[14];
       result.push(current);
@@ -324,7 +335,7 @@ window.createHarborWildlife=function createHarborWildlife(makeMesh,trs,mul,setup
     for(const a of animals){
       if(!available(a))continue;
       // A slightly tolerant ellipsoid still respects the world picker's wall and avatar occlusion tests.
-      const [rx,ry,rz]=a.species==='cat'?[.31,.25,.34]:a.species==='gull'?[.26,.23,.30]:a.species==='rabbit'?[.20,.25,.22]:a.species==='butterfly'?[.13,.11,.13]:[.13,.14,.15];
+      const [rx,ry,rz]=a.species==='dog'?[.45,.40,.50]:a.species==='egret'?[.30,.55,.36]:a.species==='chicken'?[.24,.30,.26]:a.species==='cat'?[.31,.25,.34]:a.species==='gull'?[.26,.23,.30]:a.species==='rabbit'?[.20,.25,.22]:a.species==='butterfly'?[.13,.11,.13]:[.13,.14,.15];
       const dx=(eye[0]-a.x)/rx,dy=(eye[1]-a.y)/ry,dz=(eye[2]-a.z)/rz,vx=ray[0]/rx,vy=ray[1]/ry,vz=ray[2]/rz;
       const A=vx*vx+vy*vy+vz*vz,B=dx*vx+dy*vy+dz*vz,C=dx*dx+dy*dy+dz*dz-1,D=B*B-A*C;
       if(D<0||A<=0)continue;
@@ -337,7 +348,7 @@ window.createHarborWildlife=function createHarborWildlife(makeMesh,trs,mul,setup
     const a=animals[id];if(!available(a)||Math.hypot(player.x-a.x,player.z-a.z)>playerRange+.05)return false;
     if(time-a.activeAt<2.9)return true;
     a.activeAt=time;a.count++;
-    if(['cat','sparrow','gull'].includes(a.species))window.questAudio?.play(a.species,{distance:Math.hypot(player.x-a.x,player.z-a.z),intensity:.48});
+    if(['cat','sparrow','gull','chicken','egret'].includes(a.species))window.questAudio?.play(a.species==='chicken'||a.species==='egret'?'bird':a.species,{distance:Math.hypot(player.x-a.x,player.z-a.z),intensity:.48});
     return true;
   };
   return update;
