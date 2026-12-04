@@ -206,7 +206,10 @@ void main(){
  float G=(nl/(nl*(1.-k)+k))*(nv/(nv*(1.-k)+k));vec3 spec=D*G*F/(4.*nl*nv+.004);
  float S=m>5.5&&m<6.5?1.:shadow(n);
  vec3 hemi=mix(uAmbDown,uAmbUp,n.y*.5+.5);
- vec3 result=base*(hemi*.74+uSunColor*nl*(.14+1.06*S))+spec*uSunColor*nl*S*1.35;
+ // Skin takes light past the terminator, as light scattered under it does, with a little more fill,
+ // so the hollows of a face stay soft instead of going dark.
+ float skin=m>7.95&&m<8.05?1.:0.,diffuse=mix(nl,max((dot(n,l)+.42)/1.42,0.),skin);
+ vec3 result=base*(hemi*(.74+.12*skin)+uSunColor*diffuse*(.14+1.06*S))+spec*uSunColor*nl*S*(1.35-.45*skin);
  if(wet>.01){vec3 r=reflect(-v,n);float fr=.04+.96*pow(1.-nv,5.);result=mix(result,mix(uSkyHor,uSkyTop,clamp(r.y*1.6,0.,1.))*.62*(1.-.6*uNight),wet*(.06+.55*fr));}
  if(m>2.5&&m<3.5){
    vec3 r=reflect(-v,n);float horizon=.030+.04*sin(r.x*8.+r.z*3.)+.017*cos(r.x*17.-r.z*6.);
@@ -815,9 +818,9 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  const nearMeshes=new Map();
  function updateNearHeads(){
    if(softwareRenderer||!window.buildHarborFigure)return;
-   // A near head takes about a tenth of a second to build, so it is built when a conversation opens
-   // (the dialog covers the pause) or when the camera is zoomed in close, and kept while it stays near.
-   const gap=i=>Math.hypot(actors[i].x-eye[0],actors[i].z-eye[2]),wanted=i=>actorsNow[i]&&(actors[i].index===speaker||gap(i)<3);
+   // A near head takes about a quarter of a second to build, so it is built when a conversation opens
+   // (the dialog covers the pause) or when the camera comes within arm's reach, and kept while it stays near.
+   const gap=i=>Math.hypot(actors[i].x-eye[0],actors[i].z-eye[2]),wanted=i=>actorsNow[i]&&(actors[i].index===speaker||gap(i)<1.8);
    for(const [i,m] of nearMeshes)if(!actorsNow[i]||actors[i].index!==speaker&&gap(i)>7.5){gl.deleteBuffer(m.id);const k=resources.buffers.indexOf(m.id);if(k>=0)resources.buffers.splice(k,1);nearMeshes.delete(i)}
    let best=-1,bd=Infinity;
    for(let i=0;i<actors.length;i++)if(!nearMeshes.has(i)&&actors[i].type!=='item'&&wanted(i)){const d=actors[i].index===speaker?-1:gap(i);if(d<bd){bd=d;best=i}}
