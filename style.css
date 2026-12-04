@@ -32,3 +32,15 @@ body:has(dialog[open]) #hint{visibility:hidden}.guide-controls{display:grid;grid
 .tabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}.tabs button{border:1px solid #c7d2c4;background:#fffef9;border-radius:20px;padding:4px 12px;color:#1d4444}.tabs button[aria-current]{background:#183d43;color:#fff}
 .entry{border-bottom:1px solid #e1e4da;padding:8px 0}.entry p{margin:4px 0}.entry .tag{font-size:12px;color:#7a6243;margin-left:8px}.fact strong{font-weight:600}
 .sources{font-size:14px;padding-left:1.3em}#body h3{font-size:16px;margin:18px 0 6px}
+
+/* Map and open threads in the upper left. */
+#minimap{position:fixed;top:62px;left:18px;inset-inline-end:auto;bottom:auto;width:168px;height:168px;border-radius:12px;border:2px solid #f4f1e4cc;box-shadow:0 3px 14px #10242a55;pointer-events:none;background:#5c8d99}
+#threads{position:fixed;top:240px;left:18px;margin:0;padding:8px 11px;list-style:none;width:min(250px,44vw);border-radius:10px;background:#13292dc4;color:#fff;font-size:13px;line-height:1.45;pointer-events:none;text-shadow:0 1px 2px #0008}
+#threads li{padding:5px 0;border-bottom:1px solid #ffffff22}#threads li:last-child{border-bottom:0}
+#threads strong{display:block;font-size:14px;color:#ffe7a6}#threads .rumor strong{color:#d7e6e3}
+#threads span{display:block;padding-left:12px;position:relative;color:#eef3ef}#threads span::before{content:'›';position:absolute;left:2px;color:#f2c14e}
+#threads .more{color:#c9d6d2;font-size:12px}
+body:has(dialog[open]) #minimap,body:has(dialog[open]) #threads{visibility:hidden}
+header button{white-space:nowrap}
+@media(max-width:650px){#minimap{width:118px;height:118px;top:56px;left:10px}#threads{top:180px;left:10px;font-size:12px;padding:6px 9px;width:min(210px,52vw)}#threads strong{font-size:13px}}
+@media(max-height:560px){#threads li:nth-child(n+3){display:none}}

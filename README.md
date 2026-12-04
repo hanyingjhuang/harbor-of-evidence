@@ -10,11 +10,11 @@ You arrive in 汐尾村, a fishing village that a news report has labeled a "can
 
 From the repository folder, run `python3 -m http.server 8000` and open http://localhost:8000.
 
-Walk by clicking the ground or with WASD and the arrow keys. Click a person to talk, or an object to look at it. **歇一下** passes time, **調查手記** opens the notebook, and the game saves after every choice.
+Walk by clicking the ground or with WASD and the arrow keys. Click a person to talk, or an object to look at it. The map in the upper left marks the people and things that can move a case forward, and the list below it names the next step for each case. Villagers with news walk up to you on their own. **調查手記** opens the notebook, and the game saves after every choice.
 
 ## How a case works
 
-- **Rumors.** Villagers mention a household's trouble during small talk. Who mentions what changes from game to game.
+- **Rumors.** Villagers mention a household's trouble during small talk, or come over to tell you. Who mentions what changes from game to game.
 - **The request.** Once you have heard enough, or a nurse points you there, the family asks for help.
 - **Evidence.** Each fact you can learn comes from the original case's cited records, shown in the notebook with links to PubMed. Villagers paraphrase, hesitate and get things wrong. Every planted mistake has a record somewhere that corrects it.
 - **Tools.** Some routes need something in hand: the reading-room cabinet key, a counselor's business card, a student's library login, a flashlight.

@@ -15,12 +15,13 @@
     action.hidden = !available;
     action.querySelector('kbd').hidden = coarse.matches;
     hint.textContent = available ? '' : (coarse.matches ? '輕點地面行走，輕點人物交談' : '點地面行走 · 點人物或物件互動 · 空白鍵跳躍');
-    verb.textContent = available ? verbs[current] : '';
+    verb.textContent = available ? (label || verbs[current]) : '';
     hud.classList.toggle('can-act',available);
   }
-  window.harborHint = type => {
+  let label = '';
+  window.harborHint = (type, word = '') => {
     const next = Object.hasOwn(verbs,type) ? type : 'walk';
-    if(current !== next) { current=next; refresh(); }
+    if(current !== next || label !== word) { current=next; label=word; refresh(); }
   };
   const run=document.getElementById('run');
   window.harborRunState=active=>{run.setAttribute('aria-pressed',String(active));run.textContent=active?'慢走':'跑步'};
@@ -40,15 +41,15 @@
       ['環視','在右半部拖曳。雙指開合可拉近或拉遠。'],
       ['交談與查看','輕點人物或放在桌上、架上的東西。走近後也可用畫面下方的動作鍵。'],
       ['進出建築','輕點門，或直接走到門前，再穿過門口。'],
-      ['時間','村子裡的人照自己的作息走動。找不到人時，點「歇一下」等一等。'],
+      ['線索','左上角的地圖標出能推進調查的人和東西，地圖下方列出每件事下一步可以找誰。有消息的村民也會主動走過來找你。'],
       ['手記','點「調查手記」看委託、線索、認識的人和身上的東西。進度會自動儲存。']
     ] : [
       ['行走','點地面，或使用 WASD、方向鍵。按空白鍵跳躍。'],
       ['身體動作','按住 Shift 奔跑。靠近座椅按 Z 坐下或起身，靠近梯子按 C 攀爬。靠近動物按 E 互動。'],
-      ['環視','行走時視角會跟上你。按住地面拖曳可環視，滾輪可縮放。'],
+      ['環視','按住畫面拖曳可環視，滾輪可縮放。視角只在你拖曳時轉動。'],
       ['交談與查看','點人物或放在桌上、架上的東西。走近後也可按 E，或點畫面下方的動作鍵。'],
       ['進出建築','點門，或直接走到門前，再穿過門口。'],
-      ['時間','村子裡的人照自己的作息走動。找不到人時，點「歇一下」等一等。'],
+      ['線索','左上角的地圖標出能推進調查的人和東西，地圖下方列出每件事下一步可以找誰。有消息的村民也會主動走過來找你。'],
       ['手記','點「調查手記」看委託、線索、認識的人和身上的東西。進度會自動儲存。']
     ];
     const dl = document.createElement('dl');dl.className='guide-controls';

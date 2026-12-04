@@ -5,11 +5,13 @@ const $ = id => document.getElementById(id);
 const V = window.Village, L = window.villageLayout;
 const panel = $('panel'), body = $('body');
 const KEY = 'harborVillageV2', DAY_START = 6 * 60 + 50, DUSK = 18 * 60 + 30, NIGHT = 19 * 60 + 30;
+// Village minutes that pass for each real second.
+const PACE = 1.5;
 const MEETING_AFTER = Math.min(4, V.cases.length);
 
 V.linkFacts(cases);
 const baseNodes = V.nodes.slice();
-let s = load(), engine = null, pending = false, saveAt = 0, duskWarned = false;
+let s = load(), engine = null, pending = false, saveAt = 0, duskWarned = false, real = 0;
 V.nodes = baseNodes.concat(V.rumorNodes(s.seed));
 
 function load() {
@@ -24,6 +26,21 @@ const clock = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(Ma
 const caseOf = id => V.cases.find(c => c.id === id);
 
 // ---- People and things in the world ----
+// How the investigator handles each kind of thing: the action offered, the pose, the sound, and how it is put back.
+const handling = {
+  letter:{verb:'拆開來看', pose:'read', sound:'paper', done:'摺好收回信封'},
+  folder:{verb:'翻開資料夾', pose:'read', sound:'pages', done:'闔上，放回原處'},
+  chart:{verb:'翻閱講義', pose:'read', sound:'pages', done:'放回去'},
+  laptop:{verb:'看看螢幕', pose:'inspect', sound:'item', done:'把螢幕轉回去'},
+  poster:{verb:'湊近看', pose:'look', sound:'inspect', done:'退後一步'},
+  album:{verb:'一頁頁翻', pose:'read', sound:'pages', done:'闔上，放回去'},
+  clipping:{verb:'拿起來讀', pose:'read', sound:'paper', done:'放回原處'},
+  notebook:{verb:'翻開來看', pose:'read', sound:'pages', done:'闔上，放回去'},
+  jar:{verb:'打開鐵罐', pose:'inspect', sound:'item', done:'把蓋子蓋回去'},
+  box:{verb:'翻一翻', pose:'inspect', sound:'item', done:'收好'},
+  journal:{verb:'翻閱', pose:'read', sound:'pages', done:'放回架上'},
+  leaflet:{verb:'拿起來看', pose:'read', sound:'paper', done:'放回去'}
+};
 const people = V.people;
 for (const p of people) window.harborFigureCast?.set(p.name, {form:p.form, years:p.years, cut:p.cut, role:p.role, palette:p.palette, hair:p.hair, hairLight:p.hairLight});
 const placed = V.items.filter(i => !i.noplace && i.at);
@@ -53,6 +70,22 @@ const extras = [
    route:[[-1, -12], [5, -12], [8, -9], [-4, -9]], action:'inspect', lines:['「香爐的灰要常常清，不然會燒起來。」', '「你要拜拜嗎？香在那邊，自由樂捐。」']},
   {name:'騎樓下的阿嬤', form:'woman', years:83, cut:'crop', pace:.5, hours:[8, 17], period:600,
    route:[[48.5, 11.3]], action:'idle', lines:['阿嬤笑一笑，用台語說了什麼，你只聽懂「吃飽沒」。']},
+  {name:'放學的小學生', form:'man', years:10, cut:'crop', scale:.66, pace:1.25, hours:[15.8, 17.6], period:14,
+   route:[[-21.5, -30], [-18, -24], [-14, -12], [-12, 1.2], [-2, 1.2], [6, -6]], lines:['「我要去買飲料！」', '「阿嬤說不可以跟陌生人講話。」']},
+  {name:'放學的小女孩', form:'woman', years:9, cut:'tied', scale:.64, pace:1.2, hours:[15.8, 17.6], period:14, lag:2,
+   route:[[-20.5, -30.4], [-20.6, -24.4], [-13.4, -12.4], [-11.4, 1.6], [-1.4, 1.6], [6.6, -5.4]], lines:['「我們老師今天出好多功課。」']},
+  {name:'補網的漁夫', form:'man', years:58, cut:'crop', pace:.7, hours:[7, 17], period:70,
+   route:[[-36.5, 24.6], [-38.2, 25.8], [-36.8, 27.2]], action:'inspect', lines:['「網子破了要趁早補，不然整張都完了。」', '「今天風大，船不出去。」']},
+  {name:'推車的阿婆', form:'woman', years:78, cut:'crop', pace:.55, hours:[7.5, 15], period:64,
+   route:[[-47, 1.6], [-20, 1.2], [6, 1.2], [-14, 1.2]], lines:['「慢慢走，不要急。」', '「回收的紙箱，攢一點是一點。」']},
+  {name:'騎樓下聊天的阿姨', form:'woman', years:63, cut:'bob', pace:.6, hours:[9, 11.5], period:90,
+   route:[[49.4, 10.9], [49.4, 10.9]], action:'chat', lines:['「我們在講隔壁那家的孫子要結婚了。」']},
+  {name:'騎樓下聊天的阿嬸', form:'woman', years:66, cut:'crop', pace:.6, hours:[9, 11.5], period:90, lag:1,
+   route:[[51, 11.7], [51, 11.7]], action:'chat', lines:['「你是記者嗎？不是喔，那就好。」']},
+  {name:'廟口泡茶的阿伯', form:'man', years:72, cut:'crop', pace:.6, hours:[13, 17], period:120,
+   route:[[6.4, -9.6], [6.8, -9.4]], action:'chat', lines:['「坐啦，喝一杯茶再走。」', '「這間廟比我阿公的年紀還大。」']},
+  {name:'釣魚的年輕人', form:'man', years:33, cut:'swept', pace:.75, hours:[6, 10.5], period:150,
+   route:[[5.4, 47.5], [5.6, 48.5]], action:'look', lines:['「噓，魚快上鉤了。」']},
   {name:'巡田水的阿伯', form:'man', years:69, cut:'crop', pace:.8, hours:[6, 10], period:60,
    route:[[64, -25.8], [69, -12], [62.4, -5]], action:'inspect', lines:['「水夠了，再多稻子會爛根。」']}
 ];
@@ -77,9 +110,9 @@ const stations = [
     // Different things left on one spot sit side by side instead of inside each other.
     const at = V.spot(s, i), sp = L.spots[at], h = sp.heading || 0, kinds = [...new Set(placed.filter(o => V.spot(s, o) === at).map(o => o.model))];
     const off = (kinds.indexOf(i.model) - (kinds.length - 1) / 2) * .34;
-    return {name:i.name, place:i.name, type:'item', model:i.model, x:sp.x + Math.cos(h) * off, y:i.y ?? .8, z:sp.z - Math.sin(h) * off, heading:h};
+    return {name:i.name, place:i.name, type:'item', model:i.model, verb:(handling[i.model] || handling.folder).verb, x:sp.x + Math.cos(h) * off, y:i.y ?? .8, z:sp.z - Math.sin(h) * off, heading:h};
   }),
-  ...extras.map((e, k) => ({name:e.name, place:'路人', type:'person', pace:e.pace, plan:extraPlan(e, k), x:e.route[0][0], z:e.route[0][1]}))
+  ...extras.map((e, k) => ({name:e.name, place:'路人', type:'person', pace:e.pace, scale:e.scale, plan:extraPlan(e, k), x:e.route[0][0], z:e.route[0][1]}))
 ];
 function start(p) { const d = L.doors[p.id] || [0, 0]; return {x:d[0], z:d[1]}; }
 const door = p => { const d = L.doors[p.id] || [0, 0]; return {x:d[0], z:d[1]}; };
@@ -91,6 +124,7 @@ function today(p) {
 }
 function planFor(p) {
   return () => {
+    const come = comingOver(p); if (come) return come;
     const h = s.min / 60, list = today(p);
     let k = -1;
     for (let i = 0; i < list.length; i++) if (h >= list[i][0]) k = i;
@@ -184,8 +218,15 @@ function who(p) { return V.ok(s, 'met:' + p.id) ? p.name : p.title; }
 function head(p) { return '<small>' + esc(V.ok(s, 'met:' + p.id) ? p.title : '') + '</small><h2>' + esc(who(p)) + '</h2>'; }
 function converse(i) {
   const p = people[i]; talker = i; $('arrival').hidden = true;
-  const forced = V.forced(s, p.id);
+  const forced = V.forced(s, p.id), came = arrived.get(i); arrived.delete(i);
   if (forced) return node(i, forced);
+  // Someone who came over to the investigator speaks first.
+  if (came?.rumor && V.topics(s, p.id).includes(came.rumor)) return node(i, came.rumor);
+  if (came) {
+    const first = !V.ok(s, 'met:' + p.id);
+    V.apply(s, 'met:' + p.id);
+    return topics(i, '', V.pick(openers, p.id + s.day + s.min, s.seed) + (first ? '（' + p.name + '，' + p.title + '）' : ''));
+  }
   const first = !V.ok(s, 'met:' + p.id);
   V.apply(s, 'met:' + p.id);
   const line = first ? V.pick(p.greet, p.id + 'first', s.seed) : V.pick(p.greet, p.id + '|' + s.day + '|' + s.min, s.seed);
@@ -245,15 +286,17 @@ function pick(i, n, o) {
 // ---- Things ----
 function item(it, said, done) {
   talker = -1;
+  const how = handling[it.model] || handling.folder;
   const ev = done ? [] : V.open(s, it), opts = done ? [] : V.options(s, it);
-  show('<small>查看</small><h2>' + esc(it.name) + '</h2>' + (said ? '<p class="you">' + esc(said) + '</p>' : '') + (done ? '' : '<p class="answer">' + esc(V.say(s, it)) + '</p>'), false);
+  show('<small>' + esc(how.verb) + '</small><h2>' + esc(it.name) + '</h2>' + (said ? '<p class="you">' + esc(said) + '</p>' : '') + (done ? '' : '<p class="answer">' + esc(V.say(s, it)) + '</p>'), false);
+  engine?.holdPose?.(how.pose);
   report(ev);
-  window.questAudio?.play('paper');
+  window.questAudio?.play(how.sound);
   opts.forEach(o => button(o.t, () => {
     const ev2 = [], next = V.choose(s, it, o, ev2); report(ev2);
     if (next) item(next, o.t); else close();
   }));
-  if (!opts.length) button('放回去', close, 'choice soft');
+  if (!opts.length) button(how.done, close, 'choice soft');
 }
 function visit(i) {
   if (i >= people.length + placed.length) return passerby(i - people.length - placed.length);
@@ -336,14 +379,6 @@ function sleep(text) {
   show('<small>海角民宿</small><h2>第 ' + s.day + ' 天</h2><p class="answer">' + esc(text) + '</p><p class="lead">昨天你的手記多了 ' + learned + ' 條。</p>');
   button('出門', close);
 }
-function rest() {
-  show('<small>' + clock(s.min) + '</small><h2>找個地方歇一下</h2><p>村子裡的人各有各的作息。等一等，想找的人也許就出現了。</p>');
-  const wait = m => () => { V.advance(s, m); engine?.settle?.(); syncItems(); persist(); close(); };
-  button('坐一下，半個鐘頭', wait(30));
-  button('等一個鐘頭', wait(60));
-  if (s.min >= 16 * 60) button('回民宿休息', () => sleep('你早早回到民宿。老闆娘端來一碗熱湯，說今天的風比較大。你翻了翻手記，不知不覺就睡著了。'));
-  button('先不用', close, 'choice soft');
-}
 function menu() {
   show('<small>汐尾村</small><h2>選單</h2><p class="lead">村子裡的對話一旦說出口就收不回來。重新開始會換一批傳聞的來源與物品的位置，你也得重新認識每一個人。</p>');
   button('看看操作方式', () => $('guide').click());
@@ -362,19 +397,164 @@ window.villageClockMinutes = () => s.min;
 window.villageDay = () => s.day;
 window.villageSeed = () => s.seed;
 window.villageTick = dt => {
-  s.min += dt;
+  s.min += dt * PACE; real += dt;
   if (s.min >= DUSK && !duskWarned) { duskWarned = true; toast('天色暗下來了。民宿的晚餐七點半開飯。'); }
   if (s.min >= NIGHT) return sleep('天黑了，街上的店一家家拉下鐵門。你沿著海風走回民宿，躺下沒多久就睡著了。');
   saveAt += dt;
   for (const k of Object.keys(s.runs)) if (!s.runs[k].told && V.test(s, 'ready:' + k)) { s.runs[k].told = true; toast(profName() + '託人帶話：「你上次問的，有消息了。」'); }
   if (saveAt > 5) { saveAt = 0; const w = engine?.where?.(); if (w) s.pos = {x:w.x, z:w.z, h:w.heading}; persist(); }
-  hud();
+  hud(); overlay();
 };
+
+// ---- What to follow up, shown below the map ----
+// Where someone is at this moment, by their timetable.
+function nowAt(p) {
+  const h = s.min / 60, list = today(p);
+  let k = -1;
+  for (let j = 0; j < list.length; j++) if (h >= list[j][0]) k = j;
+  const where = list[k]?.[1];
+  return !where || where === 'home' || where === 'hide' ? null : V.placeOf(where);
+}
+// Every open thread with the people and things that can move it forward right now.
+function leads() {
+  const asks = [];
+  people.forEach((p, i) => { const t = V.topics(s, p.id).filter(n => !n.smalltalk); if (t.length) asks.push([i, t]); });
+  const out = [];
+  for (const c of V.cases) {
+    const q = V.quest(s, c.id);
+    if (q.state === 'unknown' || q.state === 'closed') continue;
+    const steps = [];
+    for (const [i, list] of asks) if (list.some(n => n.case === c.id)) {
+      const p = people[i], at = nowAt(p), name = who(p);
+      // Someone not met yet is known only by their household, which is also where they are.
+      steps.push({person:i, text:at && name.includes(at) ? '到' + at + '問問' : '找' + name + (at ? '，在' + at : '，晚點在' + haunt(p))});
+    }
+    for (const it of V.items_here(s)) if (it.case === c.id && placed.includes(it) && V.options(s, it).length) steps.push({item:placed.indexOf(it), text:(handling[it.model] || handling.folder).verb + '：' + it.name + '（' + V.placeOf(V.spot(s, it)) + '）'});
+    for (const [k, r] of Object.entries(s.runs)) if (k.split('.')[0] === c.id && !V.test(s, 'ready:' + k)) {
+      const at = V.clock(r) + V.labWait(s, c), m = at % 1440;
+      steps.push({text:profName() + '正在查，' + (Math.floor(at / 1440) > s.day ? '明天' : '') + clock(m) + '左右有結果'});
+    }
+    if (!steps.length) steps.push({text:q.state === 'rumor' ? '再多打聽：找村民聊聊天' : '翻翻調查手記，想想還缺什麼'});
+    out.push({id:c.id, title:c.title, state:q.state, day:q.day || 0, steps});
+  }
+  return out.sort((a, b) => (a.state === 'active' ? 0 : 1) - (b.state === 'active' ? 0 : 1) || b.day - a.day);
+}
+function threads(list) {
+  const el = $('threads');
+  if (!list.length) {
+    const start = V.ok(s, 'met:chief') ? '找村民聊聊天，打聽誰家出了事' : '村長在活動中心等你';
+    el.innerHTML = '<li><strong>剛到汐尾村</strong><span>' + esc(start) + '</span></li>';
+    return;
+  }
+  el.innerHTML = list.slice(0, 4).map(t => '<li class="' + t.state + '"><strong>' + (t.state === 'rumor' ? '聽說・' : '') + esc(t.title) + '</strong>' +
+    t.steps.slice(0, 2).map(x => '<span>' + esc(x.text) + '</span>').join('') + '</li>').join('') +
+    (list.length > 4 ? '<li class="more">還有 ' + (list.length - 4) + ' 件，見調查手記</li>' : '');
+}
+
+// ---- The map in the corner ----
+const mini = $('minimap'), mapView = 64;
+let mapArt = null, mapTried = false, marks = [];
+function drawMap() {
+  const me = engine?.where?.(); if (!me || !mini) return;
+  const dpr = window.devicePixelRatio || 1, size = mini.clientWidth || 160, px = Math.round(size * dpr);
+  if (mini.width !== px) { mini.width = mini.height = px; }
+  if (!mapTried && engine.mapImage) { mapTried = true; mapArt = engine.mapImage(1024); }
+  const c = mini.getContext('2d'), B = L.bounds, k = px / mapView;
+  const sx = x => px / 2 + (x - me.x) * k, sy = z => px / 2 + (z - me.z) * k;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#5c8d99'; c.fillRect(0, 0, px, px);
+  if (mapArt) {
+    const ppm = mapArt.width / (B.x1 - B.x0);
+    c.drawImage(mapArt, (me.x - mapView / 2 - B.x0) * ppm, (me.z - mapView / 2 - B.z0) * ppm, mapView * ppm, mapView * ppm, 0, 0, px, px);
+  } else {
+    c.fillStyle = '#b9b49a'; c.fillRect(sx(B.x0), sy(B.z0), (B.x1 - B.x0) * k, (B.z1 - B.z0) * k);
+    for (const b of Object.values(L.buildings)) { c.fillStyle = b.tone || '#d2c8b6'; c.fillRect(sx(b.x0), sy(b.z0), (b.x1 - b.x0) * k, (b.z1 - b.z0) * k); }
+  }
+  // Marks for people and things that move a thread forward; those out of view sit on the rim, pointing the way.
+  const r = 4.2 * dpr, edge = px / 2 - r * 1.8;
+  for (const m of marks) {
+    const pos = m.person !== undefined ? engine.actor(m.person) : engine.actor(people.length + m.item);
+    if (!pos || pos.hidden && m.person !== undefined) continue;
+    let dx = sx(pos.x) - px / 2, dy = sy(pos.z) - px / 2;
+    const out = Math.max(Math.abs(dx), Math.abs(dy)) > edge;
+    if (out) { const f = edge / Math.max(Math.abs(dx), Math.abs(dy)); dx *= f; dy *= f; }
+    const x = px / 2 + dx, y = px / 2 + dy;
+    c.save(); c.translate(x, y);
+    if (out) { c.rotate(Math.atan2(dy, dx)); c.beginPath(); c.moveTo(r * 1.5, 0); c.lineTo(-r, -r); c.lineTo(-r, r); c.closePath(); }
+    else if (m.item !== undefined) { c.beginPath(); c.rect(-r * .8, -r * .8, r * 1.6, r * 1.6); }
+    else { c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); }
+    c.fillStyle = m.coming ? '#f08a3c' : '#f2c14e'; c.strokeStyle = '#2a2417'; c.lineWidth = 1.4 * dpr; c.fill(); c.stroke(); c.restore();
+  }
+  // The investigator, pointing the way they face.
+  c.save(); c.translate(px / 2, px / 2); c.rotate(-me.heading);
+  c.beginPath(); c.moveTo(0, 7.5 * dpr); c.lineTo(5 * dpr, -5 * dpr); c.lineTo(0, -2.5 * dpr); c.lineTo(-5 * dpr, -5 * dpr); c.closePath();
+  c.fillStyle = '#ffffff'; c.strokeStyle = '#173d43'; c.lineWidth = 1.6 * dpr; c.fill(); c.stroke(); c.restore();
+}
+
+// ---- Villagers who come over on their own ----
+// Someone with news or with a question the investigator should hear walks up and starts talking.
+const callouts = ['調查員！', '欸，調查員，等一下！', '調查員，你有空嗎？'];
+const openers = ['調查員，我正想找你。', '你在忙嗎？有件事想跟你說。', '找你好一陣子了，你現在方便嗎？'];
+let approach = null, approachEnd = -20, approachN = 0;
+const arrived = new Map();
+function visitor() {
+  if (approach || real - approachEnd < 35 || engine?.seated?.()) return null;
+  const me = engine?.where?.(); if (!me) return null;
+  const tag = s.day + ':' + Math.floor(s.min / 120);
+  let best = null;
+  people.forEach((p, i) => {
+    const a = engine.actor(i); if (!a || a.hidden) return;
+    const d = Math.hypot(a.x - me.x, a.z - me.z);
+    if (d > 42 || d < 2.4 || s.came?.[p.id] === tag) return;
+    const list = V.topics(s, p.id), open = n => n.case && ['unknown', 'rumor'].includes(V.quest(s, n.case).state);
+    const forced = V.forced(s, p.id);
+    const lead = list.find(n => !n.smalltalk && n.case && V.quest(s, n.case).state !== 'closed' && V.quest(s, n.case).state !== 'unknown');
+    const rumor = list.find(n => n.smalltalk && open(n));
+    const rank = forced ? 3 : lead ? 2 : rumor ? 1 : 0;
+    if (!rank) return;
+    const score = rank * 100 - d;
+    if (!best || score > best.score) best = {i, id:p.id, score, rumor:forced || lead ? null : rumor};
+  });
+  return best;
+}
+function visitors() {
+  const me = engine?.where?.(); if (!me) return;
+  if (!approach) {
+    const v = visitor(); if (!v) return;
+    approach = {...v, n:++approachN, at:real, called:false};
+    (s.came = s.came || {})[v.id] = s.day + ':' + Math.floor(s.min / 120);
+    return;
+  }
+  const a = engine.actor(approach.i), p = people[approach.i];
+  const d = a ? Math.hypot(a.x - me.x, a.z - me.z) : Infinity;
+  if (!a || a.hidden || d > 40 || real - approach.at > 40) { approach = null; approachEnd = real; return; }
+  if (!approach.called && d < 16) {
+    approach.called = true; speak(approach.i, V.pick(callouts, p.id + s.min, s.seed));
+    toast(who(p) + '朝你走過來，好像有話要說。');
+  }
+  if (d < 1.7 && (a.room || '') === (me.room || '') && !engine.seated?.()) {
+    const v = approach; approach = null; approachEnd = real; arrived.set(v.i, v); engine.go(v.i);
+  }
+}
+// While someone is coming over, their timetable waits: they walk to a spot just in front of the investigator.
+function comingOver(p) {
+  if (approach?.id !== p.id) return null;
+  const me = engine?.where?.(), a = engine?.actor?.(approach.i); if (!me || !a) return null;
+  const d = Math.hypot(a.x - me.x, a.z - me.z) || 1, ux = (a.x - me.x) / d, uz = (a.z - me.z) / d, x = me.x + ux * 1.2, z = me.z + uz * 1.2;
+  return {key:'come:' + approach.n + ':' + Math.round(x / 1.5) + ':' + Math.round(z / 1.5), x, z, heading:Math.atan2(-ux, -uz), action:'idle', hurry:1.8};
+}
+let hudAt = 0;
+function overlay() {
+  if (real - hudAt < .25) return; hudAt = real;
+  const list = leads();
+  marks = list.flatMap(t => t.steps.filter(x => x.person !== undefined || x.item !== undefined));
+  if (approach) marks.push({person:approach.i, coming:true});
+  visitors(); drawMap();
+  if (Math.floor(real) !== threads.at) { threads.at = Math.floor(real); threads(list); }
+}
 
 // ---- Start ----
 $('journal').onclick = () => journal();
 $('menu').onclick = menu;
-$('rest').onclick = rest;
 $('jump').onclick = () => engine?.jump?.();
 $('dismiss').onclick = () => $('arrival').hidden = true;
 window.questAudio?.scene('village');
@@ -391,5 +571,5 @@ syncItems();
 $('chapter').textContent = '第 ' + s.day + ' 天 · ' + clock(s.min);
 // A question left unanswered when the page closed is waiting when it opens again.
 if (s.pending) { const n = V.node(s.pending), i = people.findIndex(p => p.id === n?.npc); if (i >= 0) node(i, n, null, true); else s.pending = null; }
-window.villageDebug = {state:() => s, V, engine:() => engine, visit, journal};
+window.villageDebug = {state:() => s, V, engine:() => engine, visit, journal, leads, coming:() => approach && people[approach.i].id};
 })();

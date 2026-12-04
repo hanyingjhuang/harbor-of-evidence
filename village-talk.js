@@ -47,7 +47,8 @@ const role=(s,id)=>id==='prof'?(V.partner(s)||'prof'):id;
 V.role=role;
 V.fill=(s,text)=>typeof text==='string'?text.replace(/\{prof\}/g,V.profs[V.partner(s)]||'教授'):text;
 // A partner changes the pace of experiments: 朱教授 hears back sooner, 羊教授 can ask one more favor.
-V.labWait=(s,c)=>Math.round((c?.lab?.wait??180)*({pzhu:2/3,pyang:5/3}[V.partner(s)]||1));
+// Lab work takes a few village hours; the village clock runs fast, so that is a few real minutes.
+V.labWait=(s,c)=>Math.round((c?.lab?.wait??180)*.4*({pzhu:2/3,pyang:5/3}[V.partner(s)]||1));
 V.hour=s=>s.min/60;
 
 function test(s,token){

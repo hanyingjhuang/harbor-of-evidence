@@ -87,9 +87,9 @@ function rng(seed) { let x = seed >>> 0 || 1; return () => ((x = Math.imul(x ^ x
 // The browser knows who is standing nearby; here each check is a coin toss per playthrough step.
 let nearby = () => false;
 V.presence = npc => nearby(npc);
-// Resting passes an hour; after dark the investigator sleeps until the next morning.
+// An hour passes while the investigator walks around; after dark they sleep until the next morning.
 const DAY_START = 6 * 60 + 50, NIGHT = 19 * 60 + 30;
-function rest(s) { s.min += 60; if (s.min >= NIGHT) { s.day++; s.min = DAY_START; } }
+function pass(s) { s.min += 60; if (s.min >= NIGHT) { s.day++; s.min = DAY_START; } }
 const waiting = (s, caseId) => Object.keys(s.runs).some(k => k.startsWith(caseId + '.') && !V.test(s, 'ready:' + k) && !s.flags.includes(caseId + '.res.' + k.slice(caseId.length + 1)));
 function actions(s) {
   if (s.pending) return [{n:V.node(s.pending), resume:true}];
@@ -139,7 +139,7 @@ function finish(s, caseId, r) {
     const before = JSON.stringify([s.clues, s.flags, s.spent, s.tools]);
     for (const a of fresh) play(a.n, s, careful);
     if (before === JSON.stringify([s.clues, s.flags, s.spent, s.tools])) {
-      if (waiting(s, caseId)) { rest(s); continue; }
+      if (waiting(s, caseId)) { pass(s); continue; }
       if (!careful.giveUp && V.nodes.some(n => n.id === caseId + '.lab.mech') && !s.flags.includes(caseId + '.mech.done')) { careful.giveUp = true; continue; }
       const fin = actions(s).find(a => isClosing(a.n) && a.n.case === caseId);
       if (!fin) return false;
@@ -157,7 +157,7 @@ for (let k = 1; k <= RUNS; k++) {
   // Random play wanders across every loaded case, so it gets more steps when more cases share the village.
   const steps = Math.floor(r() * 40 * Math.max(2, V.cases.length));
   for (let i = 0; i < steps; i++) {
-    if (!s.pending && r() < .08) { rest(s); continue; }
+    if (!s.pending && r() < .08) { pass(s); continue; }
     const acts = actions(s); if (!acts.length) break;
     const a = acts[Math.floor(r() * acts.length)];
     play(a.n, s, opts => opts[Math.floor(r() * opts.length)], a.resume, () => r() < .1);
