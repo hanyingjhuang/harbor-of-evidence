@@ -53,7 +53,8 @@ uniform bool uActor,uWind,uInst;uniform float uWork,uTime;
 // One copy of an instanced model: aInst holds its place (xyz) and heading (w).
 vec3 instTurn(vec3 v){float c=cos(aInst.w),s=sin(aInst.w);return vec3(v.x*c+v.z*s,v.y,-v.x*s+v.z*c);}
 vec4 position(){
- if(aMaterial>8.5&&aMaterial<9.5&&uWork<.42)return vec4(0.,-180.,0.,1.);
+ float mat=aMaterial*.05;
+ if(mat>8.5&&mat<9.5&&uWork<.42)return vec4(0.,-180.,0.,1.);
  if(uActor)return uBones[int(aBone)]*vec4(aPosition,1.);
  if(uInst)return vec4(instTurn(aPosition)+aInst.xyz,1.);
  vec3 p=aPosition;
@@ -69,7 +70,7 @@ vec4 position(){
 `;
 const vert=common+`
 varying vec3 vP,vN,vC,vLocal;varying float vM;varying vec4 vShadow;attribute vec2 aUV;varying vec2 vUV;
-void main(){vec4 p=position();vUV=aUV;vLocal=aPosition;vP=p.xyz;vN=uActor?mat3(uBones[int(aBone)])*aNormal:uInst?instTurn(aNormal):aNormal;vC=uInst&&aBone>.5?aColor*aTint:aColor;vM=aMaterial;vShadow=uLight*p;gl_Position=uVP*p;}
+void main(){vec4 p=position();vUV=aUV;vLocal=aPosition;vP=p.xyz;vN=uActor?mat3(uBones[int(aBone)])*aNormal:uInst?instTurn(aNormal):aNormal;vC=uInst&&aBone>.5?aColor*aTint:aColor;vM=aMaterial*.05;vShadow=uLight*p;gl_Position=uVP*p;}
 `;
 const shadowVert=common+`void main(){gl_Position=uVP*position();}`;
 const shadowFrag=`precision highp float;void main(){float z=gl_FragCoord.z;gl_FragColor=vec4(floor(z*255.)/255.,fract(z*255.),0.,1.);}`;
@@ -365,9 +366,9 @@ function shapeWriter(getBatch,onSolid=()=>{},onShape=null){
   }
   return {box,cone,ellipsoid,mesh};
 }
-function actorGeometry(index,player,name,caseId){
+function actorGeometry(index,player,name,caseId,detail='far'){
  const data=[],w=shapeWriter(()=>data);
- if(window.buildHarborFigure){window.buildHarborFigure(w,index,player,name,caseId);return data}
+ if(window.buildHarborFigure){window.buildHarborFigure(w,index,player,name,caseId,detail);return data}
  const outer=player?'#466878':['#8c9c80','#d8e4df','#849ba8','#a39475','#799397','#73818d'][index%6];
  const inner=player?'#dbccac':'#dbe1d4',pants=player?'#44515d':['#536662','#46576a','#525f68','#555963','#445755','#3e4b54'][index%6];
  const skin=['#c99875','#cda381','#b8876b','#d4aa8c'][index%4],hair=index===2?'#5c5750':'#38302c';
@@ -623,7 +624,14 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  function buf(data,pick=false){
    const floats=new Float32Array(data),surface=pick?pickGeometry(floats):null;
    if(softwareRenderer)return {surface,mesh:softwareRenderer.upload(floats),count:floats.length/11};
-   const id=gl.createBuffer();resources.buffers.push(id);gl.bindBuffer(gl.ARRAY_BUFFER,id);gl.bufferData(gl.ARRAY_BUFFER,floats,gl.STATIC_DRAW);return {id,surface,count:floats.length/11}
+   const id=gl.createBuffer();resources.buffers.push(id);gl.bindBuffer(gl.ARRAY_BUFFER,id);gl.bufferData(gl.ARRAY_BUFFER,packVertices(floats),gl.STATIC_DRAW);return {id,surface,count:floats.length/11}
+ }
+ function packVertices(f){
+   const n=f.length/11,ab=new ArrayBuffer(n*24),F=new Float32Array(ab),B=new Int8Array(ab),U=new Uint8Array(ab),q=v=>Math.round(Math.max(-1,Math.min(1,v))*127),c=v=>Math.round(Math.max(0,Math.min(1,v))*255);
+   for(let i=0,j=0;i<n;i++,j+=11){const o=i*24,w=o>>2;F[w]=f[j];F[w+1]=f[j+1];F[w+2]=f[j+2];
+     const l=Math.hypot(f[j+3],f[j+4],f[j+5])||1;B[o+12]=q(f[j+3]/l);B[o+13]=q(f[j+4]/l);B[o+14]=q(f[j+5]/l);
+     U[o+16]=c(f[j+6]);U[o+17]=c(f[j+7]);U[o+18]=c(f[j+8]);U[o+19]=Math.round(f[j+9]*20);U[o+20]=f[j+10]}
+   return ab;
  }
  const staticData=new Map(),rooms=[],doors=[],seats=[],climbs=[],secrets=new Map(),colliders=[],actors=stations.map((s,i)=>({...s,tempo:.90+Array.from(s.name||String(i)).reduce((a,c)=>a+c.codePointAt(0),0)%19/100,index:i,heading:s.heading||0,phase:i,gait:0,scale:s.scale||1}));
  const player={x:0,z:7.6,index:0,heading:Math.PI,phase:0,gait:0,scale:1,working:0,jump:{state:'ground',y:0,vy:0,age:0,compression:0,airPose:0,progress:0}},track={x:player.x,z:player.z,y:0};
@@ -793,12 +801,24 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  let W=1,H=1,eye=[0,3,12],cameraAt=[0,1,0],right=[1,0,0],up=[0,1,0],forward=[0,0,-1],vp=ident(),lens=Math.tan(.94/2),touch=null,pinch=null;
  const enabled=new Set();
  function useMesh(prog,m){
-   gl.bindBuffer(gl.ARRAY_BUFFER,m.id);const attrs=[['aPosition',3,0],['aNormal',3,3],['aColor',3,6],['aMaterial',1,9],['aBone',1,10]];
-   for(const [name,n,offset] of attrs){const loc=prog.a[name];if(loc===undefined)continue;gl.enableVertexAttribArray(loc);enabled.add(loc);gl.vertexAttribPointer(loc,n,gl.FLOAT,false,44,offset*4)}
+   gl.bindBuffer(gl.ARRAY_BUFFER,m.id);const attrs=[['aPosition',3,gl.FLOAT,false,0],['aNormal',3,gl.BYTE,true,12],['aColor',3,gl.UNSIGNED_BYTE,true,16],['aMaterial',1,gl.UNSIGNED_BYTE,false,19],['aBone',1,gl.UNSIGNED_BYTE,false,20]];
+   for(const [name,n,type,normalized,offset] of attrs){const loc=prog.a[name];if(loc===undefined)continue;gl.enableVertexAttribArray(loc);enabled.add(loc);gl.vertexAttribPointer(loc,n,type,normalized,24,offset)}
  }
  function resetAttributes(){for(const a of enabled)gl.disableVertexAttribArray(a);enabled.clear()}
  function sendActor(prog,m,bones,work=0){if(!m)return;gl.uniform1i(prog.u.uActor,1);gl.uniform1i(prog.u.uWind,0);gl.uniform1f(prog.u.uWork,work);gl.uniformMatrix4fv(prog.u.uBones,false,bones);useMesh(prog,m);gl.drawArrays(gl.TRIANGLES,0,m.count)}
  let actorsNow=[],playerNow=null,doorsNow=[];
+ // Near heads: full face detail for the person spoken to and anyone the camera is close to.
+ const nearMeshes=new Map();
+ function updateNearHeads(){
+   if(softwareRenderer||!window.buildHarborFigure)return;
+   // A near head takes about a tenth of a second to build, so it is built when a conversation opens
+   // (the dialog covers the pause) or when the camera is zoomed in close, and kept while it stays near.
+   const gap=i=>Math.hypot(actors[i].x-eye[0],actors[i].z-eye[2]),wanted=i=>actorsNow[i]&&(actors[i].index===speaker||gap(i)<3);
+   for(const [i,m] of nearMeshes)if(!actorsNow[i]||actors[i].index!==speaker&&gap(i)>7.5){gl.deleteBuffer(m.id);const k=resources.buffers.indexOf(m.id);if(k>=0)resources.buffers.splice(k,1);nearMeshes.delete(i)}
+   let best=-1,bd=Infinity;
+   for(let i=0;i<actors.length;i++)if(!nearMeshes.has(i)&&actors[i].type!=='item'&&wanted(i)){const d=actors[i].index===speaker?-1:gap(i);if(d<bd){bd=d;best=i}}
+   if(best>=0&&nearMeshes.size<4)nearMeshes.set(best,buf(actorGeometry(actors[best].index,false,actors[best].name,caseId,'near')));
+ }
  function renderMeshes(prog,room,shadowPass,planes=null){
    gl.uniform1i(prog.u.uActor,0);gl.uniform1f(prog.u.uWork,0);
    for(const m of meshes){if(m.type==='glass'||m.roof&&m.roof===room||m.objectId>=0&&actors[m.objectId]?.hidden||planes&&!boxInView(planes,m.box))continue;gl.uniform1i(prog.u.uWind,m.wind?1:0);useMesh(prog,m);gl.drawArrays(gl.TRIANGLES,0,m.count)}
@@ -815,7 +835,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
        if(lt!==undefined){gl.enableVertexAttribArray(lt);enabled.add(lt);gl.vertexAttribPointer(lt,3,gl.FLOAT,false,28,16);instancing.vertexAttribDivisorANGLE(lt,1)}
        instancing.drawArraysInstancedANGLE(gl.TRIANGLES,0,m.count,g.n)}
      for(const l of [li,lt])if(l!==undefined){instancing.vertexAttribDivisorANGLE(l,0);gl.disableVertexAttribArray(l);enabled.delete(l)}gl.uniform1i(prog.u.uInst,0)}
-   for(let i=0;i<actors.length;i++)if(actorsNow[i])sendActor(prog,actorMeshes[i],actorsNow[i],propAmount(actors[i]));
+   for(let i=0;i<actors.length;i++)if(actorsNow[i])sendActor(prog,!shadowPass&&nearMeshes.get(i)||actorMeshes[i],actorsNow[i],propAmount(actors[i]));
    for(const animal of animalsNow)sendActor(prog,animal.geometry,animal.bones);
    for(const v of trafficNow)sendActor(prog,v.mesh,v.bones);
    if(shadowPass||showSelf)sendActor(prog,playerMesh,playerNow,propAmount(player));
@@ -1433,7 +1453,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    window.questAudio?.frame({x:player.x,z:player.z,yaw,room:room||null,
      surface:pose?.climb?'metal':room?'tile':player.jump.y>.8?'wood':undefined,
      speed:paused()?0:travelSpeed,grounded:!paused()&&!pose&&player.jump.state==='ground',dt});
-   updateCamera(dt,room);playerNow=figureBones(player);actorsNow=actors.map(a=>a.type==='item'||a.hidden||Math.hypot(a.x-eye[0],a.z-eye[2])>95?null:figureBones(a));
+   updateCamera(dt,room);playerNow=figureBones(player);actorsNow=actors.map(a=>a.type==='item'||a.hidden||Math.hypot(a.x-eye[0],a.z-eye[2])>95?null:figureBones(a));updateNearHeads();
    doorsNow=doors.map(d=>{const b=new Float32Array(15*16),base=trs(d.x,0,d.z,0,d.heading);b.set(base,0);
      for(let i=0;i<2;i++)b.set(mul(base,trs((i?1:-1)*d.width*.50*d.open,0,0)),(i+1)*16);return b});
    animalsNow=wildlife?wildlife(time,player,room,(x,z,r=.14)=>nav.blocked(x,z,r,.3)||x<bounds.x0||x>bounds.x1||z<bounds.z0||z>bounds.z1):[];if(!paused())drive(dt);

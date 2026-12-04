@@ -505,15 +505,24 @@
     const rings = [], nz = lite ? 24 : 70, m = lite ? 16 : 40;
     for (let i = 0; i <= nz; i++) {
       const z = -2.32 + 4.64 * i / nz, y0 = bottom(z), y1 = top(z), ring = superRing(0, (y0 + y1) / 2, halfW(z), (y1 - y0) / 2, z, m, 7);
-      for (const p of ring) for (const wz of WZ) {
-        const dz = z - wz, archY = .33 + Math.sqrt(Math.max(0, .43 * .43 - dz * dz));
-        if (Math.abs(dz) < .43 && p[1] < archY && Math.abs(p[0]) > .66) p[0] = Math.sign(p[0]) * .66;
+      // Wheel arches: side points under the arch move in to the well wall, and the two points that
+      // straddle the arch's edge meet at its height, so the edge is a clean step rather than a slope.
+      for (const wz of WZ) {
+        const dz = z - wz;
+        if (Math.abs(dz) >= .43) continue;
+        const archY = .33 + Math.sqrt(.43 * .43 - dz * dz);
+        for (const sg of [-1, 1]) {
+          const side = ring.map((p, j) => j).filter(j => sg * ring[j][0] > .66), inside = side.filter(j => ring[j][1] < archY), outside = side.filter(j => ring[j][1] >= archY);
+          for (const j of inside) ring[j][0] = sg * .66;
+          if (inside.length && outside.length) {
+            const a = inside.reduce((u, j) => ring[j][1] > ring[u][1] ? j : u), b = outside.reduce((u, j) => ring[j][1] < ring[u][1] ? j : u);
+            ring[a][1] = archY; ring[b][1] = archY;
+          }
+        }
       }
       rings.push(ring);
     }
-    K.put(loft(rings, p => p[1] < .24 ? '#2a2b2c' : TINT), null, 'metal');
-    // Wheel-well liners: dark arched bands under each cut-out.
-    for (const wz of WZ) for (const s of [-1, 1]) K.put(torus(.43, .12, s_(24), 4, {sx: .12, sy: 1, a0: 0, a1: Math.PI}), LINER, 'fabric', {at: [s * .76, .33, wz], m: ry(Math.PI / 2)});
+    K.put(loft(rings, p => Math.abs(Math.abs(p[0]) - .66) < .002 && p[1] < .82 && Math.min(Math.abs(p[2] - WZ[0]), Math.abs(p[2] - WZ[1])) < .44 ? LINER : p[1] < .24 ? '#2a2b2c' : TINT), null, 'metal');
     // Cabin: the glass is painted where windows are, leaving pillars and roof in the body color.
     const roofY = z => ramp([[-1.58, .96], [-1.32, 1.15], [-1.0, 1.36], [-.75, 1.43], [.25, 1.44], [.45, 1.38], [.75, 1.18], [1.02, .95]], z);
     const crings = [], cz = lite ? 14 : 48, cm = lite ? 16 : 44;
