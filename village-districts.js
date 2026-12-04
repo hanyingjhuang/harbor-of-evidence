@@ -66,14 +66,23 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
   // Street furniture along a frontage: scooters in the arcades, plants, a bicycle or two.
   function frontLife(h) {
     const {x0, x1, zf, arcade, sgn} = h, w = x1 - x0;
+    // Washing hung out on the roof deck.
+    if (rnd() < .4) HP.place(api, 'laundryRack', h.cx + (rnd() - .5) * (w - 3.2), h.cz + sgn * 2.6, 0, {y: h.top + .02, v: Math.floor(rnd() * 3), noFoot: true});
     if (arcade) {
       const z = zf - sgn * arcade * .55, n = Math.floor(rnd() * 4);
       for (let k = 0; k < n; k++) HP.place(api, 'scooter', x0 + 1.2 + k * .85, z, sgn > 0 ? 0 : Math.PI, {color: pick(['#8f1f24', '#d8d4c8', '#2d4a68', '#3f8a5a', '#e8e2cf', '#1f1f1f', '#b8b49a'])});
-      if (rnd() < .5) HP.place(api, 'pot', x1 - .6, zf - sgn * .5, rnd() * TAU, {color: pick(['#9a5a3e', '#6f7b7a', '#b9a58a'])});
+      for (let k = 0, n = 1 + Math.floor(rnd() * 2); k < n; k++) HP.place(api, 'pot', x1 - .6 - k * .62, zf - sgn * .5, rnd() * TAU, {s: .8 + rnd() * .5, color: pick(['#9a5a3e', '#6f7b7a', '#b9a58a'])});
+      // Against the shop front: goods stacked by the door, or a table with stools where food is sold.
+      const zi = zf - sgn * (arcade - .45);
+      if (rnd() < .5) for (let k = 0, n = 3 + Math.floor(rnd() * 4); k < n; k++) HP.place(api, rnd() < .5 ? 'crate' : 'foam', x1 - 2.3 + (k % 3) * .72, zi, 0, {y: Math.floor(k / 3) * .32, color: pick(['#3f78a8', '#c24b3a', '#e0b23b', '#3f8a5a'])});
+      else if (rnd() < .6) { HP.place(api, 'foldTable', x1 - 1.6, zi + sgn * .1, 0, {w: 1.1, d: .65, h: .74, color: '#e9e4d6', legs: '#6f6a60'}); for (const dx of [-.5, .5]) HP.place(api, 'stool', x1 - 1.6 + dx, zi + sgn * .75, rnd() * TAU, {color: pick(['#c23d2f', '#2f6ab0'])}); }
+      if (w >= 7.5 && rnd() < .3) HP.place(api, 'bicycle', x0 + w * .5 + .3, zf - sgn * arcade * .55, 0, {color: pick(['#2f6ab0', '#c23d2f', '#3f8a5a', '#2a2d2e', '#d8d4c8'])});
     } else {
       if (rnd() < .45) HP.place(api, 'scooter', x0 + w * .7, zf + sgn * .9, sgn > 0 ? Math.PI / 2 : -Math.PI / 2, {color: pick(['#8f1f24', '#d8d4c8', '#2d4a68', '#3f8a5a'])});
-      if (rnd() < .5) for (let k = 0; k < 1 + Math.floor(rnd() * 3); k++) HP.place(api, 'pot', x0 + .5 + k * .55, zf + sgn * .4, rnd() * TAU, {s: .8 + rnd() * .4, color: pick(['#9a5a3e', '#6f7b7a', '#b9a58a'])});
-      if (rnd() < .15) HP.place(api, 'bicycle', x0 + w * .35, zf + sgn * .7, Math.PI / 2, {color: pick(['#2f6ab0', '#c23d2f', '#3f8a5a', '#2a2d2e'])});
+      if (rnd() < .75) for (let k = 0; k < 1 + Math.floor(rnd() * 3); k++) HP.place(api, 'pot', x0 + .5 + k * .55, zf + sgn * .4, rnd() * TAU, {s: .8 + rnd() * .4, color: pick(['#9a5a3e', '#6f7b7a', '#b9a58a'])});
+      if (rnd() < .25) HP.place(api, 'bicycle', x0 + w * .35, zf + sgn * .7, Math.PI / 2, {color: pick(['#2f6ab0', '#c23d2f', '#3f8a5a', '#2a2d2e'])});
+      if (rnd() < .2) HP.place(api, 'pot', x1 - .55, zf + sgn * .5, 0, {s: 1.7, color: pick(['#6f4a32', '#5a5a52'])});
+      else if (rnd() < .12) HP.place(api, 'bins', x0 + w * .45, zf + sgn * .55, sgn > 0 ? 0 : Math.PI, {color: pick(['#2f6ab0', '#2f8a4a'])});
     }
   }
 
@@ -413,6 +422,10 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
     { const [x, z] = at(13, 6); model('farmShed', farmShed); api.instance?.('farmShed', x, 0, z, heading); api.block(x, z, 3.8, 3.2, heading, 2.6); }
     { const [x, z] = at(13, 9.6); HP.place(api, 'powerTiller', x, z, heading + Math.PI / 2 + (rnd() - .5) * .4, {color: pick(['#c8462a', '#2f7a4a', '#d89a2a', '#2f5f9a'])}); }
     { const [x, z] = at(-14, 9); HP.place(api, 'strawStack', x, z, rnd() * TAU); }
+    for (let k = 0; k < 5; k++) { const [x, z] = at(1.2 + k * .62, .7); HP.place(api, 'pot', x, z, rnd() * TAU, {s: .8 + rnd() * .5, color: pick(['#9a5a3e', '#6f7b7a', '#b9a58a'])}); }
+    for (let k = 0; k < 4; k++) { const [x, z] = at(15.6, 5 + (k % 2) * .7); HP.place(api, rnd() < .5 ? 'crate' : 'foam', x, z, heading, {y: Math.floor(k / 2) * .32, color: pick(['#3f78a8', '#c24b3a', '#e0b23b'])}); }
+    { const [x, z] = at(10.6, 10.8); HP.place(api, 'handcart', x, z, heading + rnd(), {color: pick(['#4f6f8a', '#3f8a5a'])}); }
+    if (rnd() < .6) { const [x, z] = at(-4.2, 10.6); HP.place(api, 'scooter', x, z, heading + Math.PI / 2, {color: pick(['#d8d4c8', '#2d4a68', '#8f1f24'])}); }
     for (const dx of [-8, -3, 3, 8]) { const [x, z] = at(dx, -9); tree('bamboo', x, z); }
     { const [x, z] = at(12, 2); tree(rnd() < .5 ? 'broad' : 'betel', x, z); }
     return at;
@@ -426,8 +439,8 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
       for (const [a, b, c, d] of [[x - .6, x + cw + .6, z - .6, z], [x - .6, x + cw + .6, z + cd, z + cd + .6], [x - .6, x, z, z + cd], [x + cw, x + cw + .6, z, z + cd]]) slab(a, b, 0, .1, c, d, '#93875f', look('ground'));
       api.nogo?.(x + .1, x + cw - .1, z + .1, z + cd - .1);
       const r = rnd();
-      if (r < .16) HP.place(api, 'scarecrow', x + 2 + rnd() * (cw - 4), z + 2 + rnd() * (cd - 4), (rnd() - .5) * 1.4, {color: pick(['#3f6fa0', '#b33a2e', '#e9e6dc', '#4f8a5a', '#8a6a4a'])});
-      else if (r < .26) HP.place(api, 'irrigationGate', x + 1.2, z + .3, 0, {noFoot: true});
+      if (r < .22) HP.place(api, 'scarecrow', x + 2 + rnd() * (cw - 4), z + 2 + rnd() * (cd - 4), (rnd() - .5) * 1.4, {color: pick(['#3f6fa0', '#b33a2e', '#e9e6dc', '#4f8a5a', '#8a6a4a'])});
+      else if (r < .38) HP.place(api, 'irrigationGate', x + 1.2, z + .3, 0, {noFoot: true});
     }
   }
   // Fish ponds (魚塭) with a paddlewheel aerator each.
@@ -521,7 +534,8 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
       for (const h of houseRow(a + .3, b - .3, R3[0] - 2, 's', {arcade: 2.6, signRate: .75, signs: seaSigns.splice(0, 7)})) frontLife(h);
       for (const h of houseRow(a + .3, b - .3, R3[1] + 2, 'n', {signRate: .75, signs: seaSigns.splice(0, 7)})) {
         frontLife(h);
-        if (rnd() < .5) { const x = h.cx + (rnd() - .5) * 2; HP.place(api, 'foldTable', x, R3[1] + 1, 0, {w: 1.2, d: .7, h: .74, color: '#e9e4d6', legs: '#6f6a60'}); for (const dx of [-.45, .45]) HP.place(api, 'stool', x + dx, R3[1] + 1.6, rnd() * TAU, {color: '#c23d2f'}); }
+        const tables = rnd() < .8 ? (h.x1 - h.x0 >= 8.5 ? 2 : 1) : 0;
+        for (let t = 0; t < tables; t++) { const x = (tables === 2 ? h.x0 + 2.2 + t * 3.6 : h.cx + (rnd() - .5) * 2); HP.place(api, 'foldTable', x, R3[1] + 1, 0, {w: 1.2, d: .7, h: .74, color: '#e9e4d6', legs: '#6f6a60'}); for (const dx of [-.45, .45]) HP.place(api, 'stool', x + dx, R3[1] + 1.6, rnd() * TAU, {color: pick(['#c23d2f', '#2f6ab0'])}); }
       }
       for (let x = a + 6; x < b - 4; x += 24) K.streetLamp(x, R3[1] + 1.6, 1);
     }
@@ -534,7 +548,7 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
 
   // ---------- North-west: farm hamlets among paddies ----------
   {
-    const homes = [[-290, -100], [-170, -110], [-290, -185], [-180, -196]];
+    const homes = [[-290, -100], [-170, -110], [-290, -185], [-180, -196], [-320, -215], [-225, -100], [-225, -195], [-320, -130], [-265, -130]];
     for (const [x, z] of homes) sanheyuan(x, z, 0);
     const avoid = homes.map(([x, z]) => [x - 14, x + 14, z - 12, z + 18]);
     for (const [x0, x1, z0, z1] of [[-334, -252, -138, -112], [-240, -210, -138, -66], [-196, -150, -138, -124], [-334, -252, -228, -156], [-240, -210, -228, -156], [-196, -150, -228, -156], [-334, -302, -104, -66], [-270, -252, -110, -66]])
@@ -554,7 +568,7 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
     // Wind turbines on the beach; the waterline is kept by a barrier.
     for (const x of [182, 228, 302]) { HP.place(api, 'windTurbine', x, 40, Math.PI, {y: -.75, noFoot: true}); api.block(x, 40, 4.6, 4.6, 0, 3); }
     api.block(241.9, 44.6, 200.4, .8, 0, 1.2);
-    const homes = [[230, -100], [305, -96], [228, -195], [306, -190], [170, -62]];
+    const homes = [[230, -100], [305, -96], [228, -195], [306, -190], [170, -62], [165, -115], [250, -60], [305, -128], [165, -212], [318, -22], [160, -20]];
     for (const [x, z] of homes) sanheyuan(x, z, 0);
     const avoid = [...homes.map(([x, z]) => [x - 14, x + 14, z - 12, z + 18]), [194, 202, -240, 30], [274, 282, -240, 30], [140, 340, -153, -139], [140, 340, -42, -36]];
     fields(150, 330, -228, -44, avoid);
@@ -593,6 +607,7 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
       HP.place(api, 'busStop', x, z, h, {color: '#2f6a8a'});
       const c = Math.cos(h), sn = Math.sin(h), lx = 1.75, lz = .62;
       api.label?.({x: x + lx * c + lz * sn, y: 2.45, z: z - lx * sn + lz * c, ry: h, w: .56, h: .3, lines: [name, 'BUS STOP'], bg: '#2f6a8a', fg: '#ffffff'});
+      for (let k = 0; k < 3; k++) { const bx = -2.3 - k * .72, bz = .3; HP.place(api, 'bicycle', x + bx * c + bz * sn, z - bx * sn + bz * c, h, {color: pick(['#2f5f8a', '#b33a2e', '#3f8a5a', '#d8d4c8', '#2b2d2c'])}); }
     };
     stop(-285, -153.3, 0, '中正路西'); stop(230, -153.3, 0, '中正路東'); stop(-215, -138.7, Math.PI, '漁港路口');
     stop(-280, -63.6, 0, '漁村'); stop(238, 11.6, Math.PI, '海岸'); stop(-170, -153.3, 0, '三合院');
@@ -619,5 +634,79 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
     HP.place(api, 'handcart', 236.5, -8, .4, {color: '#3f8a5a'});
     for (let k = 0; k < 5; k++) HP.place(api, 'crate', 238.2 + (k % 3) * .66, -9.6, 0, {y: Math.floor(k / 3) * .3, color: '#c9b98a'});
     for (let k = 0; k < 8; k++) HP.place(api, 'bicycle', -66 + k * .72, -200.2, 0, {color: pick(['#2f5f8a', '#b33a2e', '#3f8a5a', '#d8d4c8', '#2b2d2c'])});
+  }
+
+  // ---------- Back lanes, side-street parking, the quay's working clutter ----------
+  {
+    // Behind the houses: scooters, bicycles, laundry, water jars, bins and stacked crates against the
+    // back walls, leaving the middle of the lane clear.
+    const backLane = (xa, xb, zA, zB, skip = () => false) => {
+      for (const [zw, side] of [[zA, 1], [zB, -1]]) for (let x = xa + 1.5; x < xb - 1.5; x += 2.4) {
+        if (skip(x) || rnd() > .62) continue;
+        const z = zw + side * .7, r = rnd();
+        if (r < .26) HP.place(api, 'scooter', x, z, Math.PI / 2, {color: pick(['#8f1f24', '#d8d4c8', '#2d4a68', '#3f8a5a', '#1f1f1f'])});
+        else if (r < .42) { for (let k = 0; k < 2 + Math.floor(rnd() * 2); k++) HP.place(api, 'pot', x - .5 + k * .5, zw + side * .35, rnd() * TAU, {s: .9 + rnd() * .5, color: pick(['#9a5a3e', '#6f7b7a', '#b9a58a'])}); }
+        else if (r < .54) HP.place(api, 'pot', x, zw + side * .5, 0, {s: 1.8, color: pick(['#6f4a32', '#5a5a52'])});
+        else if (r < .66) { HP.place(api, 'laundryRack', x, zw + side * .55, 0, {v: Math.floor(rnd() * 3)}); x += 1.2; }
+        else if (r < .76) HP.place(api, 'bins', x, zw + side * .5, side > 0 ? 0 : Math.PI, {color: pick(['#2f6ab0', '#2f8a4a'])});
+        else if (r < .88) HP.place(api, 'bicycle', x, z, Math.PI / 2, {color: pick(['#2f6ab0', '#c23d2f', '#3f8a5a', '#2a2d2e'])});
+        else for (let k = 0; k < 4; k++) HP.place(api, rnd() < .5 ? 'crate' : 'foam', x - .35 + (k % 2) * .7, zw + side * .4, 0, {y: Math.floor(k / 2) * .32, color: pick(['#3f78a8', '#c24b3a', '#e0b23b'])});
+      }
+    };
+    for (const [a, b] of SEGS) backLane(a, b, R1[1] + 2 + 13, R0[0] - 2 - 13);
+    backLane(-320, -150, -23, -41, x => Math.abs(x + 203) < 5);
+
+    // Cars parked along the frontage road, the back street, the fishing-village road and the coast road.
+    const PAINT = ['#d9d6cc', '#2f5f9e', '#8a1f24', '#3b3d3f', '#c9c3b2', '#1f3f2f', '#e8e2cf', '#6f7478'];
+    const clearOfRoads = x => (x < -104 || x > -84) && NS.every(([a, b]) => x < a - 4 || x > b + 4);
+    for (let x = -128; x < 136; x += 8 + rnd() * 10) if (clearOfRoads(x)) K.car(x, R0[1] - 1.2, Math.PI / 2, pick(PAINT));
+    for (let x = -128; x < 136; x += 8 + rnd() * 12) if (clearOfRoads(x) && rnd() < .7) K.car(x, R2[1] - 1.2, Math.PI / 2, pick(PAINT));
+    for (let x = -320; x < -152; x += 14 + rnd() * 16) if (Math.abs(x + 244) > 6 && Math.abs(x + 280) > 5) K.car(x, -57.2, -Math.PI / 2, pick(PAINT));
+    for (let x = 156; x < 324; x += 18 + rnd() * 20) if (Math.abs(x - 198) > 6 && Math.abs(x - 278) > 6 && Math.abs(x - 238) > 5) K.car(x, 8.8, -Math.PI / 2, pick(PAINT));
+
+    // The quay: more stacks of fish boxes and crates at the back of the apron, and rope by the bollards.
+    for (let x = -320; x < -150; x += 9) {
+      if (Math.abs(x + 243) < 22 || Math.abs(x + 176) < 8 || Math.abs(x + 203) < 5 || x < -287 || rnd() < .3) continue;
+      for (let k = 0, n = 4 + Math.floor(rnd() * 5); k < n; k++) HP.place(api, rnd() < .6 ? 'foam' : 'crate', x + (k % 3) * .72, 16.4 + Math.floor(k / 6) * .5, 0, {y: (Math.floor(k / 3) % 2) * .32, color: pick(['#3f78a8', '#c24b3a', '#e0b23b', '#3f8a5a'])});
+    }
+    for (let x = -320; x < -150; x += 6) if (Math.abs(x + 240) > 6 && rnd() < .35) HP.place(api, 'ropeCoil', x + .9, 28.9, rnd() * TAU, {color: pick(['#2f6a6a', '#2f5f8a', '#d96a2a', '#e9e2c8'])});
+
+    // The coast path: more benches and bins between the trees.
+    for (let x = 170; x < 330; x += 40) { HP.place(api, 'bench', x + 10, 21.2, Math.PI); if (rnd() < .5) HP.place(api, 'bins', x + 12.4, 21.5, Math.PI, {color: '#2f8a4a'}); }
+  }
+
+  // ---------- Scooter bays, market produce, vending machines, more lamps and bicycles ----------
+  {
+    const SC = ['#8f1f24', '#d8d4c8', '#2d4a68', '#3f8a5a', '#e8e2cf', '#1f1f1f', '#b8b49a', '#c9a23a', '#6f7478'];
+    // A marked bay of scooters nosed in to the curb, the way they park along every town street.
+    const bay = (x, zc, side, n) => {
+      slab(x - .45, x + n * .82 - .35, .021, .025, zc - .02, zc + .02, '#e6e2d6', look('ground'));
+      for (let k = 0; k < n; k++) if (rnd() < .82) HP.place(api, 'scooter', x + k * .82 + (rnd() - .5) * .1, zc + side * .85, side > 0 ? 0 : Math.PI, {color: pick(SC)});
+    };
+    const clear = x => (x < -106 || x > -82) && NS.every(([a, b]) => x + 9 < a - 2 || x > b + 2);
+    for (let x = -130; x < 128; x += 26) if (clear(x)) bay(x, R1[0] + .05, 1, 10);
+    for (let x = -130; x < 128; x += 24) if (clear(x)) bay(x, R2[0] + .05, 1, 9);
+    for (let x = -130; x < 128; x += 28) if (clear(x)) bay(x, R0[0] + .05, 1, 8);
+    for (let x = -316; x < -158; x += 22) if (Math.abs(x + 203) > 12) { bay(x, -7.95, 1, 9); bay(x + 9, -2.05, -1, 8); }
+    for (let x = -318; x < -160; x += 30) if (Math.abs(x + 244) > 12 && Math.abs(x + 280) > 10) bay(x, -55.95, -1, 8);
+    // Bays along the north-south roads through the bank, scooters nosed in to the west curb.
+    for (const [a] of NS) for (const z of [-180, -168, -134, -122]) for (let k = 0; k < 8; k++) if (rnd() < .82) HP.place(api, 'scooter', a + .85, z + k * .82, -Math.PI / 2, {color: pick(SC)});
+    // The park: benches along the paths and bins at the gates.
+    for (const [x, z, h] of [[-8.5, -158.2, 0], [3.5, -158.2, 0], [-8.5, -186.2, Math.PI], [3.5, -186.2, Math.PI], [-12.6, -170.8, Math.PI / 2], [8.2, -176, -Math.PI / 2]]) HP.place(api, 'bench', x, z, h);
+    for (const [x, z] of [[-14.8, -153.6], [-14.8, -187], [10.8, -187]]) HP.place(api, 'bins', x, z, 0, {color: '#2f8a4a'});
+    // Bicycles in front of the market hall and potted plants along the park's middle path.
+    for (let k = 0; k < 12; k++) HP.place(api, 'bicycle', -56 + k * .72, -154.2, 0, {color: pick(['#2f5f8a', '#b33a2e', '#3f8a5a', '#d8d4c8', '#2b2d2c'])});
+    for (let k = 0; k < 12; k++) HP.place(api, 'pot', -4 + (k % 2) * 3, -158 - Math.floor(k / 2) * 4.6, rnd() * TAU, {s: 1.1 + rnd() * .4, color: pick(['#9a5a3e', '#6f7b7a', '#b9a58a'])});
+    // Produce on the market stalls.
+    for (let r = 0; r < 4; r++) for (let x = -55; x < -28; x += 4) if (rnd() < .8) for (let k = 0; k < 3; k++) HP.place(api, 'crate', x - .75 + k * .75, -182 + r * 6.6, 0, {y: .8, color: pick(['#3f78a8', '#c24b3a', '#3f8a5a', '#e0b23b']), noFoot: true});
+    // Vending machines outside shops, the station and the school.
+    const vm = (x, z, h) => HP.place(api, 'vendingMachine', x, z, h, {color: pick(['#c7342b', '#2f6ab0', '#e9e6dc', '#2f8a4a'])});
+    for (const [x, z, h] of [[-79.6, -153.2, 0], [-62.6, -153.2, 0], [-26.4, -152.6, 0], [26.6, -152.6, 0], [-48.6, -198.6, 0], [130.2, -152.6, 0], [-262.8, 15, 0], [-222.6, 15, 0], [-186.6, -11.2, Math.PI], [-232.2, -11.2, Math.PI], [-298.4, -11.2, Math.PI], [236.4, -5, 0]]) vm(x, z, h);
+    // Street lamps along the back street, the frontage road, the fishing-village road and the coast road.
+    for (let x = -120; x < 136; x += 24) if (clear(x - 4)) { K.streetLamp(x, R2[0] - 1.6, 1); K.streetLamp(x + 12, R0[1] + .4, -1); }
+    for (let x = -312; x < -152; x += 26) if (Math.abs(x + 244) > 6 && Math.abs(x + 280) > 6) K.streetLamp(x, -63.6 + 7.9, -1);
+    for (let x = 160; x < 326; x += 26) if (Math.abs(x - 198) > 6 && Math.abs(x - 278) > 6) K.streetLamp(x, 11.2, -1);
+    // Bicycles in rows inside the school gate.
+    for (let r = 0; r < 3; r++) for (let k = 0; k < 12; k++) if (rnd() < .85) HP.place(api, 'bicycle', -48 + k * .72, -200.2 - r * 2.1, 0, {color: pick(['#2f5f8a', '#b33a2e', '#3f8a5a', '#d8d4c8', '#2b2d2c'])});
   }
 };

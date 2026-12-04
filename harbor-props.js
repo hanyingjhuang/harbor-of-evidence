@@ -960,6 +960,29 @@
     K.put(rbox(.34, .5, .025, .01, 1), '#f2efe4', 'metal', {at: [1.75, 1.6, .6]});
   }};
 
+  // A drinks vending machine: a body in the copy's color, a lit window with three shelves of cans
+  // and bottles, a selection button under each, a coin panel and a pick-up flap.
+  models.vendingMachine = {color: '#c7342b', foot: [1.0, .75, 1.85], block: true, build(K, lite) {
+    const s_ = lod(lite), DRINK = ['#e9e6dc', '#2f6ab0', '#d9862a', '#3f8a5a', '#c7342b', '#f2d36b', '#7a4a8a', '#2b2d2c'];
+    K.put(rbox(.98, 1.82, .72, .03, lite ? 1 : 3), TINT, 'prop', {at: [0, .91, 0]});
+    K.put(rbox(.68, .98, .02, .01, 1), '#f4f6f2', 'lamp', {at: [-.1, 1.2, .361]});
+    for (let r = 0; r < 3; r++) {
+      const y = .86 + r * .32;
+      K.put(rbox(.66, .015, .03, .005, 1), '#9aa0a0', 'metal', {at: [-.1, y - .02, .37]});
+      for (let k = 0; k < 8; k++) {
+        const x = -.4 + k * .086, col = DRINK[(k * 3 + r * 5) % DRINK.length];
+        if (lite) K.put(rbox(.06, .18, .02, .01, 1), col, 'prop', {at: [x, y + .09, .372]});
+        else { K.put(lathe([[0, 0], [.028, 0], [.03, .02], [.03, .14], [.016, .19], [.012, .21], [0, .21]], 8), col, 'prop', {at: [x, y, .345]}); K.put(rbox(.04, .018, .012, .004, 1), '#f2d36b', 'lamp', {at: [x, y - .06, .372]}); }
+      }
+    }
+    K.put(rbox(.2, .6, .02, .01, 1), '#2b2d2c', 'metal', {at: [.36, 1.2, .361]});
+    K.put(rbox(.06, .1, .012, .004, 1), '#c9ccce', 'metal', {at: [.36, 1.36, .372]});
+    K.put(rbox(.12, .05, .012, .004, 1), '#3fbf6a', 'lamp', {at: [.36, 1.2, .372]});
+    K.put(rbox(.7, .18, .03, .01, 1), '#2b2d2c', 'metal', {at: [-.05, .3, .37]});
+    K.put(rbox(.98, .18, .74, .02, 1), '#f2efe4', 'prop', {at: [0, 1.85, 0]});
+    K.put(rbox(.98, .06, .74, .01, 1), '#5a5c5b', 'metal', {at: [0, .03, 0]});
+  }};
+
   // ---------- Placing ----------
 
   // Draw model `name` at (x, z) facing heading. o.color tints it; o.w/d/h/r size it; o.y lifts it.
@@ -967,6 +990,10 @@
   function place(api, name, x, z, heading = 0, o = {}) {
     const m = models[name];
     if (!m) throw Error('Unknown model ' + name);
+    // Sizes are rounded so that copies of nearly the same size share one stored model.
+    o = {...o};
+    if (o.s !== undefined) o.s = Math.round(o.s * 10) / 10;
+    for (const k of ['w', 'd', 'h', 'r']) if (o[k] !== undefined) o[k] = Math.round(o[k] * 20) / 20;
     const size = ['w', 'd', 'h', 'r', 's', 'legs', 'taxi', 'lamps', 't', 'v'].filter(k => o[k] !== undefined).map(k => k + o[k]).join(','), key = name + (size ? ':' + size : '');
     const color = o.color || m.color, lean = name === 'bicycle' ? rz(.07) : null;
     const inside = api.capturing?.();
