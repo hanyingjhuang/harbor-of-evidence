@@ -814,7 +814,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
        if(li!==undefined){gl.enableVertexAttribArray(li);enabled.add(li);gl.vertexAttribPointer(li,4,gl.FLOAT,false,28,0);instancing.vertexAttribDivisorANGLE(li,1)}
        if(lt!==undefined){gl.enableVertexAttribArray(lt);enabled.add(lt);gl.vertexAttribPointer(lt,3,gl.FLOAT,false,28,16);instancing.vertexAttribDivisorANGLE(lt,1)}
        instancing.drawArraysInstancedANGLE(gl.TRIANGLES,0,m.count,g.n)}
-     for(const l of [li,lt])if(l!==undefined)instancing.vertexAttribDivisorANGLE(l,0);gl.uniform1i(prog.u.uInst,0)}
+     for(const l of [li,lt])if(l!==undefined){instancing.vertexAttribDivisorANGLE(l,0);gl.disableVertexAttribArray(l);enabled.delete(l)}gl.uniform1i(prog.u.uInst,0)}
    for(let i=0;i<actors.length;i++)if(actorsNow[i])sendActor(prog,actorMeshes[i],actorsNow[i],propAmount(actors[i]));
    for(const animal of animalsNow)sendActor(prog,animal.geometry,animal.bones);
    for(const v of trafficNow)sendActor(prog,v.mesh,v.bones);
