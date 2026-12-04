@@ -817,10 +817,11 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  // Near heads: full face detail for the person spoken to and anyone the camera is close to.
  const nearMeshes=new Map();
  function updateNearHeads(){
-   if(softwareRenderer||!window.buildHarborFigure)return;
+   // A GPU emulated in software cannot afford the fine head, so it keeps the light one.
+   if(softwareRenderer||softwareGPU||!window.buildHarborFigure)return;
    // A near head takes about a quarter of a second to build, so it is built when a conversation opens
    // (the dialog covers the pause) or when the camera comes within arm's reach, and kept while it stays near.
-   const gap=i=>Math.hypot(actors[i].x-eye[0],actors[i].z-eye[2]),wanted=i=>actorsNow[i]&&(actors[i].index===speaker||gap(i)<1.8);
+   const gap=i=>Math.hypot(actors[i].x-eye[0],actors[i].z-eye[2]),wanted=i=>actorsNow[i]&&(actors[i].index===speaker||gap(i)<2.4);
    for(const [i,m] of nearMeshes)if(!actorsNow[i]||actors[i].index!==speaker&&gap(i)>7.5){gl.deleteBuffer(m.id);const k=resources.buffers.indexOf(m.id);if(k>=0)resources.buffers.splice(k,1);nearMeshes.delete(i)}
    let best=-1,bd=Infinity;
    for(let i=0;i<actors.length;i++)if(!nearMeshes.has(i)&&actors[i].type!=='item'&&wanted(i)){const d=actors[i].index===speaker?-1:gap(i);if(d<bd){bd=d;best=i}}

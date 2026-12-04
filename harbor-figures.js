@@ -332,7 +332,7 @@ window.buildHarborFigure = function buildHarborFigure(w,index,player,name,caseId
   // behind the hair.
   if(fine){for(let y=head[0][0];y<.2875;y+=y<.068?.0022:y<.218?.0006:.0032)rowsY.push(y);rowsY.push(.2875)}
   else for(let r=0;r<=46;r++)rowsY.push(head[0][0]+(.2875-head[0][0])*r/46);
-  const Ny=rowsY.length-1,Na=fine?300:60,crowd=fine?.64:.42,hLap=fine?.0016:.0026;
+  const Ny=rowsY.length-1,Na=fine?376:60,crowd=fine?.64:.42,hLap=fine?.0016:.0026;
   const angleAt=k=>{const v=2*k/Na-1;return Math.PI*v-crowd*Math.sin(Math.PI*v)};
   const base=shade(skin,1),beardAmount=frame>0?(.35+.45*age)*(.45+variant(26,4)*.2):0;
   const spotSeed=key%997;
