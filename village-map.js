@@ -62,7 +62,7 @@ spot('temple.altar',2,-24.4,N);spot('temple.keeper',6.4,-19.5,E,{seat:true});spo
 spot('cai.yard',-47,-20,N);spot('cai.chickens',-50.5,-23.5,W);spot('cai.bench',-44.2,-27.2,S,{seat:true});spot('cai.hall',-47,-32.3,S);
 spot('cai.table',-45.4,-33.2,S);spot('cai.chair',-48.8,-31.9,E,{seat:true});spot('cai.desk',-51.2,-32.8,N);
 // Photo studio.
-spot('photo.counter',-54.8,17.6,N);spot('photo.desk',-56.6,19.3,N);spot('photo.wall',-51.6,15.6,E);
+spot('photo.counter',-54.8,17.6,N);spot('photo.desk',-56.6,19.3,N);spot('photo.wall',-51.2,15.6,E);
 // Sundry store.
 spot('sundry.counter',-35,15.2,W);spot('sundry.shelf',-40.4,17.6,N);spot('sundry.front',-38,11.4,N);spot('sundry.stool',-35.8,11.6,W,{seat:true});
 // Pharmacy.
@@ -85,7 +85,7 @@ spot('brew.vat',29,-28.6,N);spot('brew.bench',32.7,-26.5,E);spot('brew.door',31,
 spot('yijun.desk',44.4,-28.6,N,{seat:true});spot('yijun.laptop',44.4,-29.35,N);spot('yijun.door',47,-20.6,S);spot('yijun.shelf',50.6,-30.6,E);
 // Fields, ponds, school, road.
 spot('paddy.a',64,-25.8,N);spot('paddy.b',69,-12,W);spot('farm.shed',62.4,-3.6,W,{seat:true});spot('shrine',56,-40.2,N);
-spot('pond.a',-68,-8,N);spot('pond.bags',-69.2,-37.1,E);spot('pond.hut',-66.5,-35.6,E,{seat:true});spot('pond.feed',-61.2,4,W);
+spot('pond.a',-68,-8,N);spot('pond.bags',-69.2,-37.1,E);spot('pond.hut',-66.5,-35.6,E,{seat:true});spot('pond.feed',-61.2,-14,W);
 // 朱教授's house: desk by the west window, the pinned wall on the north side, a tea table, the porch.
 spot('prof.desk',20.9,-62.2,W,{seat:true});spot('prof.wall',26.2,-64.7,N);spot('prof.tea',24,-60.6,N,{seat:true});spot('prof.porch',21.4,-56.5,S,{seat:true});spot('prof.gate',24,-53.4,S);spot('prof.shelf',28.9,-61.5,E);
 spot('yang.desk',-32.15,-62.2,W,{seat:true});spot('yang.chart',-25.6,-64.7,N);spot('yang.tea',-28,-60.5,N,{seat:true});spot('yang.porch',-31,-56.5,S,{seat:true});spot('yang.yard',-25.2,-54.6,E);spot('yang.gate',-28,-53.4,S);spot('yang.shelf',-22.9,-61.5,E);
@@ -137,6 +137,9 @@ root.villageTraffic=[
   // A fishing boat working along the coast, well offshore.
   {kind:'boat',z:78,dir:-1,speed:2.4,y:-1,turn:-Math.PI/2,range:170,sea:true,start:40}
 ];
+// Ground height, level everywhere but at the shore: the beach falls from 0 at z 26 to -1 m at the waterline
+// (z 46), the west shore's stone slope from 0 at z 26 to -1 m at z 31. Builders, walkers and seats all use it.
+root.villageGround=(x,z)=>z<=26?0:x>=8?-Math.min(1,(z-26)/20):x>=-142.5&&x<=-104?-Math.min(1,(z-26)/5):0;
 root.villageSetup={bounds,sky,cloudCover:.46,viewTarget:{x:6,z:-30},biome:'city',animals,
   wildlife:[{kind:'ground',x:4.4,z:-12.6},{kind:'flight',x:-3,z:-4}]};
 // Ambience and the text-only view read the village through the same hooks the old scenes used.

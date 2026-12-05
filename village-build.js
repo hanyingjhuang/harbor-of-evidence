@@ -4,9 +4,13 @@ window.buildVillage = function buildVillage(api) {
   'use strict';
   // While `mute` is set, shapes are skipped but their random draws still happen, so taking an old prop
   // away leaves every later one where it was.
-  let mute = false;
-  const box = (...a) => mute || api.box(...a), cone = (...a) => mute || api.cone(...a);
-  const ellipsoid = (...a) => mute || api.ellipsoid(...a), mesh = (...a) => mute || api.mesh(...a);
+  // lift lowers whatever is drawn onto sloping sand; onSand(x, z, draw) sets it from the ground at (x, z).
+  let mute = false, lift = 0;
+  const up = (a, i) => { if (lift) { a = a.slice(); a[i] += lift; } return a; };
+  const box = (...a) => mute || api.box(...up(a, 1)), cone = (...a) => mute || api.cone(...up(a, 1));
+  const ellipsoid = (...a) => mute || api.ellipsoid(...up(a, 1));
+  const mesh = (v, ...a) => mute || api.mesh(lift ? Array.from(v, (y, i) => i % 3 === 1 ? y + lift : y) : v, ...a);
+  const onSand = (x, z, draw) => { const was = lift; lift = was || window.villageGround?.(x, z) || 0; try { draw(); } finally { lift = was; } };
   const L = window.villageLayout, BL = L.buildings, TAU = Math.PI * 2;
   // Light sources that come on after dusk: [x, y, z, strength]. The renderer lights the nearest twelve.
   const lamps = window.villageLamps = [];
@@ -159,7 +163,7 @@ window.buildVillage = function buildVillage(api) {
   // Harbor apron, quay face and the jetty.
   slab(-46, 4, 0, .02, 20, 30, '#a6a49b', look('stone'));
   slab(-34, -4, 0, .019, 10, 20, '#9e9c93', look('stone'));
-  slab(-46, 4, -1.1, 0, 29.6, 30.2, '#8f8c82', look('stone'));
+  slab(-46, 4, -1.1, .03, 29.6, 30.2, '#8f8c82', look('stone'));
   slab(4, 8, 0, .03, 26, 54, '#a3a198', look('stone'));
   slab(4, 8, -1.1, 0, 53.8, 54.2, '#8f8c82', look('stone'));
   api.block(3.8, 42, .6, 24); api.block(8.2, 49, .6, 10); api.block(6, 54.3, 4.4, .6);
@@ -167,7 +171,8 @@ window.buildVillage = function buildVillage(api) {
   for (let x = -43; x <= 1; x += 4) ellipsoid(x, -.45, 30.32, .28, .28, .12, '#232523', look('fabric', {segments: 12}));
   for (let z = 31; z <= 54; z += 1.3) for (const x of [3.2, 8.8]) {
     // Tetrapods are drawn as four stubby legs from one hub.
-    const h = -.55 + rnd() * .3;
+    // The beach-side row rests on the sloping sand; the harbor-side row stands in the water.
+    const h = (x > 8 ? (window.villageGround?.(x, z) || 0) + .15 : -.55) + rnd() * .3;
     for (const [dx, dy, dz] of [[0, .5, 0], [.45, -.2, .2], [-.4, -.2, .3], [0, -.2, -.48]]) rod([x, h, z], [x + dx, h + dy, z + dz], .26, .18, '#b3b0a6', 'stone', 7);
   }
   // Breakwater railing.
@@ -734,10 +739,13 @@ window.buildVillage = function buildVillage(api) {
   }
 
   // ---------- Benches by the shore and the street ----------
+  // The two on the beach stand on the sloping sand, on legs.
   for (const [x, z, h] of [[24, 30.5, 0], [44, 30.8, 0]]) {
-    slab(x - 1, x + 1, .42, .47, z - .25, z + .25, '#8a7b62', solid('wood'));
-    slab(x - 1, x + 1, .5, .9, z - .3, z - .26, '#8a7b62', look('wood'));
-    api.seat(x, z, h, .47);
+    const g = window.villageGround?.(x, z) || 0;
+    slab(x - 1, x + 1, g + .42, g + .47, z - .25, z + .25, '#8a7b62', solid('wood'));
+    slab(x - 1, x + 1, g + .5, g + .9, z - .3, z - .26, '#8a7b62', look('wood'));
+    for (const dx of [-.85, .85]) { slab(x + dx - .05, x + dx + .05, g - .05, g + .42, z - .22, z + .22, '#6f6250', look('wood')); slab(x + dx - .04, x + dx + .04, g + .47, g + .5, z - .3, z - .24, '#6f6250', look('wood')); }
+    api.seat(x, z, h, g + .47);
   }
   // Inn breakfast table seat, clinic waiting seats and other places to sit inside.
   for (const id of ['inn.table', 'clinic.wait1', 'clinic.wait2', 'clinic.desk', 'hall.office', 'hall.read1', 'hall.read2', 'yijun.desk', 'cai.chair', 'temple.keeper', 'sundry.stool', 'noodle.t1', 'noodle.t2', 'noodle.t3', 'noodle.t4', 'noodle.t5']) {
@@ -766,7 +774,8 @@ window.buildVillage = function buildVillage(api) {
   }
 
   // ---------- Trees, palms, bamboo and shrubs ----------
-  function palm(x, z, h, betel = false) {
+  function palm(x, z, h, betel = false) { onSand(x, z, () => palmAt(x, z, h, betel)); }
+  function palmAt(x, z, h, betel) {
     const lean = (rnd() - .5) * .5, top = [x + lean, h, z + (rnd() - .5) * .5];
     rod([x, 0, z], top, betel ? .12 : .2, betel ? .1 : .15, betel ? '#8f8f78' : '#7d6a55', 'wood', 8);
     for (let k = 0; k < (betel ? 7 : 9); k++) {
@@ -778,7 +787,8 @@ window.buildVillage = function buildVillage(api) {
     if (betel) for (let k = 0; k < 3; k++) ellipsoid(top[0] + (rnd() - .5) * .2, h - .5 - k * .1, top[2] + (rnd() - .5) * .2, .12, .16, .12, '#7a8a3a', look('leaf', {segments: 6}));
     api.block(x, z, .4, .4);
   }
-  function broadTree(x, z, h) {
+  function broadTree(x, z, h) { onSand(x, z, () => broadTreeAt(x, z, h)); }
+  function broadTreeAt(x, z, h) {
     rod([x, 0, z], [x + (rnd() - .5) * .6, h * .45, z + (rnd() - .5) * .6], .22, .16, '#6a5d4b', 'wood', 9);
     for (let k = 0; k < 9; k++) {
       const a = rnd() * TAU, r = rnd() * h * .3;
@@ -805,7 +815,7 @@ window.buildVillage = function buildVillage(api) {
     }
     mesh(v, idx, col, {material: 'leaf', wind: true});
   }
-  function shrub(x, z, s = 1) { ellipsoid(x, .45 * s, z, .7 * s, .55 * s, .7 * s, pick(['#4f6b3d', '#5a7643', '#476236']), look('leaf', {segments: 9, wind: true})); }
+  function shrub(x, z, s = 1) { onSand(x, z, () => ellipsoid(x, .45 * s, z, .7 * s, .55 * s, .7 * s, pick(['#4f6b3d', '#5a7643', '#476236']), look('leaf', {segments: 9, wind: true}))); }
   for (const [x, z] of [[11, 31], [16, 33], [30, 33.5], [38, 32], [56, 33], [64, 31], [72, 34]]) palm(x, z, 6.5 + rnd() * 2.5);
   for (const [x, z] of [[-60, -40], [-62, -36], [-36, -40], [52, -36], [50, -40], [40, -38], [-8, -36], [62, -55], [70, -55], [76, -55]]) palm(x, z, 7 + rnd() * 3, true);
   for (const [x, z] of [[-62, -24], [-26, -24.6], [20, -38], [58, -2.5], [-70, 24], [-56, 26], [70, 20], [-17, -24.6], [12.5, -26], [-66, -44], [44, -14], [-8, -42.5]]) broadTree(x, z, 6 + rnd() * 3);
@@ -1007,7 +1017,10 @@ window.buildVillage = function buildVillage(api) {
       slab(a, b, 1.13, 1.17, -52.68, -52.62, '#3d4a4e', look('metal'));
     }
     for (const x of [-28.9, -27.1]) box(x, .6, -52.65, .3, 1.2, .3, '#c9c3b4', solid('stone'));
-    for (let k = 0; k < 9; k++) rod([-28.75 + k * .2, 0, -52.7], [-28.75 + k * .2, 1.05, -52.7], .012, .012, '#3d4a4e', 'metal', 4);
+    // The iron gate stands open, folded back against the yard side of its west post, and blocks like a fence.
+    for (let k = 0; k < 9; k++) rod([-28.66, 0, -52.95 - k * .2], [-28.66, 1.05, -52.95 - k * .2], .012, .012, '#3d4a4e', 'metal', 4);
+    for (const y of [.08, 1.0]) rod([-28.66, y, -52.85], [-28.66, y, -54.65], .015, .015, '#3d4a4e', 'metal', 4);
+    api.block(-28.66, -53.75, .1, 1.8, 0, 1.1);
     box(-26.7, 1.05, -52.44, .28, .18, .03, '#e9e3d3', look('fabric')); box(-26.7, 1.05, -52.425, .12, .12, .005, '#2b2b2b', look('fabric'));
     slab(-32, -30, .42, .47, -56.7, -56.3, '#7a6046', look('wood')); for (const x of [-31.8, -30.2]) box(x, .21, -56.5, .06, .42, .35, '#4a4a48', look('metal'));
     {
@@ -1053,7 +1066,7 @@ window.buildVillage = function buildVillage(api) {
     }
     // Manhole covers and curb drains on the main street, and green and red post boxes by the office.
     for (const x of [-34, -6, 22, 47]) cone(x, .015, 5.6, .36, .36, .03, '#45474a', look('metal', {segments: 16}));
-    for (let x = -60; x <= 60; x += 7.5) for (const z of [2.25, 9.05]) slab(x, x + .9, .005, .02, z - .14, z + .14, '#2e3032', look('metal'));
+    for (let x = -60; x <= 60; x += 7.5) for (const z of [2.25, 9.05]) slab(x, x + .9, .005, .032, z - .14, z + .14, '#2e3032', look('metal'));
     for (const [x, col] of [[16.4, '#2f7a46'], [17.2, '#b8322a']]) {
       slab(x - .07, x + .07, 0, .8, 1.25, 1.39, '#6b6d6a', look('metal'));
       box(x, 1.05, 1.32, .5, .55, .42, col, look('metal')); box(x, 1.36, 1.32, .55, .08, .47, col, look('metal'));
@@ -1080,10 +1093,12 @@ window.buildVillage = function buildVillage(api) {
       for (let k = 0; k < 22; k++) { const x = x0 + .2 + (k % 11) * .38, y = k < 11 ? 1.65 : 1.2; slab(x, x + .1, y - .34, y - .02, z - .015, z + .015, pick(['#b8a17c', '#a88f68', '#c4ae88']), look('fabric', {wind: true})); }
     }
     // Beach: a bamboo raft pulled up on the sand, driftwood, a lost float.
-    for (let k = 0; k < 9; k++) rod([15.5, .12, 35.4 + k * .22], [21.5, .12 + (k % 2) * .01, 35.4 + k * .22], .1, .1, '#b59a62', 'wood', 8);
-    for (const zz of [35.6, 37.0]) rod([15.8, .25, zz], [15.8, .25, zz + .1], .05, .05, '#7a6a4a', 'wood', 6);
-    for (const [a, b] of [[[27, .1, 40.2], [29.6, .14, 40.9]], [[40.5, .08, 38.4], [41.8, .1, 37.6]], [[47, .1, 42.6], [48.1, .1, 42.1]]]) rod(a, b, .09, .06, '#9c8c74', 'wood', 7);
-    ellipsoid(33.4, .2, 43.3, .24, .2, .24, '#e8692c', look('fabric', {segments: 9}));
+    // Heights follow the sloping sand.
+    const sand = (x, y, z) => [x, y + (window.villageGround?.(x, z) || 0), z];
+    for (let k = 0; k < 9; k++) rod(sand(15.5, .1, 35.4 + k * .22), sand(21.5, .1 + (k % 2) * .01, 35.4 + k * .22), .1, .1, '#b59a62', 'wood', 8);
+    for (const zz of [35.6, 37.0]) rod(sand(15.8, .23, zz), sand(15.8, .23, zz + .1), .05, .05, '#7a6a4a', 'wood', 6);
+    for (const [a, b] of [[[27, .07, 40.2], [29.6, .07, 40.9]], [[40.5, .06, 38.4], [41.8, .06, 37.6]], [[47, .07, 42.6], [48.1, .07, 42.1]]]) rod(sand(...a), sand(...b), .09, .06, '#9c8c74', 'wood', 7);
+    ellipsoid(...sand(33.4, .19, 43.3), .24, .2, .24, '#e8692c', look('fabric', {segments: 9}));
     // Paddy: a scarecrow in an old shirt and straw bundles by the shed.
     {
       const x = 71.5, z = -21;
@@ -1099,7 +1114,8 @@ window.buildVillage = function buildVillage(api) {
   // ---------- The edge of the village ----------
   // A river levee closes the west side, an irrigation ditch and a windbreak of casuarinas the east, and a
   // retaining wall under a bamboo slope the north. The roads run up to them and stop at signed barriers.
-  function casuarina(x, z, h, y0 = 0) {
+  function casuarina(x, z, h, y0 = 0) { onSand(x, z, () => casuarinaAt(x, z, h, y0)); }
+  function casuarinaAt(x, z, h, y0) {
     if (!mute) api.block(x, z, .3, .3);
     rod([x, y0, z], [x + (rnd() - .5) * .5, y0 + h * .8, z + (rnd() - .5) * .5], .14, .06, '#5e4f40', 'wood', 6);
     for (let k = 0; k < 4; k++) {
@@ -1108,7 +1124,8 @@ window.buildVillage = function buildVillage(api) {
     }
   }
   // Silvergrass (芒草): tall arching blades, some ending in pale plumes.
-  function silvergrass(x, z, h) {
+  function silvergrass(x, z, h) { onSand(x, z, () => silvergrassAt(x, z, h)); }
+  function silvergrassAt(x, z, h) {
     const v = [], idx = [];
     for (let k = 0; k < 12; k++) {
       const a = rnd() * TAU, lean = .25 + rnd() * .5, w = .02, ca = Math.cos(a), sa = Math.sin(a), hh = h * (.6 + rnd() * .45), b = v.length / 3;
@@ -1170,8 +1187,8 @@ window.buildVillage = function buildVillage(api) {
     // Tetrapods (消波塊) piled where the beach ends.
     for (let k = 0; k < 16; k++) {
       const cx = 76 + (k % 4) * 2 + (rnd() - .5), cz = 34 + Math.floor(k / 4) * 3.2 + (rnd() - .5), y = -.2 + (k % 3) * .25, s = .85 + rnd() * .2;
-      for (const [dx, dy, dz] of [[0, 1, 0], [.94, -.33, 0], [-.47, -.33, .82], [-.47, -.33, -.82]])
-        rod([cx, y + .5, cz], [cx + dx * s, y + .5 + dy * s, cz + dz * s], .38, .2, pick(['#b9b6ad', '#aeaba2', '#c2bfb6']), 'stone', 7);
+      onSand(cx, cz, () => { for (const [dx, dy, dz] of [[0, 1, 0], [.94, -.33, 0], [-.47, -.33, .82], [-.47, -.33, -.82]])
+        rod([cx, y + .5, cz], [cx + dx * s, y + .5 + dy * s, cz + dz * s], .38, .2, pick(['#b9b6ad', '#aeaba2', '#c2bfb6']), 'stone', 7); });
       api.block(cx, cz, 2, 2, 0, 1.4);
     }
   }
@@ -1329,8 +1346,8 @@ window.buildVillage = function buildVillage(api) {
   // ----- 汐尾溪: the river beyond the west levee, and the bridge that carries the main road over it -----
   {
     const rz0 = -140, rz1 = 30;
-    slab(-104, -84, -1.05, -1.0, -74.6, rz1, '#4b7378', look('water'));
-    slab(-102, -86, -1.05, -1.0, rz0, -74.6, '#4b7378', look('water'));
+    slab(-104, -84, -1.05, -.975, -74.6, rz1, '#4b7378', look('water'));
+    slab(-102, -86, -1.05, -.975, rz0, -74.6, '#4b7378', look('water'));
     slab(-84.3, -84, -1.4, -.4, -74.6, rz1, '#8e8a7e', look('stone'));
     slab(-104, -103.7, -1.4, -.4, -74.6, rz1, '#8e8a7e', look('stone'));
     // North of the retaining wall the river runs in a walled gorge under the bamboo.
@@ -1398,7 +1415,7 @@ window.buildVillage = function buildVillage(api) {
     for (const y of [.55, .95]) rod([-133, y, 26.1], [-105, y, 26.1], .025, .025, '#c9c6bc', 'metal', 6);
     northWall(-146, -102, x => x > -142 && x < -136);
     // Riverside walk along the foot of the levee, with lamps.
-    for (const [za, zb] of [[WB.z0, -12], [18, 26]]) slab(-111, -109.2, .001, .02, za, zb, '#a39f93', look('paving'));
+    for (const [za, zb] of [[WB.z0, -12], [18, 26]]) slab(-111, -109.2, .001, .008, za, zb, '#a39f93', look('paving'));
     for (let z = -66; z < 26; z += 16) if (z < 0 || z > 12) streetLamp(-110.4, z, 1);
   }
 
@@ -1658,14 +1675,14 @@ window.buildVillage = function buildVillage(api) {
     for (let z = WB.z0 + 1; z < 45; z += 1.5) { mute = z < 25.6 && nearBridge(z); silvergrass(z < 25.6 ? 142.3 + rnd() * .5 : 140 + rnd() * 1.5, z + (rnd() - .5) * .5, 1.3 + rnd() * .7); mute = false; }
     for (let k = 0; k < 16; k++) {
       const cx = 136 + (k % 4) * 2 + (rnd() - .5), cz = 34 + Math.floor(k / 4) * 3.2 + (rnd() - .5), y = -.2 + (k % 3) * .25, s = .85 + rnd() * .2;
-      for (const [dx, dy, dz] of [[0, 1, 0], [.94, -.33, 0], [-.47, -.33, .82], [-.47, -.33, -.82]])
-        rod([cx, y + .5, cz], [cx + dx * s, y + .5 + dy * s, cz + dz * s], .38, .2, pick(['#b9b6ad', '#aeaba2', '#c2bfb6']), 'stone', 7);
+      onSand(cx, cz, () => { for (const [dx, dy, dz] of [[0, 1, 0], [.94, -.33, 0], [-.47, -.33, .82], [-.47, -.33, -.82]])
+        rod([cx, y + .5, cz], [cx + dx * s, y + .5 + dy * s, cz + dz * s], .38, .2, pick(['#b9b6ad', '#aeaba2', '#c2bfb6']), 'stone', 7); });
       api.block(cx, cz, 2, 2, 0, 1.4);
     }
     api.block(141.6, 36, 1.6, 20, 0, 1.6);
     northWall(86, 146);
     for (const [x, z] of [[96, 30.5], [110, 33], [124, 31], [134, 33.5]]) palm(x, z, 6.5 + rnd() * 2.5);
-    for (const [x, z] of [[104, 30.8], [120, 30.6]]) { slab(x - 1, x + 1, .42, .47, z - .25, z + .25, '#8a7b62', solid('wood')); slab(x - 1, x + 1, .5, .9, z - .3, z - .26, '#8a7b62', look('wood')); api.seat(x, z, 0, .47); }
+    for (const [x, z] of [[104, 30.8], [120, 30.6]]) { const g = window.villageGround?.(x, z) || 0; onSand(x, z, () => { slab(x - 1, x + 1, .42, .47, z - .25, z + .25, '#8a7b62', solid('wood')); slab(x - 1, x + 1, .5, .9, z - .3, z - .26, '#8a7b62', look('wood')); for (const dx of [-.85, .85]) slab(x + dx - .04, x + dx + .04, 0, .42, z - .22, z + .22, '#6f6250', look('wood')); }); api.seat(x, z, 0, g + .47); }
   }
 
   // ----- Paddies, a lotus pond and the farm lanes -----

@@ -19,7 +19,7 @@ body:has(dialog[open]) #hint{visibility:hidden}.guide-controls{display:grid;grid
 #jump{display:none}@media(pointer:coarse){#jump{display:block;min-height:39px;padding:4px 10px;border:1px solid #b4c5ba;border-radius:18px;font-size:14px}}
 
 #run{display:none}#run[aria-pressed=true]{background:#f1e7c8;color:#21443c}
-@media(pointer:coarse){#run{display:block;min-height:39px;padding:4px 10px;border:1px solid #b4c5ba;border-radius:18px;font-size:14px}#hint{gap:4px}#walkHint{white-space:normal;max-width:9rem}}
+@media(pointer:coarse){#run{display:block;min-height:39px;padding:4px 10px;border:1px solid #b4c5ba;border-radius:18px;font-size:14px}#hint{gap:4px}#walkHint{white-space:normal;max-width:9rem;min-width:7.2em;flex:1 1 auto}}
 @media(max-width:460px){header{gap:4px}header button{font-size:12px;padding:6px 8px}header strong{font-size:18px}#hint button{flex-shrink:0}}
 
 .casegrid button{overflow:hidden;padding:0 0 10px;border-inline-start-width:1px;align-content:start}
@@ -48,11 +48,13 @@ header button{white-space:nowrap}
 /* Larger type throughout. */
 :root{--serif:"Noto Serif TC","Source Han Serif TC","Songti TC","PMingLiU",serif}
 body{font-size:18px}h1,h2{font-family:var(--serif)}h2{font-size:28px}small{font-size:14px}.lead{font-size:16.5px}
-dialog{width:min(600px,94vw)}header strong{font-size:27px}header span{font-size:18px}header button{font-size:16px}
-#hint{font-size:16px}.toast{font-size:16px;padding:9px 15px;max-width:min(430px,84vw)}.guide-controls{font-size:17px}
-#threads{font-size:15px;width:min(300px,46vw);max-height:calc(100dvh - 270px);overflow-y:auto;pointer-events:auto;scrollbar-width:thin}
-#threads strong{font-size:16px}
+dialog{width:min(600px,94vw)}.toast{font-size:16px;padding:9px 15px;max-width:min(430px,84vw)}.guide-controls{font-size:17px}
 #minimap{pointer-events:auto;cursor:pointer}
+/* The tracker never takes clicks or drags from the world; it is cut to the space above the hint bar. */
+#threads{max-height:calc(100dvh - 330px);overflow:hidden;pointer-events:none}
+@media(min-width:651px){header strong{font-size:27px}header span{font-size:18px}header button{font-size:16px}#hint{font-size:16px}
+  #threads{font-size:15px;width:min(290px,30vw)}#threads strong{font-size:16px}}
+@media(max-width:650px){#threads{font-size:13.5px;max-height:calc(100dvh - 300px)}#threads strong{font-size:14.5px}#hint{font-size:15px}}
 
 /* The dialogue panel: warm paper in an inked double frame with corner flourishes, the speaker's
    name set on a ruled plate, numbered replies. Backgrounds stay put while the text scrolls. */

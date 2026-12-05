@@ -20,6 +20,8 @@ function view(eye,at){
 }
 function perspective(fov,aspect,near,far){const f=1/Math.tan(fov/2);return new Float32Array([f/aspect,0,0,0,0,f,0,0,0,0,(far+near)/(near-far),-1,0,0,2*far*near/(near-far),0])}
 // Axis-aligned bounds of interleaved vertices (11 floats each), widened by `pad`.
+// Ground height under (x,z): level at 0 except where the village slopes (village-map.js).
+function ground(x,z){return window.villageGround?.(x,z)||0}
 function boundsOf(v,pad=0){const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
  for(let i=0;i<v.length;i+=11)for(let k=0;k<3;k++){const x=v[i+k];if(x<lo[k])lo[k]=x;if(x>hi[k])hi[k]=x}
  return [lo[0]-pad,lo[1]-pad,lo[2]-pad,hi[0]+pad,hi[1]+pad,hi[2]+pad]}
@@ -121,8 +123,8 @@ void main(){
      // Open ground drifts between dusty, damp and grassy patches.
      float patch=noise(vP.xz*.07),wear=noise(vP.xz*.31+7.);
      base*=.88+.24*patch;base=mix(base,base*vec3(.92,1.02,.86),smoothstep(.55,.85,wear)*.5);
-     if(vP.z>20.&&vP.y<1.3){
-       // The quay apron is poured in four-meter bays, with oil and rust stains near the boats.
+     if(vP.z>20.&&vP.y<1.3&&m<1.15){
+       // The quay apron is poured in four-meter bays (paved ground only: not grass or sand), with oil and rust stains near the boats.
        float jx=abs(fract(vP.x*.25)-.5),jz=abs(fract(vP.z*.25)-.5),joint=smoothstep(.484,.496,max(jx,jz));
        base*=(1.-.3*joint*closeDetail)*(1.-.16*smoothstep(.6,.86,noise(vP.xz*.45+11.)))*(1.-.1*smoothstep(.5,.9,noise(vP.xz*2.3)));
      }
@@ -354,17 +356,27 @@ function shapeWriter(getBatch,onSolid=()=>{},onShape=null){
     const smoothNormals=!given&&['leaf','wood','skin','fabric'].includes(opt.material);
     const average=smoothNormals?new Float32Array(vertices.length):null;
     const p=j=>[vertices[j*3],vertices[j*3+1],vertices[j*3+2]];
+    // A surface drawn on both faces lists each triangle twice, once per winding. Culling is off, so the two
+    // copies would fight over one depth and flicker as the camera moves: each copy moves 5 mm toward the side
+    // it faces, and the copy listed second takes the reversed normal rather than cancelling the first.
+    let twin=null;
+    if(indices.length>=6){
+      const first=new Map(),key=(a,b,c)=>a<b&&a<c?a+','+b+','+c:b<c?b+','+c+','+a:c+','+a+','+b;
+      for(let j=0;j<indices.length;j+=3){const a=indices[j],b=indices[j+1],c=indices[j+2],back=first.get(key(a,c,b));
+        if(back!==undefined){(twin=twin||new Uint8Array(indices.length/3))[j/3]=2;twin[back]=twin[back]||1}else first.set(key(a,b,c),j/3)}
+    }
     if(average){
-      for(let j=0;j<indices.length;j+=3){const a=p(indices[j]),b=p(indices[j+1]),c=p(indices[j+2]),n=cross(sub(b,a),sub(c,a));
+      for(let j=0;j<indices.length;j+=3){if(twin&&twin[j/3]===2)continue;const a=p(indices[j]),b=p(indices[j+1]),c=p(indices[j+2]),n=cross(sub(b,a),sub(c,a));
         for(let k=0;k<3;k++){const t=indices[j+k]*3;average[t]+=n[0];average[t+1]+=n[1];average[t+2]+=n[2]}}
     }
     const normals=given||average;
     const mixed=Boolean(opt.bones),batch=colored||mixed?getBatch(opt):null,material=materials[opt.material]??0,bone=opt.bone||0,uniformColor=rgb(color);
     for(let j=0;j<indices.length;j+=3){
-      let flat;
-      if(!normals){const a=p(indices[j]),b=p(indices[j+1]),c=p(indices[j+2]);flat=norm(cross(sub(b,a),sub(c,a)))}
+      let flat;const pair=twin?twin[j/3]:0,flip=pair===2&&normals?-1:1;
+      if(!normals||pair){const a=p(indices[j]),b=p(indices[j+1]),c=p(indices[j+2]);flat=norm(cross(sub(b,a),sub(c,a)))}
       for(let k=0;k<3;k++){
-        const id=indices[j+k],t=id*3,n=normals?norm([normals[t],normals[t+1],normals[t+2]]):flat,q=p(id);
+        const id=indices[j+k],t=id*3,n=normals?norm([flip*normals[t],flip*normals[t+1],flip*normals[t+2]]):flat,q=p(id);
+        if(pair)for(let i=0;i<3;i++)q[i]+=flat[i]*.005;
         if(colored||mixed)batch.push(...q,...n,colored?opt.colors[t]:uniformColor[0],colored?opt.colors[t+1]:uniformColor[1],colored?opt.colors[t+2]:uniformColor[2],material,mixed?opt.bones[id]:bone);
         else base(...q,...n);
       }
@@ -435,7 +447,7 @@ function skeleton(actor,t){
  const step=Math.sin(phase)*gait,rise=(1-Math.cos(phase*2))*(.012+.022*run)*gait,lean=gait*(.045+.115*run);
  // A matched hip drop and knee bend keep the soles planted during compression.
  const hipDrop=.804*(1-Math.cos(squat))+(actor.seatDrop||0)*seat;
- const rig=actor.rig,root=trs(actor.x,(jump?.y||0)-hipDrop,actor.z,0,actor.heading||0,0,actor.scale||1),bones=[];
+ const rig=actor.rig,root=trs(actor.x,(jump?jump.y:ground(actor.x,actor.z))-hipDrop,actor.z,0,actor.heading||0,0,actor.scale||1),bones=[];
  const child=(i,p,m)=>bones[i]=mul(p,m);
  const w=(actor.working||0)*(1-gait),action=actor.action||'idle',micro=Math.sin(t*1.5+actor.index),cycle=(t+actor.index*2.5)%5.5;
  const scanning=action==='look'||action==='scan',reading=action==='read',inspect=action==='inspect',scope=action==='microscope';
@@ -585,7 +597,7 @@ function navigation(colliders,B={x0:-25,x1:25,z0:-18,z1:18},nogo=[]){
    return Math.hypot(Math.max(0,Math.abs(xx)-c.w),Math.max(0,Math.abs(zz)-c.d))<r
  }
  function support(x,z,ceiling){
-   let top=0;
+   let top=ground(x,z);
    for(const c of nearby(x,z)){
      if(c.top>top&&c.top<=ceiling+.012&&overlap(c,x,z,.245))top=c.top;
    }
@@ -599,13 +611,23 @@ function navigation(colliders,B={x0:-25,x1:25,z0:-18,z1:18},nogo=[]){
  }
  function move(a,dx,dz,feet){
    const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.18)),stuck=movementBlocked(a.x,a.z,feet);
-   if(stuck){a.x+=dx;a.z+=dz;return}
+   if(stuck){
+     // Already inside something (a seat just left, a restored position): only a step that lands clear or leads out is taken.
+     const X=a.x+dx,Z=a.z+dz,depth=(x,z)=>{const n=nearest(x,z);if(n<0)return -1;const p=point(n);return Math.hypot(p.x-x,p.z-z)},d0=depth(a.x,a.z);
+     if(d0<0||!movementBlocked(X,Z,feet)||depth(X,Z)<d0){a.x=X;a.z=Z}
+     return}
    for(let j=0;j<steps;j++){
      const X=a.x+dx/steps,Z=a.z+dz/steps;
      if(!movementBlocked(X,Z,feet)){a.x=X;a.z=Z}else if(!movementBlocked(X,a.z,feet)){a.x=X}else if(!movementBlocked(a.x,Z,feet)){a.z=Z}
    }
  }
- return {solve,move,blocked,foot,clear,support,nearby,view}
+ // A free place to stand near (x,z): the point itself when clear, otherwise the nearest clear point within 1.6 m.
+ function stand(x,z){
+   if(!foot(x,z))return {x,z};
+   for(let r=.3;r<=1.6;r+=.15)for(let k=0;k<20;k++){const t=k/20*Math.PI*2,X=x+Math.sin(t)*r,Z=z+Math.cos(t)*r;if(!foot(X,Z))return {x:X,z:Z}}
+   return {x,z};
+ }
+ return {solve,move,blocked,foot,clear,support,nearby,view,stand}
 }
 function fallback(canvas,stations,visit,error,caseId){
  console.warn('Harbor 3D renderer unavailable:',error);
@@ -684,7 +706,8 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
      out.push(t.x+x*c+z*s,t.y+y,t.z-x*s+z*c,nx*c+nz*s,src[i+4],-nx*s+nz*c,tinted?src[i+6]*t.tint[0]:src[i+6],tinted?src[i+7]*t.tint[1]:src[i+7],tinted?src[i+8]*t.tint[2]:src[i+8],src[i+9],0)}}
  {const keep=[...seats.map(t=>[t.x,t.z,.42]),...actors.filter(a=>a.type==='item'&&Number.isFinite(a.x)).map(a=>[a.x,a.z,.5]),
    ...Object.values(window.villageLayout?.spots||{}).map(t=>[t.x,t.z,.4]),...doors.map(t=>[t.x,t.z,1.3])];
-  for(const c of furniture)if(!keep.some(([x,z,r])=>Math.hypot(c.x-x,c.z-z)<c.radius+r))colliders.push(c);}
+  const reach=(c,x,z,r)=>{const dx=x-c.x,dz=z-c.z,u=dx*c.ca-dz*c.sa,w=dx*c.sa+dz*c.ca;return Math.hypot(Math.max(0,Math.abs(u)-c.w),Math.max(0,Math.abs(w)-c.d))<r};
+  for(const c of furniture)if(c.top>1.3||!keep.some(([x,z,r])=>reach(c,x,z,r)))colliders.push(c);}
  const bounds=setup.bounds||{x0:-25,x1:25,z0:-18,z1:18},nav=navigation(colliders,bounds,nogo),activeRooms=rooms.length?rooms:[{minX:1,maxX:-1,minZ:1,maxZ:-1}];
  const roomUniform=new Float32Array(activeRooms.flatMap(r=>[r.minX,r.maxX,r.minZ,r.maxZ]));
  if(gl){
@@ -829,6 +852,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    return {...v,mesh:buf(geo,true),x:0,on:false,next:v.sea?0:4+k*9}});
  let trafficNow=[];
  // Villagers and road vehicles are solid to the investigator (not to each other, which keeps crowds flowing).
+ function vehicleAt(x,z,pad=0){for(const v of traffic){if(!v.on||v.sea)continue;const half=v.kind==='truck'?2.7:1.05;if(Math.abs(x-v.x)<half+pad&&Math.abs(z-v.z)<.85+pad)return v}return null}
  function bodyAt(x,z){
    for(const a of actors){if(a.type==='item'||a.hidden||!Number.isFinite(a.x))continue;if(Math.abs(a.x-x)<.5&&Math.abs(a.z-z)<.5&&Math.hypot(a.x-x,a.z-z)<.46)return true}
    for(const v of traffic){if(!v.on||v.sea)continue;const half=v.kind==='truck'?2.7:1.05;if(Math.abs(x-v.x)<half+.3&&Math.abs(z-v.z)<.85)return true}
@@ -837,11 +861,20 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  function drive(dt){
    const hour=(window.villageClockMinutes?.()??600)/60,busy=hour>6.4&&hour<21;
    trafficNow=[];
+   const half=v=>v.kind==='truck'?2.7:1.05,lane=(u,v)=>u!==v&&u.on&&!u.sea&&u.dir===v.dir&&Math.abs(u.z-v.z)<1.2;
    for(const v of traffic){
      const range=v.range||72,lo=v.from??-range,hi=v.to??range;
-     if(!v.on){if(busy&&time>v.next){v.on=true;v.x=v.start??(v.dir>0?lo:hi);v.start=undefined}else continue}
-     const ahead=(player.x-v.x)*v.dir;
-     if(v.sea||!(Math.abs(player.z-v.z)<1.3&&ahead>0&&ahead<4.5))v.x+=v.dir*v.speed*dt;
+     if(!v.on){
+       const x=v.start??(v.dir>0?lo:hi);
+       if(busy&&time>v.next&&!traffic.some(u=>lane(u,v)&&Math.abs(u.x-x)<half(u)+half(v)+6)){v.on=true;v.x=x;v.vel=v.speed;v.start=undefined}else continue}
+     // Room to drive: the gap to the vehicle ahead in the lane, and to anyone standing or crossing in front.
+     let room=Infinity;
+     if(!v.sea){
+       for(const u of traffic)if(lane(u,v)&&(u.x-v.x)*v.dir>0)room=Math.min(room,(u.x-v.x)*v.dir-half(u)-half(v)-1.4);
+       for(const a of [player,...actors])if(a.type!=='item'&&!a.hidden&&Number.isFinite(a.x)&&Math.abs(a.z-v.z)<1.3){const d=(a.x-v.x)*v.dir-half(v);if(d>-.4)room=Math.min(room,d-1.1)}
+     }
+     v.vel=smooth(v.vel??v.speed,room<.2?0:Math.min(v.speed,room*1.6),room<1.5?9:2.5,dt);
+     v.x+=v.dir*Math.max(0,Math.min(v.vel*dt,room));
      if(v.dir>0?v.x>hi:v.x<lo){v.on=false;v.next=time+15+((v.x*977+time*31)%1)*(v.sea?120:50);continue}
      const rock=v.sea?.035:0,bob=v.sea?Math.sin(time*1.1+v.x*.2)*.12:Math.sin(time*9+v.x)*.008;
      trafficNow.push({mesh:v.mesh,bones:trs(v.x,(v.y||0)+bob,v.z,Math.sin(time*.9)*rock,(v.dir>0?Math.PI/2:-Math.PI/2)+(v.turn||0),Math.sin(time*1.3+1)*rock)});
@@ -1181,8 +1214,9 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    if(a.hidden)return;
    if((a.seatedPose||0)>.02&&!a.arrived){a.seatedPose=smooth(a.seatedPose,0,7,dt);if(a.seatedPose>.06)return;a.seatedPose=0}
    if(!a.arrived&&a.steps===null){
-     a.steps=Math.hypot(plan.x-a.x,plan.z-a.z)<.3?[]:nav.solve(a,plan,.22);
-     if(!a.steps.length&&Math.hypot(plan.x-a.x,plan.z-a.z)>2.5){a.x=plan.x;a.z=plan.z}
+     const goal=plan.seat||plan.hidden?plan:(a.standKey===plan.key?a.stand:nav.stand(plan.x,plan.z));a.stand=goal;a.standKey=plan.key;
+     a.steps=Math.hypot(goal.x-a.x,goal.z-a.z)<.3?[]:nav.solve(a,goal,.22);
+     if(!a.steps.length&&Math.hypot(goal.x-a.x,goal.z-a.z)>2.5){a.x=goal.x;a.z=goal.z}
    }
    if(a.steps?.length){
      const step=a.steps[0],dx=step.x-a.x,dz=step.z-a.z,dist=Math.hypot(dx,dz);
@@ -1194,9 +1228,12 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
      // People leave clearance when someone stands in their path, without breaking their task.
      const ax=player.x-a.x,az=player.z-a.z,along=ax*nx+az*nz,lateral=ax*nz-az*nx;
      if(along>-.08&&along<1.02&&Math.abs(lateral)<.47)side=(lateral>0?-1:1)*.52*(1-Math.abs(lateral)/.47);
-     const ox=a.x,oz=a.z;nav.move(a,(nx+nz*side)*traveled,(nz-nx*side)*traveled);
+     let mx=(nx+nz*side)*traveled,mz=(nz-nx*side)*traveled;
+     // A vehicle in the way: step across the lane, away from it, instead of walking into it.
+     const car=vehicleAt(a.x+mx*3,a.z+mz*3,.35);if(car){mx=0;mz=(a.z>car.z?1:-1)*traveled*.8}
+     const ox=a.x,oz=a.z;nav.move(a,mx,mz);
      const actual=Math.hypot(a.x-ox,a.z-oz);
-     if(actual<traveled*.2){a.stuck=(a.stuck||0)+dt;if(a.stuck>2.5){a.x+=nx*traveled*3;a.z+=nz*traveled*3;a.stuck=0}}else a.stuck=0;
+     if(actual<traveled*.2&&!car){a.stuck=(a.stuck||0)+dt;if(a.stuck>2.5){a.stuck=0;a.steps=null;a.replans=(a.replans||0)+1;if(a.replans>3&&!nav.foot(step.x,step.z)){a.x=step.x;a.z=step.z;a.replans=0}}}else{a.stuck=0;a.replans=0}
      a.heading=turn(a.heading,Math.atan2(dx,dz),6,dt);a.gait=smooth(a.gait,Math.min(.80,actual/dt*.73),7,dt);a.phase+=actual*5.8;a.working=smooth(a.working||0,0,7,dt);
      a.action='idle';a.chatting=false;return;
    }
@@ -1205,7 +1242,9 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    a.action=plan.action||'idle';a.chatting=a.action==='chat';
    const work=['read','write','inspect','type','microscope','annotate'].includes(a.action);
    a.working=smooth(a.working||0,work?1:0,3.4,dt);
-   const look=plan.focus?Math.atan2(plan.focus[0]-a.x,plan.focus[1]-a.z):plan.heading||0;
+   // Someone standing beside their spot (the spot lies inside the counter or stall) faces it.
+   const aside=a.stand&&!plan.seat&&Math.hypot(plan.x-a.x,plan.z-a.z)>.25;
+   const look=plan.focus?Math.atan2(plan.focus[0]-a.x,plan.focus[1]-a.z):aside?Math.atan2(plan.x-a.x,plan.z-a.z):plan.heading||0;
    if(plan.seat){
      a.seatHeading=plan.heading||0;a.seatDrop=plan.drop??.32;
      a.x=smooth(a.x,plan.x,6,dt);a.z=smooth(a.z,plan.z,6,dt);
@@ -1651,8 +1690,10 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  // Puts every villager where the clock says they should be, e.g. after a night or a long wait.
  function settle(){
    for(const a of actors){if(a.type==='item'||!a.plan)continue;const p=a.plan();if(!p)continue;
-     a.planKey=p.key;a.steps=[];a.arrived=true;a.hidden=Boolean(p.hidden);a.x=p.x;a.z=p.z;a.seatedPose=p.seat?1:0;a.seatDrop=.32;
-     a.heading=p.focus?Math.atan2(p.focus[0]-a.x,p.focus[1]-a.z):p.heading||0;}
+     // A spot inside a counter or stall is worked from the clear point beside it.
+     const at=p.seat||p.hidden?p:nav.stand(p.x,p.z);a.stand=at;a.standKey=p.key;
+     a.planKey=p.key;a.steps=[];a.arrived=true;a.hidden=Boolean(p.hidden);a.x=at.x;a.z=at.z;a.seatedPose=p.seat?1:0;a.seatDrop=.32;
+     a.heading=p.focus?Math.atan2(p.focus[0]-a.x,p.focus[1]-a.z):at!==p&&Math.hypot(p.x-a.x,p.z-a.z)>.25?Math.atan2(p.x-a.x,p.z-a.z):p.heading||0;}
  }
  function place(x,z,heading=0){player.x=track.x=x;player.z=track.z=z;player.heading=heading;path=[];target=-1;pendingUse=null;pose=null;player.seatedPose=0;
    yaw=yawGoal=Math.PI-heading;resetFollow()}

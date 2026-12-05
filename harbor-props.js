@@ -409,7 +409,7 @@
 
   // A dining chair: turned front legs, back posts that rake back, stretchers, an apron, a seat
   // with eased edges and a curved two-rail back with spindles. Seat faces +z.
-  models.chair = {color: '#7a5136', build(K, lite) {
+  models.chair = {color: '#7a5136', foot: [.44, .44, .46], build(K, lite) {
     const s_ = lod(lite), col = TINT, mat = 'grain';
     const leg = lathe(lite ? [[0, 0], [.016, 0], [.018, .43], [0, .43]] : [[0, 0], [.014, 0], [.014, 0], [.017, .008], [.015, .1], [.016, .14], [.021, .16], [.021, .175], [.014, .2], [.014, .23], [.016, .3], [.02, .33], [.02, .345], [.017, .36], [.018, .43], [.018, .43], [0, .43]], s_(14));
     for (const s of [-1, 1]) K.put(leg, col, mat, {at: [s * .19, 0, .17]});

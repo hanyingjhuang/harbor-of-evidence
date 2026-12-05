@@ -90,9 +90,9 @@ const extras = [
    route:[[64, -25.8], [69, -12], [62.4, -5]], action:'inspect', lines:['「水夠了，再多稻子會爛根。」']},
   // Beyond the river: the station quarter.
   {name:'下車的高中生', form:'man', years:17, cut:'swept', pace:1.2, hours:[7, 8.6], period:40,
-   route:[[-127, 0], [-112, 5], [-94, 5.4], [-70, 6.8], [-20, 9.4], [-94, 8.6], [-118, 8]], lines:['「火車又誤點五分鐘。」', '「我要趕早自習，先走了！」']},
+   route:[[-127, 0], [-112, 5], [-94, 9.4], [-70, 9.4], [-20, 9.4], [-94, 9.4], [-118, 8]], lines:['「火車又誤點五分鐘。」', '「我要趕早自習，先走了！」']},
   {name:'下車的高中生', form:'man', years:17, cut:'swept', pace:1.2, hours:[16.4, 18], period:40, alias:true,
-   route:[[-20, 9.4], [-70, 6.8], [-94, 5.4], [-112, 5], [-127, 0]], lines:['「補習班在鎮上，要坐火車去。」']},
+   route:[[-20, 9.4], [-70, 9.4], [-94, 9.4], [-112, 5], [-127, 0]], lines:['「補習班在鎮上，要坐火車去。」']},
   {name:'候車的阿婆', form:'woman', years:74, cut:'bob', pace:.6, hours:[6.5, 18], period:600,
    route:[[-131.6, 3.4]], action:'idle', lines:['「下一班要等四十分鐘，坐著等就好。」', '「我去鎮上看孫子。」']},
   {name:'計程車司機', form:'man', years:58, cut:'crop', pace:.7, hours:[6.5, 21], period:70,
@@ -106,7 +106,7 @@ const extras = [
   {name:'打太極的阿嬤', form:'woman', years:76, cut:'bob', pace:.5, hours:[6, 8.4], period:600,
    route:[[-119.6, -43.6]], action:'idle', lines:['「每天早上都來，三十年了。」']},
   {name:'坐火車來的觀光客', form:'woman', years:29, cut:'bob', pace:.85, hours:[9.5, 16.5], period:60,
-   route:[[-125, 2], [-118, 8.6], [-94, 8.6], [-60, 9.4], [-20, 9.4], [-60, 1.2], [-94, 3.4], [-120.2, 3.6]], lines:['「請問老街往哪邊走？」', '「這座橋拍起來好漂亮。」']},
+   route:[[-125, 2], [-118, 8.6], [-94, 9.4], [-60, 9.4], [-20, 9.4], [-60, 1.2], [-94, 9.4], [-120.2, 3.6]], lines:['「請問老街往哪邊走？」', '「這座橋拍起來好漂亮。」']},
   // East of the ditch: the farm and the fish ponds.
   {name:'顧田的阿伯', form:'man', years:68, cut:'crop', pace:.8, hours:[5.5, 11], period:80,
    route:[[93, 0], [93, -36.6], [104, -37.2], [114, -37.2], [93, -37.2], [93, -62], [93, 0]], action:'look', lines:['「水要顧好，稻子才會漂亮。」', '「今年雨水還可以。」']},
@@ -647,9 +647,11 @@ function threads(list) {
     el.innerHTML = '<li><strong>剛到汐尾村</strong><span>' + esc(start) + '</span></li>';
     return;
   }
-  // Every open case is listed and moves on its own; the list scrolls when it is long.
-  el.innerHTML = list.map(t => '<li class="' + t.state + '"><strong>' + (t.state === 'rumor' ? '聽說・' : '') + esc(t.title) + '</strong>' +
-    t.steps.slice(0, t.state === 'active' ? 2 : 1).map(x => '<span>' + esc(x.text) + '</span>').join('') + '</li>').join('');
+  // Every open case moves on its own. The corner shows four; the notebook holds the rest.
+  const shown = list.slice(0, 4), more = list.length - shown.length;
+  el.innerHTML = shown.map(t => '<li class="' + t.state + '"><strong>' + (t.state === 'rumor' ? '聽說・' : '') + esc(t.title) + '</strong>' +
+    [...new Set(t.steps.map(x => x.text))].slice(0, t.state === 'active' ? 2 : 1).map(x => '<span>' + esc(x) + '</span>').join('') + '</li>').join('') +
+    (more > 0 ? '<li class="more"><span>還有 ' + more + ' 件，看調查手記</span></li>' : '');
 }
 
 // ---- The map in the corner ----

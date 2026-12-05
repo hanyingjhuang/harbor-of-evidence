@@ -104,7 +104,7 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
   for (const x of [-146.3, 146]) slab(x, x + .3, 0, BANK.h, BANK.foot, BANK.zf, '#a29e92', look('stone'));
   {
     // 汐尾溪 above the bank: a walled channel with railings, crossed by three road bridges.
-    slab(-102, -86, -1.05, -1.0, -236, -140, '#4b7378', look('water'));
+    slab(-102, -86, -1.05, -.975, -236, -140, '#4b7378', look('water'));
     for (const x of [-102.3, -86]) slab(x, x + .3, -1.4, .3, -236, BANK.back, '#9c998d', look('stone'));
     const bridges = [[-106, -100], [-150, -142], [-196, -190]], open = [[-236, -196], [-190, -150], [-142, -106], [-100, BANK.back]];
     for (const [a, b] of open) {
@@ -306,7 +306,7 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
       for (let x = x0 + 2; x < x1 - 2; x += 4) wins.push({a: x, b: x + 2.6, lo: y0 + .9, hi: y0 + 2.6, glass: '#9fb4b2'});
       wall('x', bz1 - 2.2, x0, x1, y0, y1, .22, '#e9e2d0', wins);
       wall('x', bz0, x0, x1, y0, y1, .22, '#e9e2d0', wins.map(w => ({...w, lo: y0 + 1.1})));
-      slab(x0, x1, y0 + 3.2, y0 + 3.4, bz0, bz1, '#c8c1af', look('stone'));
+      slab(x0, x1, y0 + 3.2, y0 + 3.42, bz0, bz1, '#c8c1af', look('stone'));
       if (f) { slab(x0, x1, y0, y0 + 1.05, bz1 - .15, bz1, '#e9e2d0', look('stone')); slab(x0, x1, y0 + 1.05, y0 + 1.12, bz1 - .2, bz1 + .05, '#b0503a', look('stone')); }
     }
     for (let x = x0; x <= x1; x += 4) slab(x - .2, x + .2, 0, top, bz1 - .4, bz1, '#e9e2d0', solid('stone'));
@@ -342,7 +342,7 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
     // Tea fields: clipped rows on flat ground below the hills, with paths between blocks of rows.
     for (let bx = 62; bx < 136; bx += 12) for (let bz = -226; bz < -204; bz += 11)
       for (let x = bx; x < bx + 10.5; x += 1.5) HP.place(api, 'teaRow', x, bz + 5, 0, {noFoot: true});
-    api.nogo?.(61.4, 136.4, -226.5, -204.5);
+    api.nogo?.(61.4, 144.6, -226.5, -204.5);
     for (let x = 60; x < 138; x += 20) { const z = -202.5; HP.place(api, 'crate', x, z, 0, {color: '#b48f5e'}); }
     // A timber lookout tower at the corner of the tea fields; its ladder climbs to the deck.
     const tx = 132, tz = -199.5, th = 7;
@@ -464,7 +464,7 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
     roadX(-320, -150, ...R3, 2);
     // The apron, the quay wall with bollards and tire fenders, and the sea kept off by no-go zones.
     slab(-330, -142.5, 0, .03, 14, 30, '#a6a49b', look('stone'));
-    slab(-334, -142.5, -1.1, 0, 29.6, 30.2, '#8f8c82', look('stone'));
+    slab(-334, -142.5, -1.1, .055, 29.6, 30.2, '#8f8c82', look('stone'));
     for (let x = -326; x < -146; x += 6) if (x < -246 || x > -234) {
       cone(x, .3, 29.7, .16, .2, .6, '#3b3f3e', look('metal', {segments: 10})); ellipsoid(x, .62, 29.7, .2, .07, .2, '#3b3f3e', look('metal', {segments: 10}));
       ellipsoid(x + 3, -.45, 30.32, .28, .28, .12, '#232523', look('fabric', {segments: 12}));
@@ -558,7 +558,7 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
   // ---------- East of the ditch: the main street runs on to the coast, hamlets, paddies, ponds ----------
   {
     roadX(141.7, 330, 2, 10, 0);
-    slab(141.7, 330, .001, .02, -40.5, -37.5, '#a6a297', look('paving'));
+    slab(141.7, 330, .001, .008, -40.5, -37.5, '#a6a297', look('paving'));
     for (const [a, b] of [[196, 200], [276, 280]]) roadZ(a, b, -228, 20, 0);
     // A red cycle path along the coast between the windbreak and the beach.
     slab(146, 330, .001, .03, 17, 20, '#a5493b', look('paving'));
