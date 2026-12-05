@@ -54,6 +54,10 @@ for m in g.get("materials", []):
             # Brows and lashes: one natural color, shaded a little by the original, shape kept in alpha.
             lum = rgba[..., :3] @ np.array([.3, .59, .11]) / 255
             rgba[..., :3] = np.array(flat, np.float32) * (.85 + .3 * lum)[..., None]
+        for x0, y0, x1, y1 in opt.get("hide", {}).get(role, []):
+            # Regions only the clothes ever cover: flat atlas background, so the file shows no body.
+            H, W = rgba.shape[:2]
+            rgba[int(y0 * H):int(y1 * H), int(x0 * W):int(x1 * W), :3] = rgba[2, 2, :3]
         if tint:
             rgba[..., :3] *= np.array(tint, np.float32)
         im = Image.fromarray(np.clip(rgba, 0, 255).astype(np.uint8), "RGBA").resize((side, side), Image.LANCZOS)
