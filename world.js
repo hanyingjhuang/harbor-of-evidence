@@ -805,22 +805,23 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  const people=new Map(),propMeshes=new Map(),skinScratch=new Float32Array(28*16),restPoses=new Map();let motion=null;
  if(gl&&!softwareGPU&&!/[?&]figures\b/.test(location.search))setTimeout(()=>loadPeople().catch(e=>console.warn('People failed to load',e)),800);
  async function loadPeople(){
-   const cast=await (await fetch('models/people/cast.json')).json(),bodies=new Map();
+   const cast=await fetchRetry('models/people/cast.json','json'),bodies=new Map();
    loadMotion().catch(e=>console.warn('Motion failed to load',e));
    const jobs=[];let freed=0;
    for(const a of [player,...actors]){
      const id=a.type==='item'?null:cast[a===player?'調查員':a.name];if(!id)continue;
      if(!bodies.has(id))bodies.set(id,loadBody(id));
      a.motionSet=/Female/.test(id)?'f':'m';
+     // A person that still fails after the retries keeps the drawn figure; everyone else loads regardless.
      jobs.push(bodies.get(id).then(body=>{a.rig=body.rig;people.set(a,body);
        // The drawn figure's GPU copy is no longer needed; its CPU copy still answers clicks.
-       const m=a===player?playerMesh:actorMeshes[a.index];if(m&&m.id){gl.deleteBuffer(m.id);const k=resources.buffers.indexOf(m.id);if(k>=0)resources.buffers.splice(k,1);freed+=m.count*24;m.id=null}}));
+       const m=a===player?playerMesh:actorMeshes[a.index];if(m&&m.id){gl.deleteBuffer(m.id);const k=resources.buffers.indexOf(m.id);if(k>=0)resources.buffers.splice(k,1);freed+=m.count*24;m.id=null}}).catch(()=>{}));
    }
    await Promise.all(jobs);window.harborPeople={bodies:bodies.size,people:people.size,freedMB:+(freed/1e6).toFixed(1)};
  }
  async function loadMotion(){
    const sets={};
-   for(const g of ['m','f']){const data=await (await fetch('models/motion/'+g+'.json')).json();
+   for(const g of ['m','f']){const data=await fetchRetry('models/motion/'+g+'.json','json');
      for(const c of Object.values(data.clips)){c.q=new Float32Array(c.q);c.hip=new Float32Array(c.hip);let d=0;for(let i=1;i<c.hip.length;i+=3)d+=c.hip[i];c.drop=d/c.n}sets[g]=data.clips}
    motion=sets;
  }
@@ -829,10 +830,15 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,e);gl.generateMipmap(gl.TEXTURE_2D);
      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
      const an=gl.getExtension('EXT_texture_filter_anisotropic');if(an)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
-     gl.activeTexture(gl.TEXTURE0);ok(t)};e.onerror=no;e.src=url});
+     gl.activeTexture(gl.TEXTURE0);ok(t)};let tries=0;e.onerror=()=>++tries>2?no(new Error(url)):setTimeout(()=>{e.src=url+'?retry='+tries},900*tries);e.src=url});
+ }
+ // Downloads are retried twice, so one dropped connection does not cost a person.
+ async function fetchRetry(url,kind){
+   for(let k=0;;k++){try{const r=await fetch(url);if(!r.ok)throw new Error(url+' '+r.status);return await r[kind]()}
+     catch(e){if(k>=2)throw e;await new Promise(ok=>setTimeout(ok,900*(k+1)))}}
  }
  async function loadBody(id){
-   const dir='models/people/'+id+'/',m=await (await fetch(dir+'mesh.json')).json(),bin=await (await fetch(dir+'mesh.bin')).arrayBuffer();
+   const dir='models/people/'+id+'/',m=await fetchRetry(dir+'mesh.json','json'),bin=await fetchRetry(dir+'mesh.bin','arrayBuffer');
    const n=m.vertices,P=new Float32Array(bin,m.at.position,n*3),N=new Int8Array(bin,m.at.normal,n*3),S=new Uint8Array(bin,m.at.skin,n*5),I=new Uint16Array(bin);
    // Same 24-byte vertex as the figures: the spare bytes 15 and 21-23 hold the second and third bones and weights.
    const ab=new ArrayBuffer(n*24),F=new Float32Array(ab),B=new Int8Array(ab),U=new Uint8Array(ab),first=Math.min(...m.groups.map(g=>g.start));
