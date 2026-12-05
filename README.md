@@ -10,7 +10,7 @@ You arrive in 汐尾村, a fishing village that a news report has labeled a "can
 
 From the repository folder, run `python3 -m http.server 8000` and open http://localhost:8000.
 
-Walk by clicking the ground or with WASD and the arrow keys. Click a person to talk, or an object to look at it; number keys pick a reply, and walking away ends the conversation (a question left unanswered is asked again at the next meeting). The map in the upper left marks the people and things that can move a case forward; click it or press M for the whole map. The list below it names the next step for every open case. Villagers with news walk up to you on their own. **調查手記** opens the notebook, and the game saves after every choice.
+Walk by clicking the ground or with WASD and the arrow keys. Click a person to talk, or an object to look at it; number keys pick a reply, and walking away ends the conversation (a question left unanswered is asked again at the next meeting). The map in the upper left marks the people and things that can move a case forward; click it or press M for the whole map. The list below it names the next step for every open case. Villagers with news walk up to you on their own. Drag to look around; V or the **自動視角** button switches between the automatic follow view, first person, a high view from behind and a view from far above. **調查手記** opens the notebook, and the game saves after every choice.
 
 ## How a case works
 
@@ -49,7 +49,7 @@ Walk by clicking the ground or with WASD and the arrow keys. Click a person to t
 | `world.js`, `harbor-*.js` | Renderer, surface patterns, detailed furniture and vehicles, people, boats, animals and software fallback |
 | `game.js` | Clock, conversations, notebook, saving |
 | `tools/playthrough.js` | Offline checker for the conversation graph |
-| `models/people/`, `tools/people/` | The people who play every character (Microsoft Rocketbox, MIT License) and the scripts that fit them to the game's skeleton |
+| `models/people/`, `models/motion/`, `tools/people/` | The people who play every character and the motion-capture clips that move them (Microsoft Rocketbox, MIT License), and the scripts that fit both to the game's skeleton |
 | `models/fisherman/`, `models/monobloc-chair/`, `tools/build-villager.py`, `tools/pack-model.py`, `tools/fisherman.json` | Imported test models and the scripts that built them |
 
 ## Checking the stories
@@ -69,7 +69,7 @@ Walk by clicking the ground or with WASD and the arrow keys. Click a person to t
 
 ## People
 
-Every villager, passer-by and the investigator is played by one of 49 people from the [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) avatar library, copyright 2020 Microsoft and released under the MIT License, whose notice ships in `models/people/LICENSE`. `models/people/cast.json` names the person behind each character, and most passers-by share a person with someone else. `tools/people/convert-people.sh` fetches each person from GitHub, fits it in Blender to the game's skeleton with `tools/people/export-avatar.py` so that walking, sitting, blinking and talking move it, and shrinks its textures to 512 pixels with `tools/people/pack-avatar.py`. A person whose name ends in `_gray` is a copy with the hair drawn toward silver by `tools/people/gray-variant.py`, worn by the older women. The people load in the background, and the drawn figures stand in until they arrive. Adding `?figures` to the address keeps the drawn figures, and so does a browser that draws WebGL in software.
+Every villager, passer-by and the investigator is played by one of 49 people from the [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) avatar library, copyright 2020 Microsoft and released under the MIT License, whose notice ships in `models/people/LICENSE`. `models/people/cast.json` names the person behind each character, and most passers-by share a person with someone else. `tools/people/convert-people.sh` fetches each person from GitHub, fits it in Blender to the game's skeleton with `tools/people/export-avatar.py` so that walking, sitting, blinking and talking move it, and shrinks its textures to 512 pixels with `tools/people/pack-avatar.py`. A person whose name ends in `_gray` is a copy with the hair drawn toward silver by `tools/people/gray-variant.py`, worn by the older women. They move on motion-capture clips from the same library: walking and running at six speeds, standing, glancing around, sitting, talking, listening, working with their hands and crouching. `tools/people/convert-motion.sh` fetches the clips and bakes them with `tools/people/bake-clips.py` into `models/motion/m.json` and `f.json`, one set for men and one for women. Each clip's step length is matched to the distance walked, so a planted foot barely slides. Reading, writing, typing and the microscope keep hand poses drawn for the props they hold, and climbing and jumping keep drawn poses. The people load in the background, and the drawn figures stand in until they arrive. Adding `?figures` to the address keeps the drawn figures, and so does a browser that draws WebGL in software.
 
 ## Imported test models
 

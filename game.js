@@ -845,6 +845,10 @@ function overlay() {
 
 // ---- Start ----
 $('journal').onclick = () => journal();
+// The view button cycles the four camera modes; V does the same from the keyboard.
+const viewNames = {auto:'自動視角', first:'第一人稱', high:'俯視', god:'上帝視角'};
+$('view').onclick = () => engine?.camera?.('mode');
+window.harborViewMode = m => { $('view').textContent = viewNames[m] || viewNames.auto; toast('視角：' + (viewNames[m] || viewNames.auto)); };
 $('menu').onclick = menu;
 $('jump').onclick = () => engine?.jump?.();
 $('dismiss').onclick = () => $('arrival').hidden = true;

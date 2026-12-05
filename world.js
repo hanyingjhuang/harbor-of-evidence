@@ -477,7 +477,7 @@ function skeleton(actor,t){
    const airborneArm=air*(.30+.62*Math.sin(Math.PI*(jump?.progress||0)));
    const reach=(1+sign*Math.sin(rung))*.5,handReach=climb*(1.60+reach*.95);
    const climbKnee=climb*(.26+(1-reach)*.73);
-   child(arm,bones[1],trs(sign*(rig?rig.shoulder[0]:.186),rig?rig.shoulder[1]:.416,rig?rig.shoulder[2]:0,step*sign*(.44+.33*run)-w*upper-explain+armSwing-airborneArm-seat*.42-handReach,0,sign*(.085+air*.10)+w*inward));
+   child(arm,bones[1],trs(sign*(rig?rig.shoulder[0]:.186),rig?rig.shoulder[1]:.416,rig?rig.shoulder[2]:0,-step*sign*(.44+.33*run)-w*upper-explain+armSwing-airborneArm-seat*.42-handReach,0,sign*(.085+air*.10)+w*inward));
    child(arm+1,bones[arm],trs(0,-(rig?rig.upper:.270),0,-.13-(1-footPhase)*gait*.09-w*elbow-explain-air*.28-load*.12-run*(.73+.10*sign*step)-seat*.67-climb*(.97-.4*reach),w*twist,w*inward*.54));
    child(arm+2,bones[arm+1],trs(0,-(rig?rig.fore:.234),0,w*wrist,w*twist*.45));
    const angle=-footPhase*(.49+.32*run)*gait-squat-tuck*(side?.53:.32)-seat*1.40-climbKnee;
@@ -487,6 +487,57 @@ function skeleton(actor,t){
    child(leg+2,bones[leg+1],trs(0,-.386,0,-angle-bend*(load>.01?1:.66)+air*.10));
  }
  const out=new Float32Array(15*16);bones.forEach((m,i)=>out.set(m,i*16));return out;
+}
+// ---- Motion clips ----
+// A clip frame holds, for each of the 15 body bones, the rotation (x, y, z, w) that takes the fitted rest pose
+// to the clip's pose, and the hips' offset. Poses blend in that form and are then chained from the hips
+// outward onto the person's own rest skeleton, so one clip fits every body.
+const BONE_PARENT=[-1,0,1,1,3,4,1,6,7,0,9,10,0,12,13];
+function poseAccumulator(){return {q:new Float32Array(60),h:new Float32Array(3),w:0}}
+function addPose(acc,q,qo,h,ho,weight){
+  // Quaternions are summed after matching signs and normalized once all clips are in.
+  for(let j=0;j<15;j++){const o=j*4,s=acc.w>0&&acc.q[o]*q[qo+o]+acc.q[o+1]*q[qo+o+1]+acc.q[o+2]*q[qo+o+2]+acc.q[o+3]*q[qo+o+3]<0?-weight:weight;
+    for(let k=0;k<4;k++)acc.q[o+k]+=q[qo+o+k]*s}
+  for(let k=0;k<3;k++)acc.h[k]+=h[ho+k]*weight;acc.w+=weight;
+}
+function addClip(acc,clip,u,weight){
+  // u counts frames and wraps; neighboring frames are mixed in proportion.
+  if(weight<=1e-4)return;
+  const n=clip.n,f=u-Math.floor(u),i0=((Math.floor(u)%n)+n)%n,i1=(i0+1)%n;
+  addPose(acc,clip.q,i0*60,clip.hip,i0*3,weight*(1-f));
+  if(f>1e-4)addPose(acc,clip.q,i1*60,clip.hip,i1*3,weight*f);
+}
+function quatOf(m,o){
+  // Rotation part of a column-major 4x4 matrix at offset o, as (x, y, z, w).
+  const a=m[o],b=m[o+4],c=m[o+8],d=m[o+1],e=m[o+5],f=m[o+9],g=m[o+2],h=m[o+6],i=m[o+10],tr=a+e+i;
+  let x,y,z,w;
+  if(tr>0){const s=Math.sqrt(tr+1)*2;w=.25*s;x=(h-f)/s;y=(c-g)/s;z=(d-b)/s}
+  else if(a>e&&a>i){const s=Math.sqrt(1+a-e-i)*2;w=(h-f)/s;x=.25*s;y=(b+d)/s;z=(c+g)/s}
+  else if(e>i){const s=Math.sqrt(1+e-a-i)*2;w=(c-g)/s;x=(b+d)/s;y=.25*s;z=(f+h)/s}
+  else{const s=Math.sqrt(1+i-a-e)*2;w=(d-b)/s;x=(c+g)/s;y=(f+h)/s;z=.25*s}
+  return [x,y,z,w];
+}
+function chainPose(root,rest,acc){
+  // rest: the person's rest skeleton at the origin (15 matrices); acc: blended rotations and hip offset.
+  const out=new Float32Array(240),P=[],R=[];
+  for(let j=0;j<15;j++){
+    const o=j*4,q=acc.q,l=Math.hypot(q[o],q[o+1],q[o+2],q[o+3])||1,x=q[o]/l,y=q[o+1]/l,z=q[o+2]/l,w=q[o+3]/l;
+    const m=[1-2*(y*y+z*z),2*(x*y+w*z),2*(x*z-w*y),2*(x*y-w*z),1-2*(x*x+z*z),2*(y*z+w*x),2*(x*z+w*y),2*(y*z-w*x),1-2*(x*x+y*y)];
+    const p0=[rest[j*16+12],rest[j*16+13],rest[j*16+14]],par=BONE_PARENT[j];
+    let p1;
+    if(par<0)p1=[p0[0]+acc.h[0],p0[1]+acc.h[1],p0[2]+acc.h[2]];
+    else{const M=R[par],a=P[par],r0=[rest[par*16+12],rest[par*16+13],rest[par*16+14]],d=[p0[0]-r0[0],p0[1]-r0[1],p0[2]-r0[2]];
+      p1=[a[0]+M[0]*d[0]+M[3]*d[1]+M[6]*d[2],a[1]+M[1]*d[0]+M[4]*d[1]+M[7]*d[2],a[2]+M[2]*d[0]+M[5]*d[1]+M[8]*d[2]]}
+    P[j]=p1;R[j]=m;
+    const D=new Float32Array([m[0],m[1],m[2],0,m[3],m[4],m[5],0,m[6],m[7],m[8],0,
+      p1[0]-(m[0]*p0[0]+m[3]*p0[1]+m[6]*p0[2]),p1[1]-(m[1]*p0[0]+m[4]*p0[1]+m[7]*p0[2]),p1[2]-(m[2]*p0[0]+m[5]*p0[1]+m[8]*p0[2]),1]);
+    out.set(mul(root,mul(D,rest.subarray(j*16,j*16+16))),j*16);
+  }
+  return out;
+}
+function invertRigid(m){
+  const o=new Float32Array(16);for(let c=0;c<3;c++)for(let r=0;r<3;r++)o[c*4+r]=m[r*4+c];
+  for(let r=0;r<3;r++)o[12+r]=-(o[r]*m[12]+o[4+r]*m[13]+o[8+r]*m[14]);o[15]=1;return o;
 }
 function propAmount(a){return ['read','inspect','write','annotate'].includes(a.action)?a.working||0:0}
 // Pick the rendered surface in the local coordinates of its bone. The triangle
@@ -751,19 +802,27 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  // Imported people (Microsoft Rocketbox avatars, MIT license): each villager's skinned body replaces the
  // drawn figure once it has loaded. The figure's own mesh still answers clicks, carries held props and
  // serves every software path, and it stands in while the bodies download.
- const people=new Map(),propMeshes=new Map(),skinScratch=new Float32Array(28*16);
+ const people=new Map(),propMeshes=new Map(),skinScratch=new Float32Array(28*16),restPoses=new Map();let motion=null;
  if(gl&&!softwareGPU&&!/[?&]figures\b/.test(location.search))setTimeout(()=>loadPeople().catch(e=>console.warn('People failed to load',e)),800);
  async function loadPeople(){
    const cast=await (await fetch('models/people/cast.json')).json(),bodies=new Map();
+   loadMotion().catch(e=>console.warn('Motion failed to load',e));
    const jobs=[];let freed=0;
    for(const a of [player,...actors]){
      const id=a.type==='item'?null:cast[a===player?'調查員':a.name];if(!id)continue;
      if(!bodies.has(id))bodies.set(id,loadBody(id));
+     a.motionSet=/Female/.test(id)?'f':'m';
      jobs.push(bodies.get(id).then(body=>{a.rig=body.rig;people.set(a,body);
        // The drawn figure's GPU copy is no longer needed; its CPU copy still answers clicks.
        const m=a===player?playerMesh:actorMeshes[a.index];if(m&&m.id){gl.deleteBuffer(m.id);const k=resources.buffers.indexOf(m.id);if(k>=0)resources.buffers.splice(k,1);freed+=m.count*24;m.id=null}}));
    }
    await Promise.all(jobs);window.harborPeople={bodies:bodies.size,people:people.size,freedMB:+(freed/1e6).toFixed(1)};
+ }
+ async function loadMotion(){
+   const sets={};
+   for(const g of ['m','f']){const data=await (await fetch('models/motion/'+g+'.json')).json();
+     for(const c of Object.values(data.clips)){c.q=new Float32Array(c.q);c.hip=new Float32Array(c.hip);let d=0;for(let i=1;i<c.hip.length;i+=3)d+=c.hip[i];c.drop=d/c.n}sets[g]=data.clips}
+   motion=sets;
  }
  function imageTexture(url){
    return new Promise((ok,no)=>{const e=new Image();e.onload=()=>{const t=gl.createTexture();resources.textures.push(t);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,t);
@@ -945,7 +1004,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  const arrivalFocus=setup.viewTarget||setup.hero;
  const arrivalYaw=arrivalFocus?Math.atan2(arrivalFocus.x-player.x,player.z-arrivalFocus.z):-.52;
  if(arrivalFocus)player.heading=Math.PI-arrivalYaw;
- let speaker=-1,speakerPose=null,yaw=arrivalYaw,pitch=.17,distance=5.15,yawGoal=yaw,pitchGoal=pitch,distGoal=distance,armLength=distance,time=0,last=0,shadowAt=-99,previousRoom='?',motionX=0,motionZ=0,path=[],target=-1,repathAt=0,orbitAt=-100;
+ let viewMode='auto',firstBlend=0,adjustedAt=-100,speaker=-1,speakerPose=null,yaw=arrivalYaw,pitch=.17,distance=5.15,yawGoal=yaw,pitchGoal=pitch,distGoal=distance,armLength=distance,time=0,last=0,shadowAt=-99,previousRoom='?',motionX=0,motionZ=0,path=[],target=-1,repathAt=0,orbitAt=-100;
  let pose=null,afterStand=null,pendingUse=null,runToggle=false,travelSpeed=0,showSelf=true,wasPaused=false,walkedOff=false;
  let W=1,H=1,eye=[0,3,12],cameraAt=[0,1,0],right=[1,0,0],up=[0,1,0],forward=[0,0,-1],vp=ident(),lens=Math.tan(.94/2),touch=null,pinch=null;
  const enabled=new Set();
@@ -1041,8 +1100,84 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    if(!actor||actor.type==='item')return;
    actor.utterance=window.harborSpeechPhrase?.(String(line||''),time);
  }
+ // Imported people walk, run, stand, sit, talk, crouch and work on the motion clips. Handwork at a prop
+ // (reading, writing, typing, the microscope) keeps the drawn arms, and climbing and jumping keep the drawn
+ // body; both blend in and out over a moment.
+ function drawnPose(proc,root,rest,scale,heading){
+   const c=Math.cos(heading),s=Math.sin(heading),inv=new Float32Array([c/scale,0,s/scale,0,0,1/scale,0,0,-s/scale,0,c/scale,0,0,0,0,1]);
+   inv[12]=-(inv[0]*root[12]+inv[4]*root[13]+inv[8]*root[14]);inv[13]=-(inv[1]*root[12]+inv[5]*root[13]+inv[9]*root[14]);inv[14]=-(inv[2]*root[12]+inv[6]*root[13]+inv[10]*root[14]);
+   const q=new Float32Array(60),h=new Float32Array(3);
+   for(let j=0;j<15;j++){const L=mul(inv,proc.subarray(j*16,j*16+16));q.set(quatOf(mul(L,invertRigid(rest.subarray(j*16,j*16+16))),0),j*4);
+     if(!j)for(let k=0;k<3;k++)h[k]=L[12+k]-rest[12+k]}
+   return {q,h};
+ }
+ function clipBones(actor){
+   const proc=skeleton(actor,time),set=motion&&people.has(actor)&&motion[actor.motionSet||'m'];
+   if(!set)return proc;
+   const dt=Math.min(.1,Math.max(0,time-(actor.clipT??time)));actor.clipT=time;
+   const moved=actor.clipX===undefined?0:Math.hypot(actor.x-actor.clipX,actor.z-actor.clipZ);actor.clipX=actor.x;actor.clipZ=actor.z;
+   const step=moved>1.5?0:moved,v=dt>0?step/dt:actor.clipV||0;
+   actor.clipV=smooth(actor.clipV||0,v,8,dt);actor.clipG=smooth(actor.clipG||0,actor.clipV>.15?1:0,6,dt);
+   // Clip speeds and strides are for a full-size body; a child's are scaled down with it.
+   const size=actor.scale||1,pace=actor.clipV/size;
+   const jump=actor.jump,seat=actor.seatedPose||0,climb=actor.climbPose||0,air=jump?.airPose||0,load=jump?.compression||0;
+   const want=(1-climb)*(1-air)*(1-Math.min(1,load*3));
+   actor.clipW=smooth(actor.clipW??want,want,9,dt);
+   if(actor.clipW<.01)return proc;
+   const g=actor.clipG*(1-seat),action=actor.action||'idle',busy=actor.working||0;
+   const hands=/^(read|write|annotate|type|microscope)$/.test(action)?busy:0,handle=action==='inspect'?busy:0;
+   if(actor.clipV>.4)actor.crouchUntil=0;
+   actor.crouchW=smooth(actor.crouchW||0,time<(actor.crouchUntil||0)?1:0,5,dt);
+   actor.listenW=smooth(actor.listenW||0,actor===player&&speaker>=0?1:0,4,dt);
+   const crouch=actor.crouchW*(1-seat),stand=(1-seat)*(1-crouch)*(1-g),talk=actor===player?0:Math.min(1,actor.talking||0);
+   // Talking takes over from work, and work from listening; what is left stands idle.
+   const work=handle*(1-talk),listen=actor.listenW*(1-talk)*(1-work),free=Math.max(0,1-talk-work-listen);
+   // Speed picks the clips: three walks, then three runs; a cycle covers that blend's own stride.
+   const fam=(names,speed)=>{const c=names.map(n=>set[n]);if(speed<=c[0].speed)return [[c[0],1]];
+     for(let k=1;k<c.length;k++)if(speed<=c[k].speed){const f=(speed-c[k-1].speed)/(c[k].speed-c[k-1].speed);return [[c[k-1],1-f],[c[k],f]]}
+     return [[c[c.length-1],1]]};
+   const run=actor.runWeight||0,mix=[...fam(['walk_slow','walk','walk_fast'],pace).map(([c,w])=>[c,w*(1-run)]),...fam(['jog','run','sprint'],pace).map(([c,w])=>[c,w*run])];
+   const stride=mix.reduce((s,[c,w])=>s+c.cycle*w,0)||1.2;
+   actor.cycle=((actor.cycle||0)+step/(stride*size))%1;
+   // Now and then someone standing about glances around; each glance plays once.
+   const look=set.look,ld=look.n/look.fps;
+   if(time>(actor.lookNext??(actor.index%17)*1.9)){actor.lookStart=time;actor.lookNext=time+ld+8+(actor.index*7.31+time*3.7)%15}
+   const lt=time-(actor.lookStart??-99),glance=lt<ld?Math.sin(Math.PI*lt/ld)**2:0;
+   const acc=poseAccumulator(),at=c=>(time*c.fps+actor.index*41.3)%c.n;
+   addClip(acc,set.idle,at(set.idle),stand*free*(1-glance));addClip(acc,look,lt*look.fps,stand*free*glance);
+   addClip(acc,set.talk,at(set.talk),stand*talk);addClip(acc,set.listen,at(set.listen),stand*listen);
+   addClip(acc,set.work,at(set.work),stand*work);addClip(acc,set.crouch,at(set.crouch),crouch);
+   // Seated hips sit at the game's seat height: the clip's own drop is swapped for the seat's.
+   if(seat>.001){addClip(acc,set.sit,at(set.sit),seat);acc.h[1]+=seat*((.862-(actor.seatDrop??.32))/size-.862-set.sit.drop)}
+   for(const [c,w] of mix)addClip(acc,c,actor.cycle*c.n,w*g);
+   const scale=actor.scale||1,heading=actor.heading||0,root=trs(actor.x,jump?jump.y:ground(actor.x,actor.z),actor.z,0,heading,0,scale);
+   const key=actor.rig||'default';let rest=restPoses.get(key);
+   if(!rest){rest=skeleton({rig:actor.rig,x:0,z:0,heading:0,scale:1,index:0,phase:0,gait:0},0);restPoses.set(key,rest)}
+   const cw=actor.clipW,hw=hands*(1-actor.clipG)*(1-talk);
+   if(cw<.99||hw>.01){
+     const d=drawnPose(proc,root,rest,scale,heading);
+     // Handwork: the drawn spine, head and arms over the clip's hips and legs.
+     if(hw>.01){const q=new Float32Array(60);q.set(d.q.subarray(4,36),4);for(let j=4;j<36;j++)acc.q[j]*=1-hw;
+       for(let j=1;j<9;j++){const o=j*4,sg=acc.q[o]*q[o]+acc.q[o+1]*q[o+1]+acc.q[o+2]*q[o+2]+acc.q[o+3]*q[o+3]<0?-hw:hw;for(let k=0;k<4;k++)acc.q[o+k]+=q[o+k]*sg}}
+     if(cw<.99){for(let j=0;j<60;j++)acc.q[j]*=cw;for(let k=0;k<3;k++)acc.h[k]*=cw;acc.w=1;addPose(acc,d.q,0,d.h,0,1-cw)}
+   }
+   const out=chainPose(root,rest,acc);
+   // Petting: the right arm swings from the shoulder toward the animal's neck and strokes along its back.
+   const pet=actor.petAnimal!=null?wildlife?.debug?.()[actor.petAnimal]:null;
+   const reach=pet?actor.crouchW*Math.min(1,Math.max(0,(time-(actor.petStart||0)-.45)/.5)):0;
+   if(reach<.02)return out;
+   const S=[out[60],out[61],out[62]],H=[out[92],out[93],out[94]],k=pet.scale||1,stroke=.07*Math.sin(time*3.6);
+   const T=[pet.x+Math.sin(pet.heading)*(.08*k+stroke),(pet.species==='dog'?.36:.17)*k+(pet.y||0),pet.z+Math.cos(pet.heading)*(.08*k+stroke)];
+   // The clip's rotations live in the body's own frame, so the swing axis is turned back by the heading.
+   const v1=sub(H,S),v2=sub(T,S),aw=cross(v1,v2),ch=Math.cos(heading),sh=Math.sin(heading),axis=[ch*aw[0]-sh*aw[2],aw[1],sh*aw[0]+ch*aw[2]],n=Math.hypot(...axis);
+   if(n<1e-6)return out;
+   const ang=Math.acos(clamp(dot(v1,v2)/(Math.hypot(...v1)*Math.hypot(...v2)),-1,1))*reach,sn=Math.sin(ang/2)/n,r=[axis[0]*sn,axis[1]*sn,axis[2]*sn,Math.cos(ang/2)];
+   for(let j=3;j<6;j++){const o=j*4,[x,y,z,w]=acc.q.slice(o,o+4);
+     acc.q[o]=r[3]*x+r[0]*w+r[1]*z-r[2]*y;acc.q[o+1]=r[3]*y-r[0]*z+r[1]*w+r[2]*x;acc.q[o+2]=r[3]*z+r[0]*y-r[1]*x+r[2]*w;acc.q[o+3]=r[3]*w-r[0]*x-r[1]*y-r[2]*z}
+   return chainPose(root,rest,acc);
+ }
  function figureBones(actor){
-   const base=skeleton(actor,time);
+   const base=clipBones(actor);
    if(!window.harborFacePalette)return base;
    return window.harborFacePalette(base,actor,time,speaker===actor.index&&actor!==player,actor===player?'調查員':actor.name);
  }
@@ -1246,7 +1381,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    const aside=a.stand&&!plan.seat&&Math.hypot(plan.x-a.x,plan.z-a.z)>.25;
    const look=plan.focus?Math.atan2(plan.focus[0]-a.x,plan.focus[1]-a.z):aside?Math.atan2(plan.x-a.x,plan.z-a.z):plan.heading||0;
    if(plan.seat){
-     a.seatHeading=plan.heading||0;a.seatDrop=plan.drop??.32;
+     a.seatHeading=plan.heading||0;a.seatDrop=plan.drop??seatDropAt(plan.x,plan.z);
      a.x=smooth(a.x,plan.x,6,dt);a.z=smooth(a.z,plan.z,6,dt);
      a.heading=turn(a.heading,a.seatHeading,6,dt);a.seatedPose=smooth(a.seatedPose||0,1,4,dt);return;
    }
@@ -1328,6 +1463,11 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    if(hit.type==='animal')return wildlife?.point?.(hit.index);
    return null
  }
+ // How far the hips drop to sit at (x, z): from the seat registered there, else a chair's height.
+ function seatDropAt(x,z){
+   let best=null,bd=.7;for(const s of seats){const d=Math.hypot(s.x-x,s.z-z);if(d<bd){bd=d;best=s}}
+   return best?clamp(.862-(best.y-ground(x,z)+.062),.15,.5):.32;
+ }
  function extraRadius(hit){
    if(hit.type==='animal')return 1.33;
    if(hit.type==='secret')return 1.50;
@@ -1341,7 +1481,10 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  function engageExtra(hit,goal){
    path=[];target=-1;pendingUse=null;motionX=motionZ=0;travelSpeed=0;
    if(hit.type==='seat'){
-     const seat=seats[hit.index];pose={stage:'lowering',seat,age:0,front:goal,startX:player.x,startZ:player.z};
+     const seat=seats[hit.index],gx=goal.x-seat.x,gz=goal.z-seat.z,gl=Math.hypot(gx,gz)||1;
+     // Sitting starts from just in front of the seat, toward the clear spot, where a table leaves room.
+     let near=goal;for(const r of [.38,.5,.62])if(r<gl&&!nav.foot(seat.x+gx/gl*r,seat.z+gz/gl*r,.2)){near={x:seat.x+gx/gl*r,z:seat.z+gz/gl*r};break}
+     pose={stage:'approach',seat,age:0,front:goal,near,startX:player.x,startZ:player.z};
      player.seatDrop=clamp(.862-(seat.y-player.jump.y+.062),.15,.50);
      window.questAudio?.play('sit',{intensity:.65});return true
    }
@@ -1351,7 +1494,12 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
        duration:.60+Math.abs(climb.high.y-climb.low.y)/.91};
      window.questAudio?.play('climb',{intensity:.59});return true
    }
-   if(hit.type==='animal')return Boolean(wildlife?.inspect?.(hit.index,player,time));
+   if(hit.type==='animal'){
+     const done=wildlife?.inspect?.(hit.index,player,time);
+     // Petting: the player turns to the animal and crouches until they move off.
+     if(done==='pet'){const an=wildlife.debug?.()[hit.index];if(an)player.heading=Math.atan2(an.x-player.x,an.z-player.z);player.crouchUntil=time+3.4;player.petAnimal=hit.index;player.petStart=time}
+     return Boolean(done)
+   }
    const secret=secrets.get(hit.index);if(secret){secret.activate?.();return true}
    return false
  }
@@ -1387,14 +1535,32 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    if(!pose)return false;
    const p=pose;p.age+=dt;player.gait=smooth(player.gait,0,12,dt);player.runWeight=smooth(player.runWeight||0,0,10,dt);travelSpeed=0;
    if(p.seat){
-     if(p.stage==='seated'&&(keys.has('w')||keys.has('a')||keys.has('s')||keys.has('d')||[...keys].some(k=>k.startsWith('arrow'))||touch?.mode==='move'&&touch.drag))stand();
+     // Sitting down: step to just in front of the seat, turn round, then lower the hips back onto it.
+     // Standing up reverses that and takes a step away to the clear spot in front.
+     const sh=p.seat.heading||0,near=p.near;
+     const walk=(to,speed)=>{const dx=to.x-player.x,dz=to.z-player.z,d=Math.hypot(dx,dz);if(d<=.04||p.age>3)return false;
+       const s=Math.min(d,speed*dt);player.x+=dx/d*s;player.z+=dz/d*s;player.phase+=s*5.3;player.gait=Math.min(.6,d*3);
+       player.heading=turn(player.heading,Math.atan2(dx,dz),10,dt);return true};
+     if(p.stage==='approach'||p.stage==='turn'){
+       if(p.stage==='approach'&&walk(near,1.1))return true;
+       if(p.stage==='approach'){p.stage='turn';p.age=0}
+       player.heading=turn(player.heading,sh,9,dt);
+       if(Math.abs(Math.atan2(Math.sin(player.heading-sh),Math.cos(player.heading-sh)))>.12&&p.age<.6)return true;
+       p.stage='lowering';p.age=0;p.startX=player.x;p.startZ=player.z;
+     }
+     if(p.stage==='leave'){
+       if(walk(p.front,1.2))return true;
+       pose=null;player.seatedPose=0;const next=afterStand;afterStand=null;next?.();return true;
+     }
+     if(p.stage!=='rising'&&p.stage!=='lowering'&&(keys.has('w')||keys.has('a')||keys.has('s')||keys.has('d')||[...keys].some(k=>k.startsWith('arrow'))||touch?.mode==='move'&&touch.drag))stand();
      const entering=p.stage!=='rising',t=ease01(p.age/(entering?.62:.48));
      player.seatedPose=entering?t:p.startBlend*(1-t);
-     player.heading=turn(player.heading,p.seat.heading,12,dt);
-     player.x=p.startX+((entering?p.seat.x:p.front.x)-p.startX)*t;
-     player.z=p.startZ+((entering?p.seat.z:p.front.z)-p.startZ)*t;
+     player.heading=turn(player.heading,sh,12,dt);
+     const to=entering?p.seat:near;
+     player.x=p.startX+(to.x-p.startX)*t;
+     player.z=p.startZ+(to.z-p.startZ)*t;
      if(t>=1&&p.stage==='lowering')p.stage='seated';
-     if(t>=1&&!entering){pose=null;player.seatedPose=0;const next=afterStand;afterStand=null;next?.()}
+     if(t>=1&&!entering){p.stage='leave';p.age=0;player.seatedPose=0}
      return true
    }
    const c=p.climb,q=clamp(p.age/p.duration,0,1),u=p.down?1-q:q;
@@ -1446,7 +1612,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
      const xx=dx,zz=dz;dx=xx*Math.cos(inputBasis)+zz*Math.sin(inputBasis);dz=xx*Math.sin(inputBasis)-zz*Math.cos(inputBasis);
    }else{inputBasis=null;inputDevice=''}
    const wantsRun=runToggle||keys.has('shift');
-   let speed=wantsRun?5.3:2.68;
+   let speed=wantsRun?5.3:2;
    if(!manual&&pendingUse){
      const command=pendingUse,goal=extraPoint(command.hit);
      if(!goal){pendingUse=null;path=[]}
@@ -1473,14 +1639,38 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    if(actual>.08){player.heading=turn(player.heading,Math.atan2(player.x-ox,player.z-oz),11,dt);player.phase+=traveled*(speed>3.5?4.50:5.3)}
 
  }
+ // Four ways to look. 'auto' follows behind and settles closer indoors and farther out when running;
+ // 'first' is the investigator's own eyes; 'high' looks down from above and behind; 'god' looks down on
+ // the whole neighborhood. In every mode only the player turns the view.
+ const VIEWS={auto:{pitch:.17,distance:5.15,near:.58,far:13,low:-.1,high:1.02},first:{pitch:.04,distance:0,near:0,far:0,low:-.62,high:.95},
+   high:{pitch:.62,distance:9.5,near:4,far:18,low:.3,high:1.12},god:{pitch:1.3,distance:24,near:14,far:50,low:.95,high:1.48}},VIEW_ORDER=Object.keys(VIEWS);
+ function setView(mode){
+   if(!VIEWS[mode])return viewMode;
+   viewMode=mode;pitchGoal=VIEWS[mode].pitch;distGoal=VIEWS[mode].distance;adjustedAt=-100;
+   window.harborViewMode?.(mode);return mode;
+ }
+ function zoom(f){
+   const v=VIEWS[viewMode];adjustedAt=time;
+   if(viewMode==='first'){if(f>1.05)setView('auto');return}
+   distGoal=clamp(distGoal*f,v.near,v.far);
+ }
+ function tilt(d){const v=VIEWS[viewMode];pitchGoal=clamp(pitchGoal+d,v.low,v.high);adjustedAt=time}
  function camera(action){
    if(alternate){alternate.camera?.(action);return}
-   const options={left:()=>yawGoal-=.25,right:()=>yawGoal+=.25,up:()=>pitchGoal=clamp(pitchGoal+.09,-.10,1.02),down:()=>pitchGoal=clamp(pitchGoal-.09,-.10,1.02),
-     in:()=>distGoal=clamp(distGoal/1.24,.58,13),out:()=>distGoal=clamp(distGoal*1.24,.58,13),reset:()=>{yawGoal=turn(yawGoal,Math.atan2(Math.sin(player.heading),-Math.cos(player.heading)),100,1);pitchGoal=.17;distGoal=5.15}};
+   if(VIEWS[action]){setView(action);return}
+   const options={left:()=>yawGoal-=.25,right:()=>yawGoal+=.25,up:()=>tilt(.09),down:()=>tilt(-.09),in:()=>zoom(1/1.24),out:()=>zoom(1.24),
+     reset:()=>{yawGoal=turn(yawGoal,Math.atan2(Math.sin(player.heading),-Math.cos(player.heading)),100,1);setView(viewMode)},
+     mode:()=>setView(VIEW_ORDER[(VIEW_ORDER.indexOf(viewMode)+1)%VIEW_ORDER.length])};
    if(options[action]){const before=yawGoal;options[action]();manualCamera(yawGoal-before)}
  }
  function updateCamera(dt,room){
    const talking=speakerPose&&speaker>=0?actors[speaker]:null;followTravel(dt,talking);
+   // The automatic view comes closer and a little higher indoors and backs off when running, unless the
+   // player has zoomed or tilted in the last ten seconds.
+   if(viewMode==='auto'&&!speakerPose&&time-adjustedAt>10){
+     distGoal=smooth(distGoal,(room?3.6:5.15)+1.2*(player.runWeight||0),1.2,dt);pitchGoal=smooth(pitchGoal,room?.24:.17,1.2,dt);
+   }
+   firstBlend=smooth(firstBlend,viewMode==='first'&&!talking?1:0,7,dt);
    yaw=turn(yaw,yawGoal,12,dt);pitch=smooth(pitch,pitchGoal,10,dt);distance=smooth(distance,distGoal,9,dt);
    // In conversation the view centers between the two speakers, a little toward the villager.
    track.x=smooth(track.x,talking?player.x+(talking.x-player.x)*.62:player.x,talking?6:7.6,dt);
@@ -1492,13 +1682,19 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    cameraAt=[track.x+ca*shoulder,talking?(1.12-.36*(talking.seatedPose||0))*talking.scale:1.39+track.y+player.gait*Math.sin(player.phase*2)*.014,track.z+sa*shoulder];
    const dir=[-sa*Math.cos(pitch),Math.sin(pitch),ca*Math.cos(pitch)];
    let available=distance;
-   for(let along=.35;along<distance;along+=.15){
+   if(viewMode!=='god')for(let along=.35;along<distance;along+=.15){
      const xx=cameraAt[0]+dir[0]*along,zz=cameraAt[2]+dir[2]*along,yy=cameraAt[1]+dir[1]*along;
      if(nav.view(xx,zz,.12,yy)||room&&along>.68&&roomAt(xx,zz)!==room){available=Math.max(.36,along-.19);break}
    }
    armLength=available<armLength?(armLength-available>.9?available:smooth(armLength,available,18,dt)):smooth(armLength,available,3,dt);
    showSelf=showSelf?armLength>.55:armLength>.8;
    eye=cameraAt.map((x,i)=>x+dir[i]*armLength);
+   if(firstBlend>.001){
+     // First person: the eye sits just in front of the face and looks along the view direction.
+     const e1=[player.x-dir[0]*.12,track.y+1.56*(player.scale||1),player.z-dir[2]*.12],a1=e1.map((x,i)=>x-dir[i]);
+     eye=eye.map((x,i)=>x+(e1[i]-x)*firstBlend);cameraAt=cameraAt.map((x,i)=>x+(a1[i]-x)*firstBlend);
+     if(firstBlend>.5)showSelf=false;
+   }
    forward=norm(sub(cameraAt,eye));right=norm(cross(forward,[0,1,0]));up=cross(right,forward);
    vp=mul(perspective(2*Math.atan(lens),W/H,.085,540),view(eye,cameraAt));
  }
@@ -1560,7 +1756,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
      const t=slab(eye,ray,lo,hi,best);if(t>.04&&t<best){best=t;hit={type:Math.abs(player.jump.y-b.y)<.60?'descend':'climb',index:i}}
    }
    const observed=wildlife?.pick?.(eye,ray,best,time);
-   if(observed&&observed.distance<best){best=observed.distance;hit={type:'animal',index:observed.id}}
+   if(observed&&observed.distance<best){best=observed.distance;hit={type:'animal',index:observed.id,verb:observed.verb}}
    if(!hit)return null;
    const block=wallDistance(ray,hit.type==='item'||hit.type==='secret'?hit.index:-1,best);
    if(block<best-(hit.type==='seat'?.18:.06))return null;
@@ -1584,10 +1780,14 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
      const d=Math.hypot(o.x-player.x,o.z-player.z);
      if(d<1.53&&sameRoom(player,o)&&player.jump.y<.85&&(!thing||d<thing.distance))thing={type:'secret',index:id,distance:d}
    }
-   if(hit&&!(thing&&thing.distance<best))return hit;
+   // A dog or friendly cat at the player's feet is petted rather than a villager farther off; a case item or a
+   // door is never displaced by an animal.
+   const animal=wildlife?.nearest?.(player,roomAt(player.x,player.z),time),pet=animal&&{type:'animal',index:animal.id,distance:animal.distance,verb:animal.verb};
+   // The animal must be clearly nearer, so a dog trotting alongside does not take over a conversation.
+   const petFirst=pet&&animal.pet&&pet.distance<1&&hit?.type==='person'&&pet.distance<best-.4;
+   if(hit&&!(thing&&thing.distance<best)&&!petFirst)return hit;
    const extras=[availableClimb(),availableSeat(),thing].filter(Boolean);
-   const animal=wildlife?.nearest?.(player,roomAt(player.x,player.z),time);
-   if(animal)extras.push({type:'animal',index:animal.id,distance:animal.distance});
+   if(pet)extras.push(pet);
    return extras.sort((a,b)=>a.distance-b.distance)[0]||null;
  }
  function use(hit){
@@ -1605,7 +1805,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    if(paused()){hovered=null;canvas.style.cursor='';return}
    if(time-hoverAt>=.12){hovered=pose?null:pickAt(hoverPoint);hoverAt=time}
    const kind=(hovered||near())?.type||'walk';
-   const h=hovered||near(),label=h?.type==='item'?actors[h.index]?.verb||'':h?.type==='secret'?secrets.get(h.index)?.verb||'':'';
+   const h=hovered||near(),label=h?.type==='item'?actors[h.index]?.verb||'':h?.type==='secret'?secrets.get(h.index)?.verb||'':h?.type==='animal'?h.verb||'':'';
    if(kind+label!==lastHint){lastHint=kind+label;window.harborHint?.(kind,label)}
    canvas.style.cursor=hovered?'pointer':'';
  }
@@ -1656,8 +1856,8 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
      e.preventDefault();if(!e.repeat)jump();return;
    }
    if((k==='z'||k==='c')&&!e.repeat){if(k==='z'?sit():climb())e.preventDefault();return}
-   const views={q:'left',r:'right','[':'down',']':'up','=':'in','+':'in','-':'out',home:'reset'};
-   if(moves.includes(k)){e.preventDefault();keys.add(k);if(k==='shift'&&!e.repeat)window.harborRunState?.(true)}else if(views[k]){e.preventDefault();camera(views[k])}else if(k==='e'&&!e.repeat){if(use(hovered||near()))e.preventDefault()}
+   const views={q:'left',r:'right','[':'down',']':'up','=':'in','+':'in','-':'out',home:'reset',v:'mode'};
+   if(moves.includes(k)){e.preventDefault();keys.add(k);if(k==='shift'&&!e.repeat)window.harborRunState?.(true)}else if(views[k]){e.preventDefault();if(!e.repeat||k!=='v')camera(views[k])}else if(k==='e'&&!e.repeat){if(use(hovered||near()))e.preventDefault()}
  }
  function pointer(e){const rect=canvas.getBoundingClientRect();return {x:e.clientX-rect.left,y:e.clientY-rect.top}}
  function span(){const [a,b]=pointers.values();return {l:Math.max(1,Math.hypot(b.x-a.x,b.y-a.y)),x:(a.x+b.x)/2,y:(a.y+b.y)/2}}
@@ -1665,9 +1865,9 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    if(pointers.size===2){pinch=span();touch=null;return}touch={...p,tx:p.x,ty:p.y,drag:false,mode:e.pointerType==='touch'&&p.x<W*.42?'move':'orbit'}
  }
  function move(e){const p=pointer(e);if(!pointers.has(e.pointerId)){if(e.pointerType!=='touch'){hoverPoint=p;hoverAt=-1}return}hoverPoint=null;hovered=null;pointers.set(e.pointerId,p);
-   if(pointers.size===2&&pinch){const next=span();distGoal=clamp(distGoal*pinch.l/next.l,.58,13);const delta=-(next.x-pinch.x)*.006;yawGoal+=delta;pitchGoal=clamp(pitchGoal+(next.y-pinch.y)*.004,-.10,1.02);pinch=next;manualCamera(delta);return}
+   if(pointers.size===2&&pinch){const next=span();zoom(pinch.l/next.l);const delta=-(next.x-pinch.x)*.006;yawGoal+=delta;tilt((next.y-pinch.y)*.004);pinch=next;manualCamera(delta);return}
    if(!touch)return;if(Math.hypot(p.x-touch.x,p.y-touch.y)>6)touch.drag=true;
-   if(touch.drag&&touch.mode==='orbit'){const delta=-(p.x-touch.tx)*.0065;yawGoal+=delta;pitchGoal=clamp(pitchGoal+(p.y-touch.ty)*.004,-.10,1.02);manualCamera(delta)}
+   if(touch.drag&&touch.mode==='orbit'){const delta=-(p.x-touch.tx)*.0065;yawGoal+=delta;tilt((p.y-touch.ty)*.004);manualCamera(delta)}
    touch.tx=p.x;touch.ty=p.y;
  }
  function tap(p){
@@ -1682,7 +1882,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  }
  on(window,'keydown',keydown);on(window,'keyup',e=>{const k=keyOf(e);keys.delete(k);keys.delete((e.key||'').toLowerCase());if(k==='shift')window.harborRunState?.(runToggle)});on(window,'blur',()=>{keys.clear();pointers.clear();touch=pinch=null;window.harborRunState?.(runToggle)});
  on(canvas,'pointerleave',()=>{hoverPoint=null;hovered=null});on(canvas,'pointerdown',down);on(canvas,'pointermove',move);on(canvas,'pointerup',release);on(canvas,'pointercancel',()=>{pointers.clear();touch=pinch=null});on(canvas,'lostpointercapture',e=>{pointers.delete(e.pointerId);if(!pointers.size){touch=null;pinch=null}});
- on(canvas,'wheel',e=>{if(!paused()){e.preventDefault();distGoal=clamp(distGoal*Math.exp(clamp(e.deltaY,-150,150)*.002),.58,13);manualCamera()}},{passive:false});
+ on(canvas,'wheel',e=>{if(!paused()){e.preventDefault();zoom(Math.exp(clamp(e.deltaY,-150,150)*.002));manualCamera()}},{passive:false});
  on(canvas,'contextmenu',e=>e.preventDefault());canvas.style.touchAction='none';canvas.tabIndex=0;
  if(gl)on(canvas,'webglcontextlost',e=>{e.preventDefault();clean();alternate=window.startWorld(canvas,stations,visit,true,caseId)});
  ownedAction=()=>use(hovered||near());window.harborInteract=ownedAction;ownedJump=jump;window.harborJump=jump;ownedExtras={harborRun:run,harborSit:sit,harborClimb:climb};Object.assign(window,ownedExtras);
@@ -1692,12 +1892,12 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    for(const a of actors){if(a.type==='item'||!a.plan)continue;const p=a.plan();if(!p)continue;
      // A spot inside a counter or stall is worked from the clear point beside it.
      const at=p.seat||p.hidden?p:nav.stand(p.x,p.z);a.stand=at;a.standKey=p.key;
-     a.planKey=p.key;a.steps=[];a.arrived=true;a.hidden=Boolean(p.hidden);a.x=at.x;a.z=at.z;a.seatedPose=p.seat?1:0;a.seatDrop=.32;
+     a.planKey=p.key;a.steps=[];a.arrived=true;a.hidden=Boolean(p.hidden);a.x=at.x;a.z=at.z;a.seatedPose=p.seat?1:0;a.seatDrop=seatDropAt(p.x,p.z);
      a.heading=p.focus?Math.atan2(p.focus[0]-a.x,p.focus[1]-a.z):at!==p&&Math.hypot(p.x-a.x,p.z-a.z)>.25?Math.atan2(p.x-a.x,p.z-a.z):p.heading||0;}
  }
  function place(x,z,heading=0){player.x=track.x=x;player.z=track.z=z;player.heading=heading;path=[];target=-1;pendingUse=null;pose=null;player.seatedPose=0;
    yaw=yawGoal=Math.PI-heading;resetFollow()}
- return {go,camera,jump,speak,run,sit,climb,settle,place,
+ return {go,camera,view:()=>viewMode,jump,speak,run,sit,climb,settle,place,
    setHidden(i,on){if(actors[i])actors[i].hidden=Boolean(on)},
    where(){return {x:player.x,z:player.z,heading:player.heading,room:roomAt(player.x,player.z)}},
    // Whether the investigator could walk from where they stand to within talking or reaching distance of station i.

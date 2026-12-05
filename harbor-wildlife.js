@@ -1069,8 +1069,10 @@ window.createHarborWildlife=function createHarborWildlife(makeMesh,trs,mul,setup
       a.followed+=P.vel*dt;
       if(a.followed>5||a.t>16||dh>14||d>9){setMode(a,'home');a.cool=clock+25}
     }else if(a.mode==='shake'){
-      // Pressing E: the dog sits, tilts its head and offers a paw.
-      stand(a,dt,Math.atan2(P.x-a.x,P.z-a.z));W.pose='sit';W.look=P.head;W.paw=pulse(a.t,.5,2.7);W.tilt=.32*pulse(a.t,.15,2.4);
+      // Pressing E: the dog comes in front of the crouching player, sits, tilts its head and offers a paw.
+      const fx=P.x+Math.sin(P.heading)*.78,fz=P.z+Math.cos(P.heading)*.78;
+      if(Math.hypot(fx-a.x,fz-a.z)>.2&&a.t<1.6)walkTo(a,fx,fz,1.4,dt,{turn:6,stop:.12,face:Math.atan2(P.x-a.x,P.z-a.z)});
+      else stand(a,dt,Math.atan2(P.x-a.x,P.z-a.z));W.pose='sit';W.look=P.head;W.paw=pulse(a.t,.5,2.7);W.tilt=.32*pulse(a.t,.15,2.4);
       W.tail={lift:.1,curl:0,wag:.7,rate:8};W.ears=.4;W.pant=1;
       if(a.t>3.1){setMode(a,'follow');a.followed=0}
     }else{
@@ -1103,9 +1105,9 @@ window.createHarborWildlife=function createHarborWildlife(makeMesh,trs,mul,setup
           stand(a,dt,Math.atan2(P.x-a.x,P.z-a.z));W.pose=clock-a.bunt<1?'rear':null;W.look=P.head;
           W.nod=.4*pulse(clock-a.bunt,.35,.7)+.4*pulse(clock-a.bunt,.75,1.05);W.tail={lift:-1.5,curl:.4,wag:.2,rate:3};W.ears=-.3;return;
         }
-        // Weave around the shins at about 30 cm, leaning in with the tail up.
+        // Weave around the shins at about 30 cm, wider round a crouching player's knees, leaning in with the tail up.
         a.orbit+=dt*.85*(a.id%2?1:-1);
-        const tx=P.x+Math.sin(a.orbit)*.3,tz=P.z+Math.cos(a.orbit)*.3;
+        const ring=.3+.2*(P.crouch||0),tx=P.x+Math.sin(a.orbit)*ring,tz=P.z+Math.cos(a.orbit)*ring;
         walkTo(a,tx,tz,.42,dt,{turn:6,stop:.02});
         W.lean=.2*(a.id%2?1:-1);W.look=P.head;W.tilt=.25*(a.id%2?1:-1);W.tail={lift:-1.45,curl:.35,wag:.12,rate:2};W.ears=-.2;
         if(a.t>5)setMode(a,P.still>.5?'watch':'approach');
@@ -1318,7 +1320,7 @@ window.createHarborWildlife=function createHarborWildlife(makeMesh,trs,mul,setup
     if(player){
       const moved=P.valid?Math.hypot(player.x-P.x,player.z-P.z):0;
       P.vel=dt>0?ease(P.vel,Math.min(8,moved/dt),8,dt):P.vel;P.still=P.vel<.25?P.still+dt:0;
-      Object.assign(P,{x:player.x,z:player.z,y:player.jump?.y||0,heading:player.heading||0,valid:true,room:room||''});
+      Object.assign(P,{x:player.x,z:player.z,y:player.jump?.y||0,heading:player.heading||0,crouch:player.crouchW||0,valid:true,room:room||''});
       P.head={x:P.x,y:P.y+1.45,z:P.z};
     }else P.valid=false;
     const result=[];
@@ -1343,7 +1345,9 @@ window.createHarborWildlife=function createHarborWildlife(makeMesh,trs,mul,setup
     }
     return result;
   }
-  const verb=a=>'觀察'+(a.name||speciesName[a.species]||'動物');
+  // The dog and the friendly cats are petted; every other animal is watched.
+  const pettable=a=>a.Q===DOG||a.Q===CAT&&a.friendly;
+  const verb=a=>(pettable(a)?'摸摸':'觀察')+(a.name||speciesName[a.species]||'動物');
   const available=a=>a&&Number.isFinite(a.x)&&!(a.S&&(a.mode==='soar'||a.mode==='fly'||a.y>.6))&&!(a.F&&a.y>2.4);
   // E is offered from farther away for animals that leave before the player gets close.
   const offerRange=a=>a.Q===CAT&&!a.friendly?5.5:a.Q===HARE?5:{sparrow:4,gull:5.5,egret:7.5,chicken:3.5,butterfly:2.6}[a.species]||2.25;
@@ -1354,7 +1358,7 @@ window.createHarborWildlife=function createHarborWildlife(makeMesh,trs,mul,setup
     for(const a of animals){
       if(!available(a)||a.room!==(room||''))continue;
       const distance=Math.hypot(player.x-a.x,player.z-a.z);
-      if(distance<=offerRange(a)&&(!best||distance<best.distance))best={id:a.id,distance,verb:verb(a)};
+      if(distance<=offerRange(a)&&(!best||distance<best.distance))best={id:a.id,distance,verb:verb(a),pet:pettable(a)};
     }
     return best;
   };
@@ -1375,7 +1379,7 @@ window.createHarborWildlife=function createHarborWildlife(makeMesh,trs,mul,setup
   update.inspect=(id,player,time)=>{
     const a=animals[id];if(!available(a)||Math.hypot(player.x-a.x,player.z-a.z)>offerRange(a)+.3)return false;
     if(time-a.poke>1.5)a.poke=time;
-    return true;
+    return pettable(a)?'pet':true;
   };
   update.debug=()=>animals;
   return update;
