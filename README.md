@@ -10,7 +10,7 @@ You arrive in 汐尾村, a fishing village that a news report has labeled a "can
 
 From the repository folder, run `python3 -m http.server 8000` and open http://localhost:8000.
 
-Walk by clicking the ground or with WASD and the arrow keys. Click a person to talk, or an object to look at it. The map in the upper left marks the people and things that can move a case forward, and the list below it names the next step for each case. Villagers with news walk up to you on their own. **調查手記** opens the notebook, and the game saves after every choice.
+Walk by clicking the ground or with WASD and the arrow keys. Click a person to talk, or an object to look at it; number keys pick a reply, and walking away ends the conversation (a question left unanswered is asked again at the next meeting). The map in the upper left marks the people and things that can move a case forward; click it or press M for the whole map. The list below it names the next step for every open case. Villagers with news walk up to you on their own. **調查手記** opens the notebook, and the game saves after every choice.
 
 ## How a case works
 

@@ -229,8 +229,7 @@ function extraPlan(e, k) {
 }
 function passerby(k) {
   const e = extras[k];
-  show(`<small>路人</small><h2>${e.name}</h2><p>${V.pick(e.lines, e.name + s.day + Math.floor(s.min / 30), s.seed)}</p>`);
-  button('點點頭，繼續走', close);
+  show(`<small>路人</small><h2>${e.name}</h2><p class="answer">${V.pick(e.lines, e.name + s.day + Math.floor(s.min / 30), s.seed)}</p>`, false, 'conversation');
 }
 const stations = [
   ...people.map(p => ({name:p.name, place:p.title, type:'person', pace:p.pace, scale:p.scale, plan:planFor(p), ...start(p)})),
@@ -302,17 +301,35 @@ const meetingEndings = {
 };
 
 // ---- Panels ----
-function show(markup, locked = false) {
-  body.innerHTML = (locked ? '' : '<button class="close" aria-label="返回探索">×</button>') + markup;
-  if (!locked) body.firstChild.onclick = close;
+// A panel is a conversation (lower left, ended by walking away), the map, or a page read in the middle.
+function show(markup, locked = false, mode = '') {
+  body.innerHTML = '<button class="close" aria-label="返回探索">×</button>' + markup;
+  body.firstChild.onclick = leave;
+  panel.className = mode;
+  body.dataset.leave = mode !== 'conversation' ? '' : locked ? '走開也可以，下次見面時再回答。' : '走開就結束對話。';
   pending = locked;
   if (!panel.open) panel.showModal();
   panel.scrollTop = 0;
 }
-function close() { if (pending) return; panel.close(); afterTalk(); }
-panel.addEventListener('cancel', e => { if (pending) e.preventDefault(); else setTimeout(afterTalk); });
-// Browsers let a repeated Escape through; an unanswered question simply comes back.
-panel.addEventListener('close', () => { if (pending) panel.showModal(); });
+// Leaving keeps an unanswered question for the person who asked it; they ask again at the next meeting.
+function leave() {
+  if (!panel.open) return false;
+  if (pending && s.pending) hold(s.pending);
+  pending = false; panel.close(); afterTalk(); return true;
+}
+function hold(id) {
+  const n = V.node(id); s.pending = null;
+  if (n?.npc) { (s.waiting = s.waiting || {})[V.role(s, n.npc)] = id; persist(); }
+}
+function close() { leave(); }
+panel.addEventListener('cancel', e => { e.preventDefault(); leave(); });
+// A tap beside a conversation or the map ends it, like walking off.
+panel.addEventListener('click', e => { if (e.target === panel && /conversation|map/.test(panel.className)) leave(); });
+window.villageLeave = () => /conversation|map/.test(panel.className) && leave();
+function banner(kicker, title) {
+  const el = $('banner'); el.querySelector('small').textContent = kicker; el.querySelector('strong').textContent = title;
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+}
 function button(label, action, cls = 'choice') {
   const el = document.createElement('button'); el.className = cls; el.textContent = V.fill(s, label); el.onclick = action; body.append(el); return el;
 }
@@ -330,7 +347,7 @@ function report(events) {
   for (const e of events) {
     if (e.type === 'clue') { const f = V.factText(e.id); toast('記進手記：' + (V.facts[e.id] ? f.ask : f.text).slice(0, 30) + '…'); window.questAudio?.play('paper'); }
     else if (e.type === 'tool') { toast('拿到了：' + (V.tools[e.id]?.name || e.id)); window.questAudio?.play('collect'); }
-    else if (e.type === 'quest' && e.state === 'active') { const c = caseOf(e.id); toast('你決定幫忙：' + c.title); window.questAudio?.play('success'); }
+    else if (e.type === 'quest' && e.state === 'active') { const c = caseOf(e.id); banner('接下委託', c.title); window.questAudio?.play('success'); }
     else if (e.type === 'rumor') toast('你把這件事記了下來。');
     else if (e.type === 'run') toast(profName() + '答應去查了。過幾個鐘頭再去找' + profHe() + '。');
   }
@@ -338,7 +355,7 @@ function report(events) {
   persist();
   hud();
 }
-function hud() { $('chapter').textContent = '第 ' + s.day + ' 天 · ' + clock(s.min); }
+function hud() { $('chapter').textContent = clock(s.min); }
 
 // ---- Conversations ----
 let talker = -1;
@@ -347,6 +364,8 @@ function head(p) { return '<small>' + esc(V.ok(s, 'met:' + p.id) ? p.title : '')
 function converse(i) {
   const p = people[i]; talker = i; $('arrival').hidden = true;
   const forced = V.forced(s, p.id), came = arrived.get(i); arrived.delete(i);
+  const held = s.waiting?.[p.id];
+  if (held) { delete s.waiting[p.id]; const n = V.node(held); if (n) { s.pending = held; return node(i, n, null, true); } }
   if (forced) return node(i, forced);
   // Someone who came over to the investigator speaks first.
   if (came?.rumor && V.topics(s, p.id).includes(came.rumor)) return node(i, came.rumor);
@@ -363,13 +382,11 @@ function converse(i) {
 function speak(i, text) { engine?.speak?.(i, text); window.questAudio?.play('talk'); }
 function topics(i, said, reply) {
   const p = people[i];
-  show(head(p) + (said ? '<p class="you">' + esc(said) + '</p>' : '') + (reply ? '<p class="answer">' + esc(reply) + '</p>' : ''));
-  panel.classList.add('conversation');
+  show(head(p) + (said ? '<p class="you">' + esc(said) + '</p>' : '') + (reply ? '<p class="answer">' + esc(reply) + '</p>' : ''), false, 'conversation');
   if (reply) speak(i, reply);
   const list = V.topics(s, p.id).filter(n => !n.smalltalk);
   list.forEach(n => button(n.ask, () => node(i, n, n.ask)));
   button('聊聊天', () => chat(i), 'choice soft');
-  button('先這樣，下次再聊', close, 'choice soft');
 }
 function chat(i) {
   const p = people[i];
@@ -387,8 +404,7 @@ function chat(i) {
 function node(i, n, said, resume) {
   const ev = resume ? [] : V.open(s, n), text = V.say(s, n), opts = V.options(s, n);
   const p = people[i];
-  show(head(p) + (said ? '<p class="you">' + esc(said) + '</p>' : '') + '<p class="answer">' + esc(text) + '</p>', opts.length > 0);
-  panel.classList.add('conversation');
+  show(head(p) + (said ? '<p class="you">' + esc(said) + '</p>' : '') + '<p class="answer">' + esc(text) + '</p>', opts.length > 0, 'conversation');
   speak(i, text); report(ev);
   if (!opts.length) { continueTopics(i); return; }
   opts.forEach(o => button(o.t, () => pick(i, n, o)));
@@ -398,10 +414,10 @@ function continueTopics(i) {
   const list = V.topics(s, p.id).filter(n => !n.smalltalk);
   list.forEach(n => button(n.ask, () => node(i, n, n.ask)));
   button('聊聊天', () => chat(i), 'choice soft');
-  button('先這樣，下次再聊', close, 'choice soft');
 }
 function pick(i, n, o) {
   pending = false;
+  for (const k in s.waiting || {}) if (s.waiting[k] === n.id) delete s.waiting[k];
   const ev = [], next = V.choose(s, n, o, ev);
   report(ev);
   const closed = ev.find(e => e.type === 'closed');
@@ -416,7 +432,7 @@ function item(it, said, done) {
   talker = -1;
   const how = handling[it.model] || handling.folder;
   const ev = done ? [] : V.open(s, it), opts = done ? [] : V.options(s, it);
-  show('<small>' + esc(how.verb) + '</small><h2>' + esc(it.name) + '</h2>' + (said ? '<p class="you">' + esc(said) + '</p>' : '') + (done ? '' : '<p class="answer">' + esc(V.say(s, it)) + '</p>'), false);
+  show('<small>' + esc(how.verb) + '</small><h2>' + esc(it.name) + '</h2>' + (said ? '<p class="you">' + esc(said) + '</p>' : '') + (done ? '' : '<p class="answer">' + esc(V.say(s, it)) + '</p>'), false, 'conversation');
   engine?.holdPose?.(how.pose);
   report(ev);
   window.questAudio?.play(how.sound);
@@ -424,7 +440,6 @@ function item(it, said, done) {
     const ev2 = [], next = V.choose(s, it, o, ev2); report(ev2);
     if (next) item(next, o.t); else close();
   }));
-  if (!opts.length) button(how.done, close, 'choice soft');
 }
 // ---- Things to do around the village ----
 // Small interactions with no case content. Each has its own action, pose and sound, and some turn out
@@ -465,11 +480,10 @@ function doThing(key) {
   const t = things[key];
   if (!t) return;
   talker = -1;
-  show('<small>' + esc(t.verb) + '</small><h2>' + esc(t.name) + '</h2><p class="answer">' + esc(typeof t.say === 'function' ? t.say() : t.say) + '</p>', false);
+  show('<small>' + esc(t.verb) + '</small><h2>' + esc(t.name) + '</h2><p class="answer">' + esc(typeof t.say === 'function' ? t.say() : t.say) + '</p>', false, 'conversation');
   engine?.holdPose?.(t.pose);
   window.questAudio?.play(t.sound);
   if (t.again) button(t.again, () => doThing(key));
-  button(t.done, close, 'choice soft');
 }
 window.villageThing = doThing;
 function visit(i) {
@@ -479,9 +493,8 @@ function visit(i) {
   if (!it || !here.includes(it)) return;
   const together = placed.filter(o => here.includes(o) && V.spot(s, o) === V.spot(s, it));
   if (together.length < 2) return item(it);
-  show('<small>查看</small><h2>這裡有幾樣東西</h2>');
+  show('<small>查看</small><h2>這裡有幾樣東西</h2>', false, 'conversation');
   together.forEach(o => button(o.name + '（' + caseOf(o.case).title + '）', () => item(o)));
-  button('先不看', close, 'choice soft');
 }
 
 // ---- Closing a case ----
@@ -511,7 +524,7 @@ function meeting() {
 // ---- Notebook ----
 function journal(tab = 'cases') {
   const tabs = [['cases', '委託'], ['clues', '線索'], ['lab', '教授'], ['people', '村民'], ['tools', '隨身物品'], ['said', '說過的話']];
-  show('<small>第 ' + s.day + ' 天 ' + clock(s.min) + '</small><h2>調查手記</h2><nav class="tabs">' + tabs.map(([k, t]) => '<button data-tab="' + k + '"' + (k === tab ? ' aria-current="true"' : '') + '>' + t + '</button>').join('') + '</nav><div id="page"></div>');
+  show('<small>' + clock(s.min) + '</small><h2>調查手記</h2><nav class="tabs">' + tabs.map(([k, t]) => '<button data-tab="' + k + '"' + (k === tab ? ' aria-current="true"' : '') + '>' + t + '</button>').join('') + '</nav><div id="page"></div>');
   body.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => journal(b.dataset.tab));
   const page = $('page');
   if (tab === 'cases') {
@@ -540,17 +553,18 @@ function journal(tab = 'cases') {
   } else if (tab === 'tools') {
     page.innerHTML = s.tools.map(id => '<section class="entry"><strong>' + esc(V.tools[id]?.name) + '</strong><p>' + esc(V.tools[id]?.text) + '</p></section>').join('') || '<p class="lead">背包裡只有筆記本和一支快沒水的原子筆。</p>';
   } else {
-    page.innerHTML = s.log.slice().reverse().map(l => '<section class="entry"><span class="tag">第 ' + l.day + ' 天 ' + clock(l.min) + '</span><p>' + esc(l.said) + '</p></section>').join('') || '<p class="lead">你還沒做過什麼選擇。</p>';
+    page.innerHTML = s.log.slice().reverse().map(l => '<section class="entry"><span class="tag">' + ago(l) + '</span><p>' + esc(l.said) + '</p></section>').join('') || '<p class="lead">你還沒做過什麼選擇。</p>';
   }
 }
 
 // ---- Time ----
+function ago(l) { const d = s.day - l.day; return d === 0 ? '今天 ' + clock(l.min) : d === 1 ? '昨天 ' + clock(l.min) : '更早'; }
 function sleep(text) {
   const learned = s.clues.length - (s.cluesAtDawn || 0);
   s.day += 1; s.min = DAY_START - 20; s.cluesAtDawn = s.clues.length; duskWarned = false;
   s.pos = {x:41, z:7.2, h:Math.PI};
   engine?.place?.(41, 7.2, Math.PI); engine?.settle?.(); syncItems(); persist(); hud();
-  show('<small>海角民宿</small><h2>第 ' + s.day + ' 天</h2><p class="answer">' + esc(text) + '</p><p class="lead">昨天你的手記多了 ' + learned + ' 條。</p>');
+  show('<small>海角民宿</small><h2>新的一天</h2><p class="answer">' + esc(text) + '</p><p class="lead">昨天你的手記多了 ' + learned + ' 條。</p>');
   button('出門', close);
 }
 function menu() {
@@ -572,7 +586,7 @@ window.villageDay = () => s.day;
 window.villageSeed = () => s.seed;
 window.villageTick = dt => {
   s.min += dt * PACE; real += dt;
-  if (s.min >= DUSK && !duskWarned) { duskWarned = true; toast('天色暗下來了。民宿的晚餐七點半開飯。'); }
+  if (s.min >= DUSK && !duskWarned) { duskWarned = true; toast('天色暗下來了。七點半一到，你就回民宿吃晚餐、休息。'); }
   if (s.min >= NIGHT) return sleep('天黑了，街上的店一家家拉下鐵門。你沿著海風走回民宿，躺下沒多久就睡著了。');
   saveAt += dt;
   for (const k of Object.keys(s.runs)) if (!s.runs[k].told && V.test(s, 'ready:' + k)) { s.runs[k].told = true; toast(profName() + '託人帶話：「你上次問的，有消息了。」'); }
@@ -598,13 +612,23 @@ function leads() {
     const q = V.quest(s, c.id);
     if (q.state === 'unknown' || q.state === 'closed') continue;
     const steps = [];
+    for (const [id, nid] of Object.entries(s.waiting || {})) {
+      const i = people.findIndex(p => p.id === id);
+      if (i >= 0 && V.node(nid)?.case === c.id) steps.push({person:i, text:who(people[i]) + '還在等你的回答'});
+    }
     for (const [i, list] of asks) if (list.some(n => n.case === c.id)) {
       const p = people[i], at = nowAt(p), name = who(p);
       // Someone not met yet is known only by their household, which is also where they are.
       steps.push({person:i, text:at && name.includes(at) ? '到' + at + '問問' : '找' + name + (at ? '，在' + at : '，晚點在' + haunt(p))});
     }
     for (const it of V.items_here(s)) if (it.case === c.id && placed.includes(it) && V.options(s, it).length) steps.push({item:placed.indexOf(it), text:(handling[it.model] || handling.folder).verb + '：' + it.name + '（' + V.placeOf(V.spot(s, it)) + '）'});
-    for (const [k, r] of Object.entries(s.runs)) if (k.split('.')[0] === c.id && !V.test(s, 'ready:' + k)) {
+    for (const [k, r] of Object.entries(s.runs)) if (k.split('.')[0] === c.id) {
+      if (V.test(s, 'ready:' + k)) {
+        // A result is ready until it has been heard.
+        const prof = people.findIndex(p => p.id === V.partner(s));
+        if (!s.flags.includes(c.id + '.res.' + k.slice(c.id.length + 1))) steps.unshift({person:prof >= 0 ? prof : undefined, text:'找' + profName() + '拿結果'});
+        continue;
+      }
       const at = V.clock(r) + V.labWait(s, c), m = at % 1440;
       steps.push({text:profName() + '正在查，' + (Math.floor(at / 1440) > s.day ? '明天' : '') + clock(m) + '左右有結果'});
     }
@@ -613,16 +637,19 @@ function leads() {
   }
   return out.sort((a, b) => (a.state === 'active' ? 0 : 1) - (b.state === 'active' ? 0 : 1) || b.day - a.day);
 }
+// Before anything is open the one task is to meet the chief, wherever his timetable has him now.
+function chiefIndex() { return V.ok(s, 'met:chief') ? -1 : people.findIndex(p => p.id === 'chief'); }
 function threads(list) {
   const el = $('threads');
   if (!list.length) {
-    const start = V.ok(s, 'met:chief') ? '找村民聊聊天，打聽誰家出了事' : '村長在活動中心等你';
+    const k = chiefIndex(), p = people[k], at = p && nowAt(p);
+    const start = k < 0 ? '找村民聊聊天，打聽誰家出了事' : at ? '到' + at + '找' + who(p) : who(p) + '晚點會在' + haunt(p);
     el.innerHTML = '<li><strong>剛到汐尾村</strong><span>' + esc(start) + '</span></li>';
     return;
   }
-  el.innerHTML = list.slice(0, 4).map(t => '<li class="' + t.state + '"><strong>' + (t.state === 'rumor' ? '聽說・' : '') + esc(t.title) + '</strong>' +
-    t.steps.slice(0, 2).map(x => '<span>' + esc(x.text) + '</span>').join('') + '</li>').join('') +
-    (list.length > 4 ? '<li class="more">還有 ' + (list.length - 4) + ' 件，見調查手記</li>' : '');
+  // Every open case is listed and moves on its own; the list scrolls when it is long.
+  el.innerHTML = list.map(t => '<li class="' + t.state + '"><strong>' + (t.state === 'rumor' ? '聽說・' : '') + esc(t.title) + '</strong>' +
+    t.steps.slice(0, t.state === 'active' ? 2 : 1).map(x => '<span>' + esc(x.text) + '</span>').join('') + '</li>').join('');
 }
 
 // ---- The map in the corner ----
@@ -662,7 +689,94 @@ function drawMap() {
   c.save(); c.translate(px / 2, px / 2); c.rotate(-me.heading);
   c.beginPath(); c.moveTo(0, 7.5 * dpr); c.lineTo(5 * dpr, -5 * dpr); c.lineTo(0, -2.5 * dpr); c.lineTo(-5 * dpr, -5 * dpr); c.closePath();
   c.fillStyle = '#ffffff'; c.strokeStyle = '#173d43'; c.lineWidth = 1.6 * dpr; c.fill(); c.stroke(); c.restore();
+  // The corner map opens the whole map.
+  c.fillStyle = '#13292dcc'; c.fillRect(px - 22 * dpr, px - 22 * dpr, 22 * dpr, 22 * dpr);
+  c.fillStyle = '#ffffff'; c.font = '600 ' + 15 * dpr + 'px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('⤢', px - 11 * dpr, px - 11 * dpr);
 }
+
+// ---- The whole map, opened from the corner map or with M ----
+// Labels: the places the tracker names, then the larger signs the village put up.
+function placeLabels() {
+  if (placeLabels.list) return placeLabels.list;
+  const groups = {};
+  for (const [id, p] of Object.entries(L.spots)) {
+    const name = V.placeNames[id.split('.')[0]];
+    if (name && !['街上', '家裡'].includes(name)) (groups[name] = groups[name] || []).push(p);
+  }
+  const list = Object.entries(groups).map(([text, ps]) => ({text, main:true, x:ps.reduce((a, p) => a + p.x, 0) / ps.length, z:ps.reduce((a, p) => a + p.z, 0) / ps.length}));
+  for (const g of engine?.signs?.() || []) if (!list.some(l => l.text === g.text || Math.hypot(l.x - g.x, l.z - g.z) < 14)) list.push(g);
+  return placeLabels.list = list;
+}
+let atlas = null;
+function openMap() {
+  show('<small>汐尾村</small><h2>地圖</h2><div class="atlas"><canvas id="atlas"></canvas><div class="atlas-zoom"><button type="button" data-z="1.5" aria-label="放大">＋</button><button type="button" data-z="0.67" aria-label="縮小">－</button><button type="button" data-z="me">回到我這裡</button></div></div><p class="lead">拖曳可以移動地圖，滾輪或右上角的按鈕可以縮放。黃色圓點是能推進調查的人，方塊是東西。按 M 或點旁邊就關上。</p>', false, 'map');
+  const me = engine?.where?.() || {x:0, z:0}, cv = $('atlas');
+  atlas = {x:me.x, z:me.z, k:0};
+  const zoom = (f, fx, fy) => {
+    const W = cv.width, H = cv.height, k0 = atlas.k, k = Math.min(Math.max(k0 * f, W / (L.bounds.x1 - L.bounds.x0)), 16 * (window.devicePixelRatio || 1));
+    if (fx !== undefined) { atlas.x += (fx - W / 2) / k0 - (fx - W / 2) / k; atlas.z += (fy - H / 2) / k0 - (fy - H / 2) / k; }
+    atlas.k = k; drawAtlas();
+  };
+  body.querySelectorAll('[data-z]').forEach(b => b.onclick = () => {
+    if (b.dataset.z === 'me') { const w = engine?.where?.(); if (w) { atlas.x = w.x; atlas.z = w.z; } drawAtlas(); } else zoom(+b.dataset.z);
+  });
+  let drag = null;
+  cv.onpointerdown = e => { drag = {x:e.clientX, y:e.clientY}; cv.setPointerCapture(e.pointerId); };
+  cv.onpointermove = e => {
+    if (!drag) return; const dpr = window.devicePixelRatio || 1;
+    atlas.x -= (e.clientX - drag.x) * dpr / atlas.k; atlas.z -= (e.clientY - drag.y) * dpr / atlas.k; drag = {x:e.clientX, y:e.clientY}; drawAtlas();
+  };
+  cv.onpointerup = cv.onpointercancel = () => { drag = null; };
+  cv.onwheel = e => { e.preventDefault(); const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1; zoom(e.deltaY < 0 ? 1.18 : 1 / 1.18, (e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr); };
+  drawAtlas();
+}
+function drawAtlas() {
+  const cv = $('atlas'); if (!cv || !atlas) return;
+  const dpr = window.devicePixelRatio || 1, W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr), B = L.bounds;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  if (!atlas.k) atlas.k = W / 200;
+  const k = atlas.k, sx = x => W / 2 + (x - atlas.x) * k, sy = z => H / 2 + (z - atlas.z) * k, c = cv.getContext('2d');
+  c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#5c8d99'; c.fillRect(0, 0, W, H);
+  if (mapArt) { c.imageSmoothingQuality = 'high'; c.drawImage(mapArt, sx(B.x0), sy(B.z0), (B.x1 - B.x0) * k, (B.z1 - B.z0) * k); }
+  else {
+    c.fillStyle = '#b9b49a'; c.fillRect(sx(B.x0), sy(B.z0), (B.x1 - B.x0) * k, (B.z1 - B.z0) * k);
+    for (const b of Object.values(L.buildings)) { c.fillStyle = b.tone || '#d2c8b6'; c.fillRect(sx(b.x0), sy(b.z0), (b.x1 - b.x0) * k, (b.z1 - b.z0) * k); }
+  }
+  // Place names, the tracker's places first; a label that would overlap one already drawn is left out.
+  const taken = [];
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  for (const l of placeLabels()) {
+    const x = sx(l.x), y = sy(l.z), size = (l.main ? 17 : 14) * dpr;
+    if (x < -50 || y < -20 || x > W + 50 || y > H + 20) continue;
+    c.font = (l.main ? '700 ' : '600 ') + size + 'px "Noto Serif TC","Source Han Serif TC","Songti TC","PMingLiU",serif';
+    const w = c.measureText(l.text).width, box = [x - w / 2 - 4, y - size / 2 - 3, x + w / 2 + 4, y + size / 2 + 3];
+    if (taken.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+    taken.push(box);
+    c.strokeStyle = '#fffaf0'; c.lineWidth = 4 * dpr; c.strokeText(l.text, x, y);
+    c.fillStyle = l.main ? '#2a231b' : '#4a5a55'; c.fillText(l.text, x, y);
+  }
+  const r = 6 * dpr;
+  for (const m of marks) {
+    const pos = m.person !== undefined ? engine.actor(m.person) : engine.actor(people.length + m.item);
+    if (!pos || pos.hidden && m.person !== undefined) continue;
+    c.beginPath();
+    if (m.item !== undefined) c.rect(sx(pos.x) - r * .8, sy(pos.z) - r * .8, r * 1.6, r * 1.6); else c.arc(sx(pos.x), sy(pos.z), r, 0, Math.PI * 2);
+    c.fillStyle = m.coming ? '#f08a3c' : '#f2c14e'; c.strokeStyle = '#2a2417'; c.lineWidth = 1.6 * dpr; c.fill(); c.stroke();
+  }
+  const me = engine?.where?.(); if (!me) return;
+  c.save(); c.translate(sx(me.x), sy(me.z)); c.rotate(-me.heading); c.scale(1.5, 1.5);
+  c.beginPath(); c.moveTo(0, 7.5 * dpr); c.lineTo(5 * dpr, -5 * dpr); c.lineTo(0, -2.5 * dpr); c.lineTo(-5 * dpr, -5 * dpr); c.closePath();
+  c.fillStyle = '#ffffff'; c.strokeStyle = '#173d43'; c.lineWidth = 1.6 * dpr; c.fill(); c.stroke(); c.restore();
+}
+mini?.addEventListener('click', () => { if (!panel.open) openMap(); });
+window.addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+  if (e.key === 'm' || e.key === 'M') { e.preventDefault(); if (!panel.open) openMap(); else if (panel.className === 'map') leave(); return; }
+  // In a conversation, 1 to 9 pick the numbered replies.
+  if (panel.open && panel.className === 'conversation' && /^[1-9]$/.test(e.key)) {
+    const b = body.querySelectorAll('.choice')[e.key - 1]; if (b) { e.preventDefault(); b.click(); }
+  }
+});
 
 // ---- Villagers who come over on their own ----
 // Someone with news or with a question the investigator should hear walks up and starts talking.
@@ -678,7 +792,7 @@ function visitor() {
   people.forEach((p, i) => {
     const a = engine.actor(i); if (!a || a.hidden) return;
     const d = Math.hypot(a.x - me.x, a.z - me.z);
-    if (d > 42 || d < 2.4 || s.came?.[p.id] === tag) return;
+    if (d > 38 || d < 2.4 || s.came?.[p.id] === tag) return;
     const list = V.topics(s, p.id), open = n => n.case && ['unknown', 'rumor'].includes(V.quest(s, n.case).state);
     const forced = V.forced(s, p.id);
     const lead = list.find(n => !n.smalltalk && n.case && V.quest(s, n.case).state !== 'closed' && V.quest(s, n.case).state !== 'unknown');
@@ -722,6 +836,7 @@ function overlay() {
   const list = leads();
   marks = list.flatMap(t => t.steps.filter(x => x.person !== undefined || x.item !== undefined));
   if (approach) marks.push({person:approach.i, coming:true});
+  if (!list.length && chiefIndex() >= 0) marks.push({person:chiefIndex()});
   visitors(); drawMap();
   if (Math.floor(real) !== threads.at) { threads.at = Math.floor(real); threads(list); }
 }
@@ -742,8 +857,8 @@ else {
   $('arrival').hidden = false;
 }
 syncItems();
-$('chapter').textContent = '第 ' + s.day + ' 天 · ' + clock(s.min);
-// A question left unanswered when the page closed is waiting when it opens again.
-if (s.pending) { const n = V.node(s.pending), i = people.findIndex(p => p.id === n?.npc); if (i >= 0) node(i, n, null, true); else s.pending = null; }
+hud();
+// A question left unanswered when the page closed waits for the person who asked it.
+if (s.pending) hold(s.pending);
 window.villageDebug = {state:() => s, V, engine:() => engine, visit, journal, leads, coming:() => approach && people[approach.i].id};
 })();

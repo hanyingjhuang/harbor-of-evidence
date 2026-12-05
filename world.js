@@ -913,7 +913,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  const arrivalYaw=arrivalFocus?Math.atan2(arrivalFocus.x-player.x,player.z-arrivalFocus.z):-.52;
  if(arrivalFocus)player.heading=Math.PI-arrivalYaw;
  let speaker=-1,speakerPose=null,yaw=arrivalYaw,pitch=.17,distance=5.15,yawGoal=yaw,pitchGoal=pitch,distGoal=distance,armLength=distance,time=0,last=0,shadowAt=-99,previousRoom='?',motionX=0,motionZ=0,path=[],target=-1,repathAt=0,orbitAt=-100;
- let pose=null,afterStand=null,pendingUse=null,runToggle=false,travelSpeed=0,showSelf=true,wasPaused=false;
+ let pose=null,afterStand=null,pendingUse=null,runToggle=false,travelSpeed=0,showSelf=true,wasPaused=false,walkedOff=false;
  let W=1,H=1,eye=[0,3,12],cameraAt=[0,1,0],right=[1,0,0],up=[0,1,0],forward=[0,0,-1],vp=ident(),lens=Math.tan(.94/2),touch=null,pinch=null;
  const enabled=new Set();
  function useMesh(prog,m){
@@ -1579,7 +1579,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    if(document.hidden){raf=requestAnimationFrame(loop);return}
    time+=dt;
    // Opening or closing any panel drops held keys and half-finished drags, so nothing stays stuck.
-   const nowPaused=Boolean(paused());if(nowPaused!==wasPaused){wasPaused=nowPaused;keys.clear();pointers.clear();touch=pinch=null;inputBasis=null;if(!nowPaused){canvas.focus?.({preventScroll:true});player.action='idle';player.working=0}}
+   const nowPaused=Boolean(paused());if(nowPaused!==wasPaused){wasPaused=nowPaused;if(!walkedOff)keys.clear();walkedOff=false;pointers.clear();touch=pinch=null;inputBasis=null;if(!nowPaused){canvas.focus?.({preventScroll:true});player.action='idle';player.working=0}}
    if(!paused())window.villageTick?.(dt);
    if(!paused()){
      if(speakerPose){yawGoal=speakerPose.yaw;pitchGoal=speakerPose.pitch;distGoal=speakerPose.distance;speakerPose=null}
@@ -1609,8 +1609,10 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  const codes={KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',KeyQ:'q',KeyR:'r',KeyE:'e',KeyZ:'z',KeyC:'c',ShiftLeft:'shift',ShiftRight:'shift',BracketLeft:'[',BracketRight:']',Equal:'=',Minus:'-',NumpadAdd:'+',NumpadSubtract:'-'};
  const keyOf=e=>codes[e.code]||(e.key||'').toLowerCase();
  function keydown(e){
-   if(paused()||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
    const k=keyOf(e),moves=['w','a','s','d','arrowleft','arrowright','arrowup','arrowdown','shift'];
+   // Walking off ends a conversation, and the step that ends it is taken.
+   if(paused()){if(k==='shift'||!moves.includes(k)||!window.villageLeave?.()||paused())return;walkedOff=true}
+   if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
    if((e.code==='Space'||k===' ')&&!/^(BUTTON|A)$/.test(e.target.tagName)){
      e.preventDefault();if(!e.repeat)jump();return;
    }
@@ -1662,7 +1664,8 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    seated(){return Boolean(pose?.seat)},
    actor(i){const a=actors[i];return a&&{x:a.x,z:a.z,hidden:Boolean(a.hidden),room:roomAt(a.x,a.z)}},
    holdPose(action){player.action=action||'idle'},
-   labelsSkipped(){return makeLabels.skipped},labelScale(){return makeLabels.scale},
+   labelsSkipped(){return makeLabels.skipped},
+   signs(){return labels.filter(l=>l.w>=2.5&&l.lines?.[0]).map(l=>({text:String(l.lines[0]),x:l.x,z:l.z}))},labelScale(){return makeLabels.scale},
    blockedAt(x,z,r=.22){return nav.blocked(x,z,r,.3)},
    mapImage,
    stop(){if(stopped)return;stopped=true;if(alternate){alternate.stop();return}clean()}};

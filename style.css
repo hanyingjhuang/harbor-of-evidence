@@ -44,3 +44,55 @@ body:has(dialog[open]) #minimap,body:has(dialog[open]) #threads{visibility:hidde
 header button{white-space:nowrap}
 @media(max-width:650px){#minimap{width:118px;height:118px;top:56px;left:10px}#threads{top:180px;left:10px;font-size:12px;padding:6px 9px;width:min(210px,52vw)}#threads strong{font-size:13px}}
 @media(max-height:560px){#threads li:nth-child(n+3){display:none}}
+
+/* Larger type throughout. */
+:root{--serif:"Noto Serif TC","Source Han Serif TC","Songti TC","PMingLiU",serif}
+body{font-size:18px}h1,h2{font-family:var(--serif)}h2{font-size:28px}small{font-size:14px}.lead{font-size:16.5px}
+dialog{width:min(600px,94vw)}header strong{font-size:27px}header span{font-size:18px}header button{font-size:16px}
+#hint{font-size:16px}.toast{font-size:16px;padding:9px 15px;max-width:min(430px,84vw)}.guide-controls{font-size:17px}
+#threads{font-size:15px;width:min(300px,46vw);max-height:calc(100dvh - 270px);overflow-y:auto;pointer-events:auto;scrollbar-width:thin}
+#threads strong{font-size:16px}
+#minimap{pointer-events:auto;cursor:pointer}
+
+/* The dialogue panel: warm paper in an inked double frame with corner flourishes, the speaker's
+   name set on a ruled plate, numbered replies. Backgrounds stay put while the text scrolls. */
+@media(min-width:651px) and (min-height:561px){dialog.conversation{width:min(660px,94vw);max-height:60dvh}}
+dialog.conversation{border:0;border-radius:2px;color:#2a231b;
+  background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36'><g transform=''><g fill='none' stroke='%238d6c3f' stroke-width='1.2'><path d='M2 34V2h32'/><path d='M7 28V7h21'/><path d='M7 15q8 0 8-8' stroke-width='.9'/></g><path d='M2 2l5 0 0 5z' fill='%239a3b2a'/></g></svg>") top 5px left 5px/36px no-repeat,url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36'><g transform='translate(36 0) scale(-1 1)'><g fill='none' stroke='%238d6c3f' stroke-width='1.2'><path d='M2 34V2h32'/><path d='M7 28V7h21'/><path d='M7 15q8 0 8-8' stroke-width='.9'/></g><path d='M2 2l5 0 0 5z' fill='%239a3b2a'/></g></svg>") top 5px right 5px/36px no-repeat,url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36'><g transform='translate(0 36) scale(1 -1)'><g fill='none' stroke='%238d6c3f' stroke-width='1.2'><path d='M2 34V2h32'/><path d='M7 28V7h21'/><path d='M7 15q8 0 8-8' stroke-width='.9'/></g><path d='M2 2l5 0 0 5z' fill='%239a3b2a'/></g></svg>") bottom 5px left 5px/36px no-repeat,url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36'><g transform='translate(36 36) scale(-1 -1)'><g fill='none' stroke='%238d6c3f' stroke-width='1.2'><path d='M2 34V2h32'/><path d='M7 28V7h21'/><path d='M7 15q8 0 8-8' stroke-width='.9'/></g><path d='M2 2l5 0 0 5z' fill='%239a3b2a'/></g></svg>") bottom 5px right 5px/36px no-repeat,
+    radial-gradient(130% 100% at 18% 0%,#fffbf2 0,#f6eedb 55%,#ead9b6 100%);
+  box-shadow:0 0 0 1px #6f5532,0 0 0 5px #f4ead1,0 0 0 6px #8d6c3f,0 18px 50px #1a120a73}
+dialog.conversation #body{padding:24px 32px 18px;counter-reset:pick}
+dialog.conversation small{color:#9a3b2a;letter-spacing:.24em;font-size:14px}
+dialog.conversation h2{display:inline-block;font:700 27px/1.3 var(--serif);letter-spacing:.1em;margin:2px 0 12px;padding:0 4px 6px 0;border-bottom:1px solid #a3814f;color:#2a1d12}
+dialog.conversation h2::before{content:'';display:inline-block;width:9px;height:9px;margin:0 11px 4px 2px;background:#9a3b2a;transform:rotate(45deg)}
+dialog.conversation .answer{font:20px/1.85 var(--serif);color:#2a231b;margin:6px 0 14px;padding:0 0 14px;background:linear-gradient(90deg,#a3814f00,#a3814f99 30%,#a3814f99 70%,#a3814f00) bottom/100% 1px no-repeat}
+dialog.conversation .you{font:normal 17px/1.6 var(--serif);color:#6d5236}.you::before{color:#9a3b2a}
+dialog.conversation .choice{position:relative;display:block;width:100%;margin:5px 0;padding:10px 14px 10px 48px;border:0;border-radius:2px;
+  background:linear-gradient(90deg,#fffaf0d9,#fffaf000);color:#2a231b;font:17.5px/1.5 var(--serif);text-align:left;transition:background .2s,transform .2s}
+dialog.conversation .choice::before{counter-increment:pick;content:counter(pick);position:absolute;left:11px;top:50%;transform:translateY(-50%);width:25px;height:25px;
+  border:1px solid #a3814f;border-radius:50%;font:600 13px/23px system-ui;text-align:center;color:#7a5730;background:#fbf5e6}
+dialog.conversation .choice:hover,dialog.conversation .choice:focus-visible{background:linear-gradient(90deg,#e8d6ad,#f3e9d200);transform:translateX(3px);outline:0}
+dialog.conversation .choice:hover::before,dialog.conversation .choice:focus-visible::before{background:#8d6c3f;color:#fff8e6;border-color:#8d6c3f}
+dialog.conversation .choice.soft{color:#6d5a42;font-size:16.5px}
+dialog.conversation .close{color:#7a5d3a;margin:-6px -12px 0 0;font-size:24px}
+dialog.conversation #body::after{content:attr(data-leave);display:block;margin-top:8px;font-size:13.5px;color:#8a7658;text-align:right;letter-spacing:.06em}
+@media(max-width:650px){dialog.conversation #body{padding:16px 20px 12px}dialog.conversation .answer{font-size:18px}dialog.conversation h2{font-size:23px}}
+
+/* The whole map. */
+dialog.map{width:min(1120px,96vw);max-height:94dvh}dialog.map #body{padding:18px 22px}
+.atlas{position:relative}
+#atlas{position:relative;inset:auto;display:block;width:100%;height:min(68dvh,660px);border-radius:8px;box-shadow:inset 0 0 0 1px #0003;cursor:grab}
+#atlas:active{cursor:grabbing}
+.atlas-zoom{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.atlas-zoom button{min-width:40px;height:40px;padding:0 12px;border:1px solid #afc8ba;border-radius:20px;background:#183d43e8;color:#fff;font-size:18px}
+dialog.map .lead{margin:10px 0 0}
+
+/* A case taken on: its title across the middle of the screen for a few seconds. */
+#banner{position:fixed;left:0;right:0;top:24%;padding:16px 12px 18px;text-align:center;pointer-events:none;opacity:0;z-index:6;color:#fff8e6;text-shadow:0 2px 10px #1a120a;
+  background:linear-gradient(90deg,#13292d00,#13292df2 18%,#13292df2 82%,#13292d00);border-block:1px solid;border-image:linear-gradient(90deg,#f2c14e00,#f2c14ebb 30%,#f2c14ebb 70%,#f2c14e00) 1}
+#banner small{display:block;font:600 17px/1 system-ui;letter-spacing:.6em;color:#f2c14e;margin-bottom:12px}
+#banner strong{display:block;font:700 clamp(28px,4.6vw,48px)/1.3 var(--serif);letter-spacing:.14em}
+#banner.show{animation:banner 4.4s ease forwards}
+@keyframes banner{0%{opacity:0;transform:translateY(12px)}12%{opacity:1;transform:none}80%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-10px)}}
+@media(prefers-reduced-motion:reduce){#banner.show{animation-name:bannerfade}}
+@keyframes bannerfade{0%,100%{opacity:0}10%,80%{opacity:1}}
