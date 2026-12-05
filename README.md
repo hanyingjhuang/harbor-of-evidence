@@ -49,6 +49,7 @@ Walk by clicking the ground or with WASD and the arrow keys. Click a person to t
 | `world.js`, `harbor-*.js` | Renderer, surface patterns, detailed furniture and vehicles, people, boats, animals and software fallback |
 | `game.js` | Clock, conversations, notebook, saving |
 | `tools/playthrough.js` | Offline checker for the conversation graph |
+| `models/`, `tools/build-villager.py`, `tools/pack-model.py`, `tools/fisherman.json` | Imported test models and the scripts that built them |
 
 ## Checking the stories
 
@@ -64,3 +65,10 @@ Walk by clicking the ground or with WASD and the arrow keys. Click a person to t
 - that every case can be seen through with either professor;
 - that experiment results wait for game time to pass;
 - that every kind of ending is reached in some run.
+
+## Imported test models
+
+Adding `?imports` to the address (https://hanyingjhuang.github.io/harbor-of-evidence/?imports) sets two imported models down in front of you, to judge how textured models look in the village. They stand still and cannot be talked to. Without `?imports` the game neither loads nor draws them.
+
+- **A fisherman** built in Blender with MPFB from the MakeHuman system assets (body, Asian middle-aged male skin, eyes, brows, lashes, teeth, hair, work overalls and boots), all released as CC0. `tools/build-villager.py` builds him from `tools/fisherman.json` with a slight resting smile and the arms posed down, and `tools/pack-model.py` shrinks the textures for the browser.
+- **A plastic monobloc chair**: Plastic Monobloc Chair 01 by Kuutti Siitonen from Poly Haven, CC0, with its 1K color texture.

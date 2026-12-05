@@ -196,7 +196,8 @@ void main(){
    if(!uActor&&near>0.)n=normalize(n-(g.x*U+g.y*V)*sgn*near);
  }
  // Painted lettering takes its color from the sign texture.
- if(uLabel>0){base=pow(max(texture2D(uAtlas,vUV).rgb,vec3(.009)),vec3(2.15));rough=.62;metal=0.;}
+ // Imported models take their color from their own texture and drop the cut-out parts of hair and lashes.
+ if(uLabel>0){vec4 tc=texture2D(uAtlas,vUV);if(uLabel==3&&tc.a<.5)discard;base=pow(max(tc.rgb,vec3(.009)),vec3(2.15));rough=uLabel==3?(m>7.95&&m<8.05?.55:m>7.65&&m<7.75?.14:.8):.62;metal=0.;}
  // Rain leaves the ground and paving dark and glossy, pooling in low patches.
  float wet=0.;
  if(uWet>.01&&m<1.5&&n.y>.6){wet=uWet*(.45+.55*smoothstep(.42,.7,noise(vP.xz*.37)+.25*noise(vP.xz*2.1)));base*=1.-.38*wet;rough=mix(rough,.06,wet*.85);}
@@ -233,7 +234,7 @@ void main(){
      float reach=max(0.,1.-sqrt(dd)/11.);result+=base*vec3(1.,.70,.40)*lp.w*(.2+.8*max(dot(n,d*inversesqrt(dd+.0001)),0.))*reach*reach/(1.+dd*.08);}
  }
  if(m>9.5)result=base*(.35+2.6*uNight)+base*.25;
- if(uLabel>1)result+=base*uNight*1.5;
+ if(uLabel==2)result+=base*uNight*1.5;
  // Indirect ceiling illumination and four broad linear fixtures per occupied room.
  for(int ri=0;ri<ROOM_SLOTS;ri++){
    vec4 room=uRooms[ri];
@@ -711,6 +712,44 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  }
  protos.clear();instances.length=0;
  const labelMeshes=makeLabels(labels);
+ // Imported test models: a CC0 MakeHuman villager and a CC0 Poly Haven chair, loaded only when the page
+ // address carries ?imports, and set down in front of the camera.
+ const importMeshes=[];
+ if(gl&&/[?&]imports\b/.test(location.search))setTimeout(()=>loadImports().catch(e=>console.warn('Imported models failed to load',e)),1500);
+ async function loadImports(){
+   let fx=cameraAt[0]-eye[0],fz=cameraAt[2]-eye[2];const fl=Math.hypot(fx,fz)||1;fx/=fl;fz/=fl;
+   const ox=player.x+fx*2.6+fz*.8,oz=player.z+fz*2.6-fx*.8,face=Math.atan2(-fx,-fz);
+   const items=[{url:'models/fisherman/model.gltf',x:ox,z:oz,turn:face},{url:'models/monobloc-chair/model.gltf',x:ox-fz*1.9-fx*.3,z:oz+fx*1.9-fz*.3,turn:face+.5}];
+   for(const it of items){it.y=nav.support(it.x,it.z,.3);importMeshes.push(...await loadGltf(it))}
+   window.harborImports=items;
+ }
+ async function loadGltf({url,x,y,z,turn}){
+   const dir=url.slice(0,url.lastIndexOf('/')+1),g=await (await fetch(url)).json();
+   const bins=await Promise.all(g.buffers.map(b=>fetch(dir+b.uri).then(r=>r.arrayBuffer())));
+   const images=await Promise.all((g.images||[]).map(im=>new Promise((ok,no)=>{const e=new Image();e.onload=()=>ok(e);e.onerror=no;e.src=dir+im.uri})));
+   const textures=images.map(e=>{const t=gl.createTexture();resources.textures.push(t);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,t);
+     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,e);gl.generateMipmap(gl.TEXTURE_2D);
+     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+     const an=gl.getExtension('EXT_texture_filter_anisotropic');if(an)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+     gl.activeTexture(gl.TEXTURE0);return t});
+   const read=i=>{const a=g.accessors[i],v=g.bufferViews[a.bufferView],n={SCALAR:1,VEC2:2,VEC3:3,VEC4:4}[a.type],T={5126:Float32Array,5125:Uint32Array,5123:Uint16Array,5121:Uint8Array}[a.componentType];
+     const step=v.byteStride?v.byteStride/T.BYTES_PER_ELEMENT:n;return {data:new T(bins[v.buffer],(v.byteOffset||0)+(a.byteOffset||0),step*(a.count-1)+n),step,count:a.count}};
+   const local=n=>{if(n.matrix)return Float32Array.from(n.matrix);const [qx,qy,qz,qw]=n.rotation||[0,0,0,1],[sx,sy,sz]=n.scale||[1,1,1],[tx,ty,tz]=n.translation||[0,0,0];
+     return Float32Array.from([(1-2*(qy*qy+qz*qz))*sx,2*(qx*qy+qz*qw)*sx,2*(qx*qz-qy*qw)*sx,0,2*(qx*qy-qz*qw)*sy,(1-2*(qx*qx+qz*qz))*sy,2*(qy*qz+qx*qw)*sy,0,2*(qx*qz+qy*qw)*sz,2*(qy*qz-qx*qw)*sz,(1-2*(qx*qx+qy*qy))*sz,0,tx,ty,tz,1])};
+   const c=Math.cos(turn),s=Math.sin(turn),groups=new Map();
+   const visit=(k,parent)=>{const n=g.nodes[k],m=mul(parent,local(n));
+     if(n.mesh!==undefined)for(const p of g.meshes[n.mesh].primitives){
+       const P=read(p.attributes.POSITION),N=read(p.attributes.NORMAL),T=read(p.attributes.TEXCOORD_0),I=p.indices!==undefined?read(p.indices).data:Array.from({length:P.count},(_,i)=>i);
+       const mat=g.materials[p.material],role=mat?.extras?.role||'cloth',ti=mat?.pbrMetallicRoughness?.baseColorTexture?.index;if(ti===undefined)continue;
+       if(!groups.has(p.material))groups.set(p.material,{v:[],t:[],tex:textures[g.textures[ti].source],cut:mat.alphaMode==='MASK',role});const G=groups.get(p.material);
+       for(const i of I){const a=i*P.step,b=i*N.step,u=i*T.step,px=P.data[a],py=P.data[a+1],pz=P.data[a+2],nx=N.data[b],ny=N.data[b+1],nz=N.data[b+2];
+         const wx=m[0]*px+m[4]*py+m[8]*pz+m[12],wy=m[1]*px+m[5]*py+m[9]*pz+m[13],wz=m[2]*px+m[6]*py+m[10]*pz+m[14];
+         const qx=m[0]*nx+m[4]*ny+m[8]*nz,qy=m[1]*nx+m[5]*ny+m[9]*nz,qz=m[2]*nx+m[6]*ny+m[10]*nz;
+         G.v.push(x+wx*c+wz*s,y+wy,z-wx*s+wz*c,qx*c+qz*s,qy,-qx*s+qz*c,1,1,1,role==='skin'?8:role==='eye'?7.7:7.6,0);G.t.push(T.data[u],T.data[u+1])}}
+     for(const ch of n.children||[])visit(ch,m)};
+   for(const k of g.scenes[g.scene||0].nodes)visit(k,ident());
+   return [...groups.values()].map(G=>{const m=buf(G.v),uv=gl.createBuffer();resources.buffers.push(uv);gl.bindBuffer(gl.ARRAY_BUFFER,uv);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(G.t),gl.STATIC_DRAW);return {...m,uv,tex:G.tex,cut:G.cut}});
+ }
  const actorMeshes=actors.map(a=>a.type==='item'?null:buf(actorGeometry(a.index,false,a.name,caseId),true)),playerMesh=buf(actorGeometry(0,true,'調查員',caseId),true);
  const wildlife=window.createHarborWildlife?.(build=>{const geo=[];build(shapeWriter(()=>geo));return buf(geo)},trs,mul,setup);
  let animalsNow=[];
@@ -835,6 +874,12 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
      gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-4);gl.uniform1i(prog.u.uWind,0);
      for(const L of labelMeshes){if(L.roof&&L.roof===room)continue;gl.uniform1i(prog.u.uLabel,L.glow?2:1);useMesh(prog,L);gl.bindBuffer(gl.ARRAY_BUFFER,L.uv);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,8,0);gl.drawArrays(gl.TRIANGLES,0,L.count)}
      gl.disableVertexAttribArray(loc);gl.uniform1i(prog.u.uLabel,0);gl.disable(gl.POLYGON_OFFSET_FILL);
+   }
+   if(importMeshes.length){gl.uniform1i(prog.u.uWind,0);
+     if(!shadowPass&&prog.u.uLabel){const loc=prog.a.aUV;gl.uniform1i(prog.u.uAtlas,1);gl.uniform1i(prog.u.uLabel,3);gl.activeTexture(gl.TEXTURE1);
+       for(const M of importMeshes){gl.bindTexture(gl.TEXTURE_2D,M.tex);useMesh(prog,M);gl.bindBuffer(gl.ARRAY_BUFFER,M.uv);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,8,0);gl.drawArrays(gl.TRIANGLES,0,M.count)}
+       gl.activeTexture(gl.TEXTURE0);gl.disableVertexAttribArray(loc);gl.uniform1i(prog.u.uLabel,0)}
+     else if(shadowPass)for(const M of importMeshes)if(!M.cut){useMesh(prog,M);gl.drawArrays(gl.TRIANGLES,0,M.count)}
    }
    if(instGroups.length){gl.uniform1i(prog.u.uInst,1);gl.uniform1i(prog.u.uWind,0);const li=prog.a.aInst,lt=prog.a.aTint;
      for(const g of instGroups){const d=Math.max(0,Math.hypot(g.cx-eye[0],g.cz-eye[2])-g.reach);if(d>g.model.far||g.roof&&g.roof===room||planes&&!boxInView(planes,g.box))continue;
