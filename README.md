@@ -49,7 +49,8 @@ Walk by clicking the ground or with WASD and the arrow keys. Click a person to t
 | `world.js`, `harbor-*.js` | Renderer, surface patterns, detailed furniture and vehicles, people, boats, animals and software fallback |
 | `game.js` | Clock, conversations, notebook, saving |
 | `tools/playthrough.js` | Offline checker for the conversation graph |
-| `models/`, `tools/build-villager.py`, `tools/pack-model.py`, `tools/fisherman.json` | Imported test models and the scripts that built them |
+| `models/people/`, `tools/people/` | The people who play every character (Microsoft Rocketbox, MIT License) and the scripts that fit them to the game's skeleton |
+| `models/fisherman/`, `models/monobloc-chair/`, `tools/build-villager.py`, `tools/pack-model.py`, `tools/fisherman.json` | Imported test models and the scripts that built them |
 
 ## Checking the stories
 
@@ -65,6 +66,10 @@ Walk by clicking the ground or with WASD and the arrow keys. Click a person to t
 - that every case can be seen through with either professor;
 - that experiment results wait for game time to pass;
 - that every kind of ending is reached in some run.
+
+## People
+
+Every villager, passer-by and the investigator is played by one of 49 people from the [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) avatar library, copyright 2020 Microsoft and released under the MIT License, whose notice ships in `models/people/LICENSE`. `models/people/cast.json` names the person behind each character, and most passers-by share a person with someone else. `tools/people/convert-people.sh` fetches each person from GitHub, fits it in Blender to the game's skeleton with `tools/people/export-avatar.py` so that walking, sitting, blinking and talking move it, and shrinks its textures to 512 pixels with `tools/people/pack-avatar.py`. A person whose name ends in `_gray` is a copy with the hair drawn toward silver by `tools/people/gray-variant.py`, worn by the older women. The people load in the background, and the drawn figures stand in until they arrive. Adding `?figures` to the address keeps the drawn figures, and so does a browser that draws WebGL in software.
 
 ## Imported test models
 

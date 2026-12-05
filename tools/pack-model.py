@@ -1,7 +1,7 @@
 # Shrink an exported glTF for the browser: keep only base-color textures, resize them to a power of two,
 # save opaque ones as JPEG and cut-out ones as PNG, tag each material with a role, and copy the buffers.
 # python3 tools/pack-model.py <src.gltf> <out_dir> <options: a JSON string, or a spec file with a "pack" entry>
-import sys, os, json, shutil
+import sys, os, json, shutil, urllib.parse
 from PIL import Image
 import numpy as np
 
@@ -25,7 +25,7 @@ for m in g.get("materials", []):
     old = g["textures"][t["index"]]["source"]
     if old not in used:
         img = g["images"][old]
-        path = os.path.join(base, img["uri"])
+        path = os.path.join(base, urllib.parse.unquote(img["uri"]))
         im = Image.open(path)
         im.load()
         size = opt.get("sizes", {}).get(role, opt.get("size", 1024))
@@ -61,7 +61,7 @@ for m in g.get("materials", []):
         if tint:
             rgba[..., :3] *= np.array(tint, np.float32)
         im = Image.fromarray(np.clip(rgba, 0, 255).astype(np.uint8), "RGBA").resize((side, side), Image.LANCZOS)
-        stem = os.path.splitext(os.path.basename(img["uri"]))[0]
+        stem = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in os.path.splitext(os.path.basename(img["uri"]))[0])
         name = stem + (".png" if cut else ".jpg")
         if cut:
             im.save(os.path.join(out, "tex", name), optimize=True)

@@ -46,16 +46,18 @@ function rgb(value){
 const common=`
 precision highp float;
 attribute vec3 aPosition,aNormal,aColor;
-attribute float aMaterial,aBone;
+attribute float aMaterial,aBone;attribute vec4 aSkin;attribute float aSkinW;
 attribute vec4 aInst;attribute vec3 aTint;
 uniform mat4 uVP,uBones[28],uLight;
 uniform bool uActor,uWind,uInst;uniform float uWork,uTime;
+// Imported people blend three bones per vertex; the figures' own meshes leave the extra weights at zero.
+mat4 skinned(){float w1=aSkin.z/255.,w2=aSkinW/255.;mat4 m=uBones[int(aBone)];if(w1+w2>0.)m=m*(1.-w1-w2)+uBones[int(aSkin.y)]*w1+uBones[int(aSkin.w)]*w2;return m;}
 // One copy of an instanced model: aInst holds its place (xyz) and heading (w).
 vec3 instTurn(vec3 v){float c=cos(aInst.w),s=sin(aInst.w);return vec3(v.x*c+v.z*s,v.y,-v.x*s+v.z*c);}
 vec4 position(){
  float mat=aMaterial*.05;
  if(mat>8.5&&mat<9.5&&uWork<.42)return vec4(0.,-180.,0.,1.);
- if(uActor)return uBones[int(aBone)]*vec4(aPosition,1.);
+ if(uActor)return skinned()*vec4(aPosition,1.);
  if(uInst)return vec4(instTurn(aPosition)+aInst.xyz,1.);
  vec3 p=aPosition;
  if(uWind){
@@ -70,7 +72,7 @@ vec4 position(){
 `;
 const vert=common+`
 varying vec3 vP,vN,vC,vLocal;varying float vM;varying vec4 vShadow;attribute vec2 aUV;varying vec2 vUV;
-void main(){vec4 p=position();vUV=aUV;vLocal=aPosition;vP=p.xyz;vN=uActor?mat3(uBones[int(aBone)])*aNormal:uInst?instTurn(aNormal):aNormal;vC=uInst&&aBone>.5?aColor*aTint:aColor;vM=aMaterial*.05;vShadow=uLight*p;gl_Position=uVP*p;}
+void main(){vec4 p=position();vUV=aUV;vLocal=aPosition;vP=p.xyz;vN=uActor?mat3(skinned())*aNormal:uInst?instTurn(aNormal):aNormal;vC=uInst&&aBone>.5?aColor*aTint:aColor;vM=aMaterial*.05;vShadow=uLight*p;gl_Position=uVP*p;}
 `;
 const shadowVert=common+`void main(){gl_Position=uVP*position();}`;
 const shadowFrag=`precision highp float;void main(){float z=gl_FragCoord.z;gl_FragColor=vec4(floor(z*255.)/255.,fract(z*255.),0.,1.);}`;
@@ -433,7 +435,7 @@ function skeleton(actor,t){
  const step=Math.sin(phase)*gait,rise=(1-Math.cos(phase*2))*(.012+.022*run)*gait,lean=gait*(.045+.115*run);
  // A matched hip drop and knee bend keep the soles planted during compression.
  const hipDrop=.804*(1-Math.cos(squat))+(actor.seatDrop||0)*seat;
- const root=trs(actor.x,(jump?.y||0)-hipDrop,actor.z,0,actor.heading||0,0,actor.scale||1),bones=[];
+ const rig=actor.rig,root=trs(actor.x,(jump?.y||0)-hipDrop,actor.z,0,actor.heading||0,0,actor.scale||1),bones=[];
  const child=(i,p,m)=>bones[i]=mul(p,m);
  const w=(actor.working||0)*(1-gait),action=actor.action||'idle',micro=Math.sin(t*1.5+actor.index),cycle=(t+actor.index*2.5)%5.5;
  const scanning=action==='look'||action==='scan',reading=action==='read',inspect=action==='inspect',scope=action==='microscope';
@@ -442,7 +444,7 @@ function skeleton(actor,t){
  child(0,root,trs(0,.862+rise,0,0,step*.045,step*.022));
  child(1,bones[0],trs(0,.020+breath,0,lean+w*(scope?.19:type?.11:.025)+load*.20+tuck*.08+seat*.105+climb*.085,-step*.072,-step*.016));
  const tilt=scope?.28:inspect?.12:write?.23:type?.15:reading?.22:.035;
- child(2,bones[1],trs(0,.470,0,w*(tilt+micro*.016)+breath*2+nod-climb*.21,glance,-.012*step+w*(inspect?-.055:0)));
+ child(2,bones[1],trs(0,rig?rig.neck[1]:.470,rig?rig.neck[2]:0,w*(tilt+micro*.016)+breath*2+nod-climb*.21,glance,-.012*step+w*(inspect?-.055:0)));
  for(let side=0;side<2;side++){
    const sign=side?1:-1,arm=3+side*3,leg=9+side*3,footPhase=Math.sin(phase+side*Math.PI);
    let upper=0,elbow=.10,inward=0,wrist=0,twist=0;
@@ -463,9 +465,9 @@ function skeleton(actor,t){
    const airborneArm=air*(.30+.62*Math.sin(Math.PI*(jump?.progress||0)));
    const reach=(1+sign*Math.sin(rung))*.5,handReach=climb*(1.60+reach*.95);
    const climbKnee=climb*(.26+(1-reach)*.73);
-   child(arm,bones[1],trs(sign*.186,.416,0,step*sign*(.44+.33*run)-w*upper-explain+armSwing-airborneArm-seat*.42-handReach,0,sign*(.085+air*.10)+w*inward));
-   child(arm+1,bones[arm],trs(0,-.270,0,-.13-(1-footPhase)*gait*.09-w*elbow-explain-air*.28-load*.12-run*(.73+.10*sign*step)-seat*.67-climb*(.97-.4*reach),w*twist,w*inward*.54));
-   child(arm+2,bones[arm+1],trs(0,-.234,0,w*wrist,w*twist*.45));
+   child(arm,bones[1],trs(sign*(rig?rig.shoulder[0]:.186),rig?rig.shoulder[1]:.416,rig?rig.shoulder[2]:0,step*sign*(.44+.33*run)-w*upper-explain+armSwing-airborneArm-seat*.42-handReach,0,sign*(.085+air*.10)+w*inward));
+   child(arm+1,bones[arm],trs(0,-(rig?rig.upper:.270),0,-.13-(1-footPhase)*gait*.09-w*elbow-explain-air*.28-load*.12-run*(.73+.10*sign*step)-seat*.67-climb*(.97-.4*reach),w*twist,w*inward*.54));
+   child(arm+2,bones[arm+1],trs(0,-(rig?rig.fore:.234),0,w*wrist,w*twist*.45));
    const angle=-footPhase*(.49+.32*run)*gait-squat-tuck*(side?.53:.32)-seat*1.40-climbKnee;
    const bend=Math.max(0.,Math.cos(phase+side*Math.PI))*(.78+.66*run)*gait+2*squat+tuck*(side?.84:.68)+seat*1.49+climb*(.46+.78*(1-reach));
    child(leg,bones[0],trs(sign*.084,0,0,angle));
@@ -723,6 +725,74 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    for(const it of items){it.y=nav.support(it.x,it.z,.3);importMeshes.push(...await loadGltf(it))}
    window.harborImports=items;
  }
+ // Imported people (Microsoft Rocketbox avatars, MIT license): each villager's skinned body replaces the
+ // drawn figure once it has loaded. The figure's own mesh still answers clicks, carries held props and
+ // serves every software path, and it stands in while the bodies download.
+ const people=new Map(),propMeshes=new Map(),skinScratch=new Float32Array(28*16);
+ if(gl&&!softwareGPU&&!/[?&]figures\b/.test(location.search))setTimeout(()=>loadPeople().catch(e=>console.warn('People failed to load',e)),800);
+ async function loadPeople(){
+   const cast=await (await fetch('models/people/cast.json')).json(),bodies=new Map();
+   const jobs=[];let freed=0;
+   for(const a of [player,...actors]){
+     const id=a.type==='item'?null:cast[a===player?'調查員':a.name];if(!id)continue;
+     if(!bodies.has(id))bodies.set(id,loadBody(id));
+     jobs.push(bodies.get(id).then(body=>{a.rig=body.rig;people.set(a,body);
+       // The drawn figure's GPU copy is no longer needed; its CPU copy still answers clicks.
+       const m=a===player?playerMesh:actorMeshes[a.index];if(m&&m.id){gl.deleteBuffer(m.id);const k=resources.buffers.indexOf(m.id);if(k>=0)resources.buffers.splice(k,1);freed+=m.count*24;m.id=null}}));
+   }
+   await Promise.all(jobs);window.harborPeople={bodies:bodies.size,people:people.size,freedMB:+(freed/1e6).toFixed(1)};
+ }
+ function imageTexture(url){
+   return new Promise((ok,no)=>{const e=new Image();e.onload=()=>{const t=gl.createTexture();resources.textures.push(t);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,t);
+     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,e);gl.generateMipmap(gl.TEXTURE_2D);
+     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+     const an=gl.getExtension('EXT_texture_filter_anisotropic');if(an)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+     gl.activeTexture(gl.TEXTURE0);ok(t)};e.onerror=no;e.src=url});
+ }
+ async function loadBody(id){
+   const dir='models/people/'+id+'/',m=await (await fetch(dir+'mesh.json')).json(),bin=await (await fetch(dir+'mesh.bin')).arrayBuffer();
+   const n=m.vertices,P=new Float32Array(bin,m.at.position,n*3),N=new Int8Array(bin,m.at.normal,n*3),S=new Uint8Array(bin,m.at.skin,n*5),I=new Uint16Array(bin);
+   // Same 24-byte vertex as the figures: the spare bytes 15 and 21-23 hold the second and third bones and weights.
+   const ab=new ArrayBuffer(n*24),F=new Float32Array(ab),B=new Int8Array(ab),U=new Uint8Array(ab),first=Math.min(...m.groups.map(g=>g.start));
+   for(const g of m.groups)for(let k=g.start;k<g.start+g.count;k++)U[I[k]*24+19]=g.role==='skin'?160:152;
+   for(let i=0;i<n;i++){const o=i*24,w=o>>2;F[w]=P[i*3];F[w+1]=P[i*3+1];F[w+2]=P[i*3+2];B[o+12]=N[i*3];B[o+13]=N[i*3+1];B[o+14]=N[i*3+2];
+     U[o+15]=S[i*5+4];U[o+16]=U[o+17]=U[o+18]=255;U[o+20]=S[i*5];U[o+21]=S[i*5+1];U[o+22]=S[i*5+2];U[o+23]=S[i*5+3]}
+   const make=(target,data)=>{const b=gl.createBuffer();resources.buffers.push(b);gl.bindBuffer(target,b);gl.bufferData(target,data,gl.STATIC_DRAW);return b};
+   const body={id:make(gl.ARRAY_BUFFER,ab),uv:make(gl.ARRAY_BUFFER,new Float32Array(bin,m.at.uv,n*2)),ib:make(gl.ELEMENT_ARRAY_BUFFER,I.subarray(first)),rig:m.rig,inv:new Float32Array(28*16),
+     groups:await Promise.all(m.groups.map(async g=>({count:g.count,offset:(g.start-first)*2,cut:g.cut,tex:await imageTexture(dir+g.tex)})))};
+   // Skin matrices are pose times inverse rest; the face joints rest on the head.
+   const rest=skeleton({rig:m.rig,x:0,z:0,heading:0,scale:1,index:0,phase:0,gait:0},0);
+   for(let j=0;j<28;j++){const r=(j<15?j:2)*16,R=rest;
+     for(let c=0;c<3;c++)for(let k=0;k<3;k++)body.inv[j*16+c*4+k]=R[r+k*4+c];
+     for(let k=0;k<3;k++)body.inv[j*16+12+k]=-(R[r+k*4]*R[r+12]+R[r+k*4+1]*R[r+13]+R[r+k*4+2]*R[r+14]);body.inv[j*16+15]=1}
+   return body;
+ }
+ function drawPerson(prog,body,bones,shadowPass){
+   const have=bones.length/16,S=skinScratch,V=body.inv;
+   for(let j=0;j<28;j++){const a=(j<have?j:2)*16,o=j*16;
+     for(let c=0;c<4;c++)for(let r=0;r<4;r++)S[o+c*4+r]=bones[a+r]*V[o+c*4]+bones[a+4+r]*V[o+c*4+1]+bones[a+8+r]*V[o+c*4+2]+bones[a+12+r]*V[o+c*4+3]}
+   gl.uniform1i(prog.u.uActor,1);gl.uniform1i(prog.u.uWind,0);gl.uniform1f(prog.u.uWork,0);gl.uniformMatrix4fv(prog.u.uBones,false,S);
+   useMesh(prog,body);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,body.ib);
+   if(shadowPass||!prog.u.uLabel){for(const g of body.groups)if(!g.cut)gl.drawElements(gl.TRIANGLES,g.count,gl.UNSIGNED_SHORT,g.offset);return}
+   const loc=prog.a.aUV;gl.uniform1i(prog.u.uAtlas,1);gl.uniform1i(prog.u.uLabel,3);gl.activeTexture(gl.TEXTURE1);
+   gl.bindBuffer(gl.ARRAY_BUFFER,body.uv);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,8,0);
+   for(const g of body.groups){gl.bindTexture(gl.TEXTURE_2D,g.tex);gl.drawElements(gl.TRIANGLES,g.count,gl.UNSIGNED_SHORT,g.offset)}
+   gl.activeTexture(gl.TEXTURE0);gl.disableVertexAttribArray(loc);gl.uniform1i(prog.u.uLabel,0);
+ }
+ // Only what the figure holds (clipboards, books, tools): drawn on top of an imported body while working.
+ function propMesh(key,a){
+   if(!propMeshes.has(key)){
+     const d=a===player?actorGeometry(0,true,'調查員',caseId):actorGeometry(a.index,false,a.name,caseId),keep=[],prop=m=>m>8.5&&m<9.5;
+     for(let t=0;t<d.length;t+=33)if(prop(d[t+9])&&prop(d[t+20])&&prop(d[t+31]))for(let k=0;k<33;k++)keep.push(d[t+k]);
+     propMeshes.set(key,keep.length?buf(keep):null);
+   }
+   return propMeshes.get(key);
+ }
+ function drawFigure(prog,a,mesh,bones,shadowPass,key){
+   const body=people.get(a),work=propAmount(a);
+   if(!body)return sendActor(prog,mesh,bones,work);
+   drawPerson(prog,body,bones,shadowPass);if(work>.42)sendActor(prog,propMesh(key,a),bones,work);
+ }
  async function loadGltf({url,x,y,z,turn}){
    const dir=url.slice(0,url.lastIndexOf('/')+1),g=await (await fetch(url)).json();
    const bins=await Promise.all(g.buffers.map(b=>fetch(dir+b.uri).then(r=>r.arrayBuffer())));
@@ -847,7 +917,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  let W=1,H=1,eye=[0,3,12],cameraAt=[0,1,0],right=[1,0,0],up=[0,1,0],forward=[0,0,-1],vp=ident(),lens=Math.tan(.94/2),touch=null,pinch=null;
  const enabled=new Set();
  function useMesh(prog,m){
-   gl.bindBuffer(gl.ARRAY_BUFFER,m.id);const attrs=[['aPosition',3,gl.FLOAT,false,0],['aNormal',3,gl.BYTE,true,12],['aColor',3,gl.UNSIGNED_BYTE,true,16],['aMaterial',1,gl.UNSIGNED_BYTE,false,19],['aBone',1,gl.UNSIGNED_BYTE,false,20]];
+   gl.bindBuffer(gl.ARRAY_BUFFER,m.id);const attrs=[['aPosition',3,gl.FLOAT,false,0],['aNormal',3,gl.BYTE,true,12],['aColor',3,gl.UNSIGNED_BYTE,true,16],['aMaterial',1,gl.UNSIGNED_BYTE,false,19],['aBone',1,gl.UNSIGNED_BYTE,false,20],['aSkin',4,gl.UNSIGNED_BYTE,false,20],['aSkinW',1,gl.UNSIGNED_BYTE,false,15]];
    for(const [name,n,type,normalized,offset] of attrs){const loc=prog.a[name];if(loc===undefined)continue;gl.enableVertexAttribArray(loc);enabled.add(loc);gl.vertexAttribPointer(loc,n,type,normalized,24,offset)}
  }
  function resetAttributes(){for(const a of enabled)gl.disableVertexAttribArray(a);enabled.clear()}
@@ -860,7 +930,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    if(softwareRenderer||softwareGPU||!window.buildHarborFigure)return;
    // A near head takes about a quarter of a second to build, so it is built when a conversation opens
    // (the dialog covers the pause) or when the camera comes within arm's reach, and kept while it stays near.
-   const gap=i=>Math.hypot(actors[i].x-eye[0],actors[i].z-eye[2]),wanted=i=>actorsNow[i]&&(actors[i].index===speaker||gap(i)<2.4);
+   const gap=i=>Math.hypot(actors[i].x-eye[0],actors[i].z-eye[2]),wanted=i=>actorsNow[i]&&!people.has(actors[i])&&(actors[i].index===speaker||gap(i)<2.4);
    for(const [i,m] of nearMeshes)if(!actorsNow[i]||actors[i].index!==speaker&&gap(i)>7.5){gl.deleteBuffer(m.id);const k=resources.buffers.indexOf(m.id);if(k>=0)resources.buffers.splice(k,1);nearMeshes.delete(i)}
    let best=-1,bd=Infinity;
    for(let i=0;i<actors.length;i++)if(!nearMeshes.has(i)&&actors[i].type!=='item'&&wanted(i)){const d=actors[i].index===speaker?-1:gap(i);if(d<bd){bd=d;best=i}}
@@ -888,10 +958,10 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
        if(lt!==undefined){gl.enableVertexAttribArray(lt);enabled.add(lt);gl.vertexAttribPointer(lt,3,gl.FLOAT,false,28,16);instancing.vertexAttribDivisorANGLE(lt,1)}
        instancing.drawArraysInstancedANGLE(gl.TRIANGLES,0,m.count,g.n)}
      for(const l of [li,lt])if(l!==undefined){instancing.vertexAttribDivisorANGLE(l,0);gl.disableVertexAttribArray(l);enabled.delete(l)}gl.uniform1i(prog.u.uInst,0)}
-   for(let i=0;i<actors.length;i++)if(actorsNow[i])sendActor(prog,!shadowPass&&nearMeshes.get(i)||actorMeshes[i],actorsNow[i],propAmount(actors[i]));
+   for(let i=0;i<actors.length;i++)if(actorsNow[i])drawFigure(prog,actors[i],!shadowPass&&nearMeshes.get(i)||actorMeshes[i],actorsNow[i],shadowPass,i);
    for(const animal of animalsNow)sendActor(prog,animal.geometry,animal.bones);
    for(const v of trafficNow)sendActor(prog,v.mesh,v.bones);
-   if(shadowPass||showSelf)sendActor(prog,playerMesh,playerNow,propAmount(player));
+   if(shadowPass||showSelf)drawFigure(prog,player,playerMesh,playerNow,shadowPass,-1);
    if(!shadowPass){
      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
      for(let i=0;i<doors.length;i++)sendActor(prog,doorMeshes[i],doorsNow[i]);

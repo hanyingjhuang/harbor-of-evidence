@@ -1,0 +1,1 @@
+{"vertices":4037,"rig":{"shoulder":[0.2007,0.4883,-0.0242],"upper":0.2726,"fore":0.2584,"neck":[0,0.5608,-0.0116]},"at":{"position":0,"normal":48444,"uv":60556,"skin":92852},"groups":[{"role":"cloth","start":56520,"count":11352,"tex":"cloth.jpg","cut":false},{"role":"skin","start":67872,"count":9048,"tex":"skin.jpg","cut":false}]}
