@@ -31,6 +31,10 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
   // Town houses (透天厝) as copies. zf is the street-side face; front 's' means the street lies south.
   const WALL = '#d7cbb6', TONES = ['#efe0c2', '#e9cf9c', '#e8bca4', '#cfe0c6', '#c9dbe3', '#f2ebdc', '#e0ae86', '#ead5b0'];
   const WIDTHS = [6.5, 7.5, 8.5, 10];
+  // Which equipment a given roof carries is decided by where the house stands, not by the random
+  // sequence, so adding a piece here leaves everything already placed exactly where it was.
+  const atPlace = (x, z, k = 0) => Math.abs(Math.sin(x * 12.9898 + z * 78.233 + k * 37.719)) * 43758.5453 % 1;
+  const atPick = (list, x, z, k) => list[Math.floor(atPlace(x, z, k) * list.length)];
   const SIGN_COLORS = [['#b33a2e', '#f2ead8'], ['#f1ede2', '#2a4f7a'], ['#2f5f8a', '#f4efe2'], ['#d8a73b', '#6b2219'], ['#f4f1e8', '#b03228'], ['#2f6b4a', '#f4efe2']];
   function townHouse(x0, w, zf, front, o = {}) {
     const d = o.depth || 13, floors = o.floors || pick([2, 3, 3, 4]), arcade = o.arcade || 0, tone = o.tone || pick(TONES);
@@ -43,7 +47,18 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
     api.block(cx, cz - sgn * arcade / 2, w, d - arcade, 0, H1);
     if (arcade) for (const x of [x0 + .3, x0 + w - .3]) api.block(x, zf - sgn * .25, .5, .5, 0, H1);
     if (o.sign) { const [bg, fg] = pick(SIGN_COLORS); sign('x', zf, sgn, x0 + .8, x0 + w - .8, H1 + .2, H1 + 1.05, bg, fg, undefined, o.sign); }
-    return {x0, x1: x0 + w, zf, cx, cz, arcade, sgn, top: H1 + (floors - 1) * HN};
+    // What stands on this roof: most have a solar heater, many an aerial, some an extra tank or plants.
+    // Positions are given in the house's own frame, where the stored model keeps its water tank at
+    // (-0.2w, +2) and its stair housing across the back, and are then turned to face the street.
+    const top = H1 + (floors - 1) * HN, roofY = top + .2;
+    const onRoof = (what, lx, lz, spin, o) => HP.place(api, what, cx + sgn * lx, cz + sgn * lz, spin, {y: roofY, noFoot: true, ...o});
+    if (atPlace(cx, cz, 1) < .62) onRoof('solarHeater', w * .22, 3.6, front === 's' ? 0 : Math.PI, {color: atPick(['#d9d6cc', '#cfccc0', '#dedbd2'], cx, cz, 11)});
+    if (atPlace(cx, cz, 2) < .5) onRoof('roofAerial', -w * .34, 4.3, atPlace(cx, cz, 5) * TAU, {});
+    if (atPlace(cx, cz, 3) < .3) onRoof('waterTank', w * .3, -.4, 0, {s: .8, color: atPick(['#c9c3b2', '#bfb7a4', '#d2ccbc'], cx, cz, 12)});
+    if (atPlace(cx, cz, 4) < .45) for (let k = 0, n = 2 + Math.floor(atPlace(cx, cz, 6) * 3); k < n; k++)
+      onRoof('pot', -w * .12 + k * .55, 5.1, atPlace(cx + k, cz, 7) * TAU,
+        {s: .7 + atPlace(cx, cz + k, 8) * .4, color: atPick(['#a65a3c', '#8f4f37', '#9aa39b'], cx + k, cz, 13)});
+    return {x0, x1: x0 + w, zf, cx, cz, arcade, sgn, top};
   }
   // A row of houses along one street edge from xa to xb; leftover room becomes an alley.
   function houseRow(xa, xb, zf, front, o = {}) {
@@ -87,15 +102,35 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
   }
 
   // ---------- Roads ----------
+  // Kerbside paint: a red line where stopping is barred, yellow where only parking is. Each run is
+  // broken where a driveway crosses it, and which color a stretch carries is fixed by where it lies.
+  function kerbX(x0, x1, z, side) {
+    const col = atPlace(x0, z, 21) < .45 ? '#b4382c' : '#d8a93a';
+    for (let x = x0 + 1; x < x1 - 2; x += 7) {
+      if (atPlace(x, z, 22) < .22) continue;
+      const len = Math.min(6.2, x1 - 2 - x);
+      if (len > 1) slab(x, x + len, .021, .026, z + side * .18, z + side * .32, col, look('paint'));
+    }
+  }
+  function kerbZ(z0, z1, x, side) {
+    const col = atPlace(x, z0, 23) < .45 ? '#b4382c' : '#d8a93a';
+    for (let z = z0 + 1; z < z1 - 2; z += 7) {
+      if (atPlace(x, z, 24) < .22) continue;
+      const len = Math.min(6.2, z1 - 2 - z);
+      if (len > 1) slab(x + side * .18, x + side * .32, .021, .026, z, z + len, col, look('paint'));
+    }
+  }
   function roadX(x0, x1, z0, z1, walks = 2) {
     slab(x0, x1, 0, .02, z0, z1, ASPHALT, look('asphalt'));
     for (let x = x0 + 2; x < x1 - 3; x += 6) slab(x, x + 3, .021, .025, (z0 + z1) / 2 - .06, (z0 + z1) / 2 + .06, '#e6e2d6', look('paint'));
     if (walks) for (const [a, b] of [[z0 - walks, z0], [z1, z1 + walks]]) slab(x0, x1, 0, .12, a, b, WALK, look('paving'));
+    kerbX(x0, x1, z0, 1); kerbX(x0, x1, z1, -1);
   }
   function roadZ(x0, x1, z0, z1, walks = 1.5) {
     slab(x0, x1, 0, .02, z0, z1, ASPHALT, look('asphalt'));
     for (let z = z0 + 2; z < z1 - 3; z += 6) slab((x0 + x1) / 2 - .06, (x0 + x1) / 2 + .06, .021, .025, z, z + 3, '#e6e2d6', look('paint'));
     if (walks) for (const [a, b] of [[x0 - walks, x0], [x1, x1 + walks]]) slab(a, b, 0, .12, z0, z1, WALK, look('paving'));
+    kerbZ(z0, z1, x0, 1); kerbZ(z0, z1, x1, -1);
   }
 
   // ---------- Ground beyond the bank, the river's upper reach and the railway north of the tunnel ----------

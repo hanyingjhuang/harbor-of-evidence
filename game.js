@@ -603,12 +603,11 @@ function hintText(c, n) {
 
 // ---- Time ----
 function ago(l) { const d = s.day - l.day; return d === 0 ? '今天 ' + clock(l.min) : d === 1 ? '昨天 ' + clock(l.min) : '更早'; }
+// The day turns over where the investigator is standing: the slots used past the day's end are carried
+// into the new one, and nothing else happens. No panel, and the player is not moved.
 function newDay() {
   s.overflow = false; s.day += 1; s.slot = Math.max(0, s.slot - V.SLOTS); s.min = V.DAY0 + 10 * s.slot;
-  s.pos = {x:41, z:7.2, h:Math.PI};
-  engine?.place?.(41, 7.2, Math.PI); engine?.settle?.(); syncItems(); persist(); hud();
-  show('<small>海角民宿</small><h2>隔天早上</h2><p class="answer">海角民宿傳話：「' + esc(V.iintro.overflow) + '」</p><p class="lead">昨天多用的時間記在今天，今天從第 ' + s.slot + ' 格開始。</p>');
-  button('出門', close);
+  syncItems(); persist(); hud();
 }
 function menu() {
   show('<small>汐尾村</small><h2>選單</h2><p class="lead">進度存在這台裝置上。關掉頁面再回來，會從同一個地方繼續。</p>');

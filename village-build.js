@@ -28,7 +28,8 @@ window.buildVillage = function buildVillage(api) {
   // House fronts in the colors of the village concept art: cream, ochre, salmon, mint, powder blue, apricot.
   const TONES = ['#efe0c2', '#e9cf9c', '#e8bca4', '#cfe0c6', '#c9dbe3', '#f2ebdc', '#e0ae86', '#ead5b0'];
   // A fixed choice from a list by position, for colors added later without drawing from the shared random stream.
-  const byPlace = (list, x, z) => list[Math.floor((Math.abs(Math.sin(x * 12.9898 + z * 78.233)) * 43758.5453 % 1) * list.length)];
+  const noiseAt = (x, z, k = 0) => Math.abs(Math.sin(x * 12.9898 + z * 78.233 + k * 37.719)) * 43758.5453 % 1;
+  const byPlace = (list, x, z) => list[Math.floor(noiseAt(x, z) * list.length)];
   // Flat roofs: red tile, green waterproof coating, warm concrete; rooftop sheds in blue, green or white sheet.
   const ROOFS = ['#b8664a', '#5f8a6a', '#c2b195', '#a95c43', '#6d9474'], SHEDS = [['#4f7fa6', '#3f6a8c'], ['#5d8a68', '#4a7354'], ['#e2e0d6', '#b9b6aa']];
   const solid = (material = 'stone', extra = {}) => ({material, collision: true, ...extra});
@@ -204,9 +205,22 @@ window.buildVillage = function buildVillage(api) {
       wall('z', x, ...zs(wz, bz), 0, H1, .2, tone);
       if (floors > 1) wall('z', x, ...zs(fz, bz), H1, top, .2, tone, [], {roof});
     }
-    // Back wall with a small kitchen window.
+    // Back wall with a small kitchen window, and above it the alley face: one window a floor, an air
+    // conditioner, the soil pipe and the electricity meter.
     wall('x', bz, lx, rx, 0, H1, .2, tone, [{a: x0 + w * .55, b: x0 + w * .55 + 1, lo: 1.3, hi: 2.2, glass: '#9fb4b2'}]);
-    if (floors > 1) wall('x', bz, lx, rx, H1, top, .2, tone, [], {roof});
+    if (floors > 1) {
+      const bwin = floors > 1 ? Array.from({length: floors - 1}, (_, f) => [H1 + f * HN + .95, x0 + w * (.3 + .3 * noiseAt(x0 + f, w))]) : [];
+      wall('x', bz, lx, rx, H1, top, .2, tone, bwin.map(([wy, wx]) => ({a: wx, b: wx + 1.1, lo: wy, hi: wy + 1.2, glass: '#8ea4a6'})), {roof});
+      for (const [wy, wx] of bwin) {
+        grille('x', bz, sgn, wx, wx + 1.1, wy, wy + 1.2, roof);
+        slab(wx - .1, wx + 1.2, wy - .09, wy - .02, ...zs(bz + sgn * .02, bz + sgn * .22), '#c3b79e', up);
+        if (noiseAt(wx, wy) < .55) HP.place(api, 'acUnit', wx + 1.5, bz + sgn * .4, sgn > 0 ? 0 : Math.PI, {y: wy - .02, roof, color: '#e2e0d8'});
+      }
+      slab(x0 + .5, x0 + .62, 0, top + .2, ...zs(bz + sgn * .02, bz + sgn * .14), '#7d8783', look('metal', {roof}));
+      slab(x0 + .42, x0 + .7, 2.4, 2.46, ...zs(bz + sgn * .1, bz + sgn * .18), '#6e7873', look('metal', {roof}));
+      slab(rx - 1.1, rx - .65, 1.5, 2.05, ...zs(bz + sgn * .02, bz + sgn * .14), '#cfd2cb', look('metal', {roof}));
+      slab(rx - 1.05, rx - .7, 1.62, 1.92, ...zs(bz + sgn * .14, bz + sgn * .16), '#5d6a6d', look('glass', {roof}));
+    }
     // Ground floor front: a wide shop opening or a house door and window.
     if (b.room) {
       const a = x0 + .7, c = x1 - .7;
@@ -256,7 +270,29 @@ window.buildVillage = function buildVillage(api) {
     slab(x0, x1, top, top + .2, ...zs(fz, bz), byPlace(ROOFS, x0, z0), up);
     for (const z of [fz, bz]) slab(x0, x1, top, top + .95, ...zs(z, z + sgn * (z === fz ? .15 : -.15)), tone, up);
     for (const x of [x0, x1 - .15]) slab(x, x + .15, top, top + .95, ...zs(fz, bz), tone, up);
+    // A tiled coping caps the parapet, overhanging it a little on both sides.
+    for (const z of [fz, bz]) slab(x0 - .04, x1 + .04, top + .95, top + 1.02, ...zs(z - sgn * .04, z + sgn * (z === fz ? .19 : -.19)), '#9aa0a0', up);
+    for (const x of [x0 - .04, x1 - .15]) slab(x, x + .23, top + .95, top + 1.02, ...zs(fz, bz), '#9aa0a0', up);
+    // The stair housing: the way up onto the roof, with a door and a scupper beside it.
+    {
+      const hw = Math.min(2.2, w * .4), hx = x1 - .5 - hw, hz = bz - sgn * 1.9;
+      slab(hx, hx + hw, top + .2, top + 2.5, ...zs(hz, hz + sgn * 2.1), tone, up);
+      slab(hx - .08, hx + hw + .08, top + 2.5, top + 2.62, ...zs(hz - sgn * .08, hz + sgn * 2.18), '#9aa0a0', up);
+      slab(hx + hw * .3, hx + hw * .72, top + .2, top + 2.1, ...zs(hz - sgn * .03, hz + sgn * .02), '#7a6b57', look('wood', {roof}));
+      slab(hx + hw * .32, hx + hw * .7, top + 1.35, top + 1.72, ...zs(hz - sgn * .05, hz - sgn * .04), '#86969a', look('glass', {roof}));
+      slab(x0 + .25, x0 + .45, top + .2, top + .26, ...zs(fz + sgn * .16, fz + sgn * .34), '#8a8f8a', look('metal', {roof}));
+    }
     waterTank(x0 + w * .3, top + .2, (fz + bz) / 2 + sgn * 2, roof);
+    // Roof equipment on the village's own buildings. Copies made from this shape as a stored model get
+    // theirs from the town builder instead, one set per copy, so none is added while a model is captured.
+    if (!api.capturing?.()) {
+      const ry = top + .2, rz2 = (fz + bz) / 2;
+      if (noiseAt(x0, z0, 1) < .6) HP.place(api, 'solarHeater', x0 + w * .62, rz2 - sgn * 1.2, sgn > 0 ? 0 : Math.PI, {y: ry, roof, noFoot: true, color: byPlace(['#d9d6cc', '#cfccc0', '#dedbd2'], x0, z0)});
+      if (noiseAt(x0, z0, 2) < .45) HP.place(api, 'roofAerial', x0 + w * .18, rz2 + sgn * 2.8, noiseAt(x0, z0, 5) * TAU, {y: ry, roof, noFoot: true});
+      if (noiseAt(x0, z0, 4) < .5) for (let k = 0, n = 2 + Math.floor(noiseAt(x0, z0, 6) * 3); k < n; k++)
+        HP.place(api, 'pot', x0 + .8 + k * .52, rz2 + sgn * 3.4, noiseAt(x0 + k, z0, 7) * TAU,
+          {y: ry, roof, noFoot: true, s: .7 + noiseAt(x0, z0 + k, 8) * .3, color: byPlace(['#a65a3c', '#8f4f37', '#9aa39b'], x0 + k, z0)});
+    }
     if (rnd() < .55) {
       const zb = (fz + bz) / 2 + sgn * 1.5;
       const [shedWall, shedRoof] = byPlace(SHEDS, x1, z1);
@@ -1935,22 +1971,121 @@ window.villageItemModel = function villageItemModel(api, kind, x, y, z, h) {
   const {box, cone, ellipsoid} = api, o = (m = 'fabric') => ({material: m, ry: h});
   const at = (dx, dz) => [x + Math.cos(h) * dx + Math.sin(h) * dz, z - Math.sin(h) * dx + Math.cos(h) * dz];
   const put = (dx, dy, dz, w, hh, d, c, m) => { const [a, b] = at(dx, dz); box(a, y + dy, b, w, hh, d, c, o(m)); };
+  const rod = (dx, dy, dz, r, hh, c, m) => { const [a, b] = at(dx, dz); cone(a, y + dy, b, r, r, hh, c, {material: m || 'metal', ry: h, segments: 10}); };
   switch (kind) {
-    case 'album': put(0, .03, 0, .34, .06, .27, '#6d3a2c'); put(0, .062, 0, .3, .004, .23, '#e9e2cf'); break;
-    case 'folder': put(0, .015, 0, .24, .03, .32, '#3d6c8e'); put(.02, .032, .01, .21, .004, .29, '#f1eee4'); break;
-    case 'letter': put(0, .004, 0, .21, .006, .29, '#f3f0e6'); put(.03, .009, -.04, .22, .006, .11, '#dbe4ea'); break;
-    case 'clipping': for (let k = 0; k < 3; k++) put(-.05 + k * .06, .004 + k * .002, k * .03, .19, .004, .26, k % 2 ? '#e6dfc9' : '#efe9d6'); break;
-    case 'leaflet': put(0, .004, 0, .15, .006, .21, '#f6e7b5'); put(0, .009, -.05, .12, .002, .05, '#c94b3a'); break;
-    case 'bottle': cone(x, y + .07, z, .035, .035, .14, '#e9e6dd', {material: 'stone', segments: 10}); cone(x, y + .15, z, .03, .03, .03, '#d24a3a', {material: 'stone', segments: 10}); break;
-    case 'calendar': put(0, .25, 0, .32, .46, .01, '#f4f1e8'); put(0, .43, -.005, .32, .08, .01, '#c43a2e'); break;
-    case 'laptop': put(0, .012, 0, .33, .02, .23, '#9da3a6', 'metal'); { const [a, b] = at(0, -.11); box(a, y + .13, b, .33, .22, .012, '#2b3033', {material: 'metal', ry: h}); } break;
-    case 'photo': put(0, .12, 0, .2, .25, .02, '#5a4030', 'wood'); put(0, .12, .012, .16, .2, .004, '#cbb79c'); break;
-    case 'box': put(0, .1, 0, .34, .2, .26, '#b48f5e'); break;
-    case 'notebook': put(0, .01, 0, .17, .016, .23, '#41604f'); break;
-    case 'journal': put(0, .02, 0, .21, .035, .28, '#7e2f2b'); put(0, .039, 0, .19, .004, .26, '#ece6d4'); break;
-    case 'chart': put(0, .004, 0, .3, .006, .21, '#eef1ee'); for (let k = 0; k < 5; k++) put(-.1 + k * .05, .008, .03 - (k % 3) * .02, .02, .004, .05, '#3c76a8'); break;
-    case 'poster': put(0, .6, 0, .6, .84, .012, '#f1ead6'); put(0, .82, -.008, .5, .14, .006, '#2f6a9f'); break;
-    case 'jar': cone(x, y + .12, z, .09, .07, .24, '#d8d0bc', {material: 'glass', segments: 12}); break;
+    // A photo album: a padded cover with a title plate, brass corners and a block of thick pages.
+    case 'album':
+      put(0, .03, 0, .34, .06, .27, '#6d3a2c'); put(0, .062, 0, .3, .004, .23, '#e9e2cf');
+      put(-.155, .031, 0, .035, .058, .27, '#5c3024');
+      put(.02, .062, -.07, .15, .003, .05, '#cbb087');
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(sx * .15, .061, sz * .115, .035, .003, .035, '#b79a62');
+      break;
+    // A ring binder: a spine with a written label, loose papers inside, and a corner band.
+    case 'folder':
+      put(0, .015, 0, .24, .03, .32, '#3d6c8e'); put(.02, .032, .01, .21, .004, .29, '#f1eee4');
+      put(-.112, .017, 0, .022, .034, .32, '#2f5876');
+      put(-.112, .035, -.05, .016, .002, .12, '#eceadf');
+      put(.085, .036, .09, .09, .002, .11, '#c9d6de');
+      break;
+    // A letter half out of its envelope, with a stamp and the ink of a postmark.
+    case 'letter':
+      put(0, .004, 0, .21, .006, .29, '#f3f0e6'); put(.03, .009, -.04, .22, .006, .11, '#dbe4ea');
+      put(0, .008, .06, .19, .002, .09, '#eae6d8');
+      put(.065, .009, .105, .032, .002, .042, '#b8463a');
+      put(.02, .009, .1, .05, .002, .05, '#8d8c86');
+      break;
+    // Newspaper cuttings, the top one showing its masthead and one marked column.
+    case 'clipping':
+      for (let k = 0; k < 3; k++) put(-.05 + k * .06, .004 + k * .002, k * .03, .19, .004, .26, k % 2 ? '#e6dfc9' : '#efe9d6');
+      put(.07, .013, .15, .15, .002, .035, '#55524a');
+      put(.03, .013, .02, .05, .002, .16, '#d8cf9e');
+      for (let k = 0; k < 4; k++) put(.1, .013, .12 - k * .05, .06, .001, .03, '#9d9a90');
+      break;
+    // A folded leaflet with a picture panel and a line of type.
+    case 'leaflet':
+      put(0, .004, 0, .15, .006, .21, '#f6e7b5'); put(0, .009, -.05, .12, .002, .05, '#c94b3a');
+      put(0, .008, .04, .1, .002, .07, '#7fa9b8');
+      put(0, .008, -.005, .11, .001, .012, '#8a7f63');
+      put(0, .0075, 0, .004, .003, .21, '#e0d19d');
+      break;
+    // A glass bottle with a paper label and a sealed cap.
+    case 'bottle':
+      cone(x, y + .06, z, .035, .035, .12, '#e9e6dd', {material: 'glass', segments: 12});
+      cone(x, y + .125, z, .035, .018, .015, '#e9e6dd', {material: 'glass', segments: 12});
+      cone(x, y + .145, z, .018, .018, .028, '#e9e6dd', {material: 'glass', segments: 12});
+      cone(x, y + .055, z, .037, .037, .06, '#e4dcc4', {material: 'paint', segments: 12});
+      cone(x, y + .162, z, .021, .021, .018, '#d24a3a', {material: 'stone', segments: 12});
+      break;
+    // A wall calendar: a red month block over a grid of weeks, hung on a ring.
+    case 'calendar':
+      put(0, .25, 0, .32, .46, .01, '#f4f1e8'); put(0, .43, -.005, .32, .08, .01, '#c43a2e');
+      put(0, .378, -.005, .3, .018, .008, '#e8e2d2');
+      for (let k = 0; k < 5; k++) put(0, .34 - k * .055, -.006, .29, .004, .006, '#aeb3ae');
+      for (let k = 0; k < 6; k++) put(-.12 + k * .048, .265, -.006, .004, .17, .006, '#aeb3ae');
+      put(.06, .285, -.008, .03, .03, .006, '#c43a2e');
+      rod(0, .49, 0, .012, .03, '#9ea19c');
+      break;
+    // A laptop: a keyboard deck with a trackpad, and a screen in its bezel on a hinge.
+    case 'laptop': {
+      put(0, .012, 0, .33, .02, .23, '#9da3a6', 'metal');
+      put(0, .023, .01, .27, .003, .13, '#4a4f52', 'metal');
+      put(0, .023, -.07, .09, .003, .06, '#b6bbbd', 'metal');
+      const [a, b] = at(0, -.11); box(a, y + .13, b, .33, .22, .012, '#2b3033', {material: 'metal', ry: h});
+      const [c2, d2] = at(0, -.116); box(c2, y + .133, d2, .29, .18, .004, '#55707c', {material: 'glass', ry: h});
+      put(0, .026, -.105, .33, .018, .018, '#7f8588', 'metal'); break;
+    }
+    // A framed photograph with a mount, a figure in it, and a leg behind.
+    case 'photo':
+      put(0, .12, 0, .2, .25, .02, '#5a4030', 'wood'); put(0, .12, .012, .16, .2, .004, '#cbb79c');
+      put(0, .125, .015, .12, .15, .003, '#9fb0ab');
+      put(0, .105, .017, .04, .07, .002, '#6d7f82');
+      put(0, .08, -.045, .03, .14, .004, '#4e3728', 'wood');
+      break;
+    // A cardboard box, taped shut, with a hand-written label.
+    case 'box':
+      put(0, .1, 0, .34, .2, .26, '#b48f5e');
+      put(0, .198, 0, .345, .012, .265, '#c29a68');
+      put(0, .206, 0, .05, .004, .27, '#ddd6c4');
+      put(0, .206, .04, .36, .004, .05, '#ddd6c4');
+      put(.06, .15, .132, .14, .07, .004, '#efe9da');
+      break;
+    // A pocket notebook: a soft cover, the white edge of its pages, a spiral and an elastic.
+    case 'notebook':
+      put(0, .01, 0, .17, .016, .23, '#41604f');
+      put(0, .011, .005, .158, .013, .215, '#f0ece0');
+      put(0, .012, 0, .17, .017, .225, '#41604f');
+      for (let k = 0; k < 7; k++) rod(-.086, .011, -.09 + k * .03, .005, .02, '#b9bcb7');
+      put(.055, .02, 0, .008, .003, .23, '#2d2f33');
+      break;
+    // A hardbound journal with a ribbon marker between its pages.
+    case 'journal':
+      put(0, .02, 0, .21, .035, .28, '#7e2f2b'); put(0, .039, 0, .19, .004, .26, '#ece6d4');
+      put(-.098, .021, 0, .024, .037, .28, '#6b2623');
+      put(.01, .041, .17, .012, .002, .07, '#d8b24a');
+      put(0, .04, -.09, .11, .002, .035, '#cfa96a');
+      break;
+    // A printed chart: a titled sheet with an axis and a row of bars.
+    case 'chart':
+      put(0, .004, 0, .3, .006, .21, '#eef1ee');
+      put(0, .008, .085, .22, .002, .014, '#5c6a72');
+      put(-.125, .008, -.01, .004, .002, .16, '#5c6a72');
+      put(0, .008, -.088, .25, .002, .003, '#5c6a72');
+      for (let k = 0; k < 5; k++) put(-.1 + k * .05, .009, .03 - (k % 3) * .02, .02, .004, .05, '#3c76a8');
+      break;
+    // A poster with a border, a picture panel and tape at its corners.
+    case 'poster':
+      put(0, .6, 0, .6, .84, .012, '#f1ead6'); put(0, .82, -.008, .5, .14, .006, '#2f6a9f');
+      put(0, .58, -.008, .44, .34, .005, '#9fb6ae');
+      put(0, .34, -.008, .46, .025, .005, '#6c7a74');
+      for (const sx of [-1, 1]) put(sx * .27, .99, -.009, .07, .05, .004, '#e3dfd0');
+      break;
+    // A glass jar with a screw lid, a label, and something kept inside.
+    case 'jar':
+      cone(x, y + .1, z, .09, .085, .2, '#d8d0bc', {material: 'glass', segments: 14});
+      cone(x, y + .055, z, .091, .091, .07, '#e7e0cc', {material: 'paint', segments: 14});
+      cone(x, y + .035, z, .082, .082, .07, '#b0a98e', {material: 'stone', segments: 14});
+      cone(x, y + .212, z, .086, .086, .026, '#8d8f8a', {material: 'metal', segments: 14});
+      break;
     default: put(0, .02, 0, .2, .04, .2, '#bbb');
   }
 };

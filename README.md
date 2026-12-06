@@ -15,7 +15,7 @@ Walk by clicking the ground or with WASD and the arrow keys. Click a person to t
 ## How a case works
 
 - **The request.** Each client waits at a landmark in the village. The case starts only when they agree to it; a client under eighteen comes with a carer, and still decides what to tell you. Saying "not today" leaves the case open for later.
-- **Time.** Time is counted in ten-minute slots, 24 to a day, starting at 08:00. Only fetching data costs slots, and each item is charged once; walking, the bus, revisits and second tries cost nothing more. A day that runs past its 24th slot carries the rest into the next morning, which starts at 海角民宿.
+- **Time.** Time is counted in ten-minute slots, 24 to a day, starting at 08:00. Only fetching data costs slots, and each item is charged once; walking, the bus, revisits and second tries cost nothing more. A day that runs past its 24th slot carries the rest into the next morning; the day turns over where you are standing, with nothing to dismiss.
 - **The data version.** Each case has two versions of its records, 甲 and 乙. The version is drawn when you accept the case and does not change; playing the case again draws the version you have not played.
 - **Evidence.** Three records unlock the experiment: one from the field visit, the original report at the city hospital (the township clinic makes the referral, and the bus takes you there), and the library's study for comparison. Misreading the original sends you back to read it again. An optional side trip adds context, and someone may stop you with a question about how you read the field record.
 - **Prediction and result.** Before any result is shown, you seal a prediction. The lab then shows the result as a chart, and you choose what to check next.

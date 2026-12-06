@@ -1028,6 +1028,50 @@
     }
   }};
 
+  // A solar water heater: a bank of glass collector tubes sloping up to the storage drum, on a frame
+  // that stands the whole thing clear of the roof deck. The commonest thing on a Taiwanese roof.
+  models.solarHeater = {color: '#d9d6cc', foot: [2.1, 1.5, 1.3], build(K, lite, o) {
+    const s_ = lod(lite), n = lite ? 6 : 12;
+    for (const sx of [-.95, .95]) {
+      K.put(tube([[sx, 0, .62], [sx, .46, .62]], .028, s_(6)), '#7c837f', 'metal');
+      K.put(tube([[sx, 0, -.52], [sx, 1.06, -.52]], .028, s_(6)), '#7c837f', 'metal');
+      K.put(tube([[sx, .46, .62], [sx, 1.06, -.52]], .024, s_(6)), '#7c837f', 'metal');
+    }
+    K.put(tube([[-.95, 1.06, -.52], [.95, 1.06, -.52]], .026, s_(6)), '#7c837f', 'metal');
+    // The drum, lagged and capped, lying across the top of the frame.
+    K.put(lathe([[0, -.52], [.21, -.52], [.23, -.5], [.23, .5], [.21, .52], [0, .52]], s_(20)), TINT, 'metal', {at: [0, 1.28, -.52], m: rz(Math.PI / 2)});
+    for (const sx of [-.86, .86]) K.put(torus(.225, .018, s_(20), 4), '#b7b3a8', 'metal', {at: [sx, 1.28, -.52], m: ry(Math.PI / 2)});
+    // Collector tubes running from the drum down to the lower rail.
+    for (let k = 0; k < n; k++) {
+      const x = -.84 + k * (1.68 / (n - 1));
+      K.put(tube([[x, .52, .6], [x, 1.16, -.38]], .032, s_(8)), '#2f4450', 'glass');
+    }
+    K.put(tube([[-.95, .5, .6], [.95, .5, .6]], .022, s_(6)), '#7c837f', 'metal');
+    if (!lite) for (const [a, b] of [[[.3, 1.12, -.72], [.3, .4, -.95]], [[-.3, 1.12, -.72], [-.3, .5, -.95]]])
+      K.put(tube(curve([a, [a[0], (a[1] + b[1]) / 2, -.92], b], 3), .016, 6, false), '#cfccc2', 'metal');
+  }};
+
+  // A fish-bone television aerial on a guyed mast, with a small dish clamped below it.
+  models.roofAerial = {color: '#b4b7b2', foot: [1.3, 1.3, 1.3], build(K, lite, o) {
+    const s_ = lod(lite), H = 2.6;
+    K.put(tube([[0, 0, 0], [0, H, 0]], .026, s_(6)), TINT, 'metal');
+    for (const [dx, dz] of [[-.42, .36], [.42, .36], [0, -.5]]) {
+      K.put(rbox(.16, .04, .16, .01, 1), '#8a8d88', 'metal', {at: [dx, .02, dz]});
+      K.put(tube([[dx, .04, dz], [0, H * .62, 0]], .009, s_(4)), '#9fa29d', 'metal');
+    }
+    // The elements: a long reflector low down, then shorter directors up the mast.
+    for (let k = 0; k < (lite ? 4 : 7); k++) {
+      const y = H * .55 + k * (H * .42 / (lite ? 4 : 7)), half = .56 - k * .055;
+      K.put(tube([[-half, y, 0], [half, y, 0]], .011, s_(4)), TINT, 'metal');
+      if (!lite && k % 2 === 0) for (const s of [-1, 1]) K.put(tube([[s * half, y, 0], [s * half, y, -.1]], .009, 4), TINT, 'metal');
+    }
+    K.put(lathe([[0, 0], [.12, .012], [.22, .05], [.3, .11], [.3, .13], [.21, .07], [.11, .03], [0, .015]], s_(20)),
+      '#ded9cc', 'metal', {at: [.34, 1.06, .1], m: mm(ry(-.6), rx(1.15))});
+    K.put(tube([[.34, 1.06, .1], [.34, 1.3, -.08]], .012, s_(4)), '#b0aca2', 'metal');
+    K.put(rbox(.07, .07, .07, .015, 1), '#4a4d4a', 'metal', {at: [.34, 1.33, -.09]});
+    K.put(tube([[0, .95, 0], [.34, 1.0, .06]], .014, s_(4)), '#8a8d88', 'metal');
+  }};
+
   // A stack of rice straw (稻草堆) round a center pole, with sheaves leaning at its foot.
   models.strawStack = {color: '#c9a85a', foot: [2.2, 2.2, 2], block: true, build(K, lite) {
     const s_ = lod(lite);
