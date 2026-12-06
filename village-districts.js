@@ -709,4 +709,84 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
     // Bicycles in rows inside the school gate.
     for (let r = 0; r < 3; r++) for (let k = 0; k < 12; k++) if (rnd() < .85) HP.place(api, 'bicycle', -48 + k * .72, -200.2 - r * 2.1, 0, {color: pick(['#2f5f8a', '#b33a2e', '#3f8a5a', '#d8d4c8', '#2b2d2c'])});
   }
+
+  // ---------- The rim: what stops the investigator at the edge of the map ----------
+  // North and west, the land rises into wooded hills behind a stone retaining wall, and the roads that reach
+  // the wall end at barriers. East, a grass levee with a river beyond it and the far bank's hills. South,
+  // the sea, with a jetty and tetrapods where the beach meets the levee. Hills, river and sea run on past
+  // the far plane, so no view, however high, reaches the end of the world.
+  {
+    const WN = -230.7, WW = -340.7, FOOT = 336.8, BANK2 = 430;
+    const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const rise = d => 26 * (1 - Math.exp(-d / 45)) + 30 * ss(90, 320, d);
+    const bumps = (x, z) => 4 * Math.sin(x * .021 + 1.3) * Math.sin(z * .017 + .4) + 2.5 * Math.sin(x * .047 + z * .031) + 1.2 * Math.sin(x * .13 - z * .09);
+    const toSea = (z, h) => z > 12 ? -1.2 + (h + 1.2) * ss(34, 14, z) : h;
+    // The levee's cross-section: inner foot, crest path, outer slope down into the river.
+    const levee = x => x < FOOT ? 0 : x < 340.4 ? 2.5 * (x - FOOT) / 3.6 : x < 343.4 ? 2.5 : x < 348.8 ? 2.5 - 3.75 * (x - 343.4) / 5.4 : -1.25;
+    function hill(x, z) {
+      const dN = WN - z, dW = WW - x, d = dN > 0 && dW > 0 ? Math.hypot(dN, dW) : Math.max(dN, dW);
+      let h = 1.6 + rise(d) + bumps(x, z) * ss(0, 30, d);
+      if (x > 318) h += (levee(x) - h) * ss(318, 336.8, x);
+      return toSea(z, h);
+    }
+    const farBank = (x, z) => { const d = x - BANK2; return toSea(z, -1.2 + 1.4 * ss(0, 6, d) + rise(Math.max(0, d - 6)) + bumps(x, z) * ss(6, 40, d)); };
+    const axis = runs => { const s = new Set(); for (const [a, b, step] of runs) for (let v = a; v < b - 1e-6; v += step) s.add(+v.toFixed(3)); s.add(runs[runs.length - 1][1]); return [...s].sort((p, q) => p - q); };
+    const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
+    // Grass at the foot of the slope, woods above it, bare rock where it is steep.
+    const tone = (x, z, d) => { const n = .5 + .5 * Math.sin(x * .07 + z * .05) * Math.sin(x * .031 - z * .043), g = hex('#71804d'), w = hex(n > .5 ? '#486441' : '#4f6b47');
+      const k = ss(4, 16, d); return g.map((c, i) => c + (w[i] - c) * k); };
+    function terrain(xs, zs, h, dist, skip) {
+      const v = [], idx = [], col = [], nx = xs.length;
+      for (const z of zs) for (const x of xs) { v.push(x, h(x, z), z); col.push(...tone(x, z, dist(x, z))); }
+      for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < nx - 1; i++) {
+        if (skip((xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2)) continue;
+        const a = j * nx + i, b = a + 1, c = a + nx, e = c + 1; idx.push(a, c, b, b, c, e);
+      }
+      mesh(v, idx, '#4f6b47', look('leaf', {colors: col}));
+    }
+    terrain(axis([[-1000, -480, 32], [-480, -360, 8], [-360, WW, 5], [WW, 352, 8]]), axis([[-1000, -480, 32], [-480, -260, 8], [-260, WN, 5], [WN, 34, 4]]),
+      hill, (x, z) => Math.max(WN - z, WW - x), (x, z) => x > WW && z > WN);
+    terrain(axis([[BANK2, 436, 1.5], [436, 520, 7], [520, 1000, 32]]), axis([[-1000, -480, 32], [-480, 34, 8]]), farBank, x => x - BANK2, () => false);
+    // The river, joining the sea at the beach.
+    slab(348.5, BANK2 + .5, -1.05, -1.0, -1000, 30.5, '#4f7d84', look('water'));
+    // Retaining walls with a coping, north and west.
+    slab(WW, FOOT, 0, 1.7, WN, WN + .5, '#8f8c84', look('stone')); slab(WW, FOOT, 1.7, 1.8, WN - .05, WN + .58, '#a9a69d', look('stone'));
+    slab(WW, WW + .5, 0, 1.7, WN, 30.3, '#8f8c84', look('stone')); slab(WW - .05, WW + .58, 1.7, 1.8, WN, 30.3, '#a9a69d', look('stone'));
+    for (let x = WW + 6; x < FOOT; x += 6) slab(x - .07, x + .07, .35, .5, WN + .49, WN + .51, '#3f3d39', look('stone'));
+    // Barriers where the north-south roads meet the wall.
+    for (const [a, b] of [[-114, -109.4], [-21.5, -15.5], [11, 16.5], [31, 37], [87, 91.5], [-246, -242], [196, 200], [276, 280]]) {
+      for (const x of [a + .2, b - .2]) rod([x, 0, -229.95], [x, 1.05, -229.95], .05, .05, '#d8d6cf', 'metal', 6);
+      for (const y of [.45, .85]) for (let x = a + .2, k = 0; x < b - .2; x += .6, k++) slab(x, Math.min(x + .6, b - .2), y, y + .2, -229.98, -229.92, k % 2 ? '#c8312a' : '#f1efe8', look('metal'));
+    }
+    // The levee: grass slopes and a concrete path on the crest, from the hills to the beach; a jetty and
+    // tetrapods carry it into the sea.
+    {
+      const xs = [FOOT, 340.4, 343.4, 348.8], ys = xs.map(levee), z0 = WN, z1 = 26, v = [], idx = [];
+      for (const z of [z0, z1]) for (let i = 0; i < 4; i++) v.push(xs[i], ys[i], z);
+      const face = (a, b, col, mat) => mesh([v[a * 3], v[a * 3 + 1], v[a * 3 + 2], v[b * 3], v[b * 3 + 1], v[b * 3 + 2], v[(b + 4) * 3], v[(b + 4) * 3 + 1], v[(b + 4) * 3 + 2], v[(a + 4) * 3], v[(a + 4) * 3 + 1], v[(a + 4) * 3 + 2]], [0, 3, 1, 1, 3, 2], col, look(mat));
+      face(0, 1, '#77884f', 'grass'); face(1, 2, '#b4b0a6', 'stone'); face(2, 3, '#6f8049', 'grass');
+      mesh([FOOT, 0, z1, 340.4, 2.5, z1, 343.4, 2.5, z1, 348.8, -1.25, z1, FOOT, -1.25, z1], [0, 1, 4, 1, 2, 4, 2, 3, 4], '#a9a69d', look('stone'));
+      for (const s of [340.55, 343.25]) for (let z = z0 + 2; z < z1; z += 2.5) rod([s, 2.5, z], [s, 3.4, z], .03, .03, '#c9c6bc', 'metal', 6);
+      for (const s of [340.55, 343.25]) slab(s - .025, s + .025, 3.3, 3.36, z0 + 2, z1 - .5, '#c9c6bc', look('metal'));
+      slab(337.6, 342, -1.4, 1.1, z1, 66, '#a9a69c', look('stone'));
+      model('rim:tetrapod', () => { for (const [dx, dy, dz] of [[0, 1, 0], [.94, -.33, 0], [-.47, -.33, .82], [-.47, -.33, -.82]]) rod([0, .5, 0], [dx * .9, .5 + dy * .9, dz * .9], .38, .2, '#b9b6ad', 'stone', 7); }, {far: 600});
+      for (let z = 28; z < 67; z += 1.7) for (const x of [342.9, 344.6]) api.instance?.('rim:tetrapod', x + (rnd() - .5) * .4, Math.max(-1.1, -(z - 26) / 20) - .3 + rnd() * .3, z, rnd() * TAU);
+      for (let x = 338; x < 345; x += 1.7) api.instance?.('rim:tetrapod', x, -.9 + rnd() * .3, 67.6 + rnd() * .4, rnd() * TAU);
+      api.nogo?.(FOOT, 360, -240, 72);
+      // The sea: walkers stop at the beach's waterline and at the harbor's quay, never on open water.
+      api.nogo?.(-142, 3.5, 30.3, 72); api.nogo?.(8.5, FOOT, 46.4, 72); api.nogo?.(3.5, 8.5, 54.6, 72);
+    }
+    // Woods on the slopes: trees along the foot, clumps of canopy higher up.
+    const at = (x, z) => [x, hill(x, z) - .15, z];
+    const plant = (kind, x, z) => { const v = Math.floor(rnd() * 4), name = 'tree:' + kind + ':' + (kind === 'bamboo' ? 0 : v); model(name, () => TREE[kind](v), {far: 600}); api.instance?.(name, ...at(x, z), rnd() * TAU); };
+    for (let x = WW + 3; x < 316; x += 7 + rnd() * 5) { plant(rnd() < .25 ? 'bamboo' : 'broad', x, WN - 3 - rnd() * 6); if (rnd() < .7) plant('broad', x + 3, WN - 12 - rnd() * 14); }
+    for (let z = WN - 4; z < 8; z += 7 + rnd() * 5) { plant(rnd() < .25 ? 'bamboo' : 'broad', WW - 3 - rnd() * 6, z); if (rnd() < .7) plant('broad', WW - 12 - rnd() * 14, z + 3); }
+    for (let k = 0; k < 3; k++) model('rim:clump:' + k, lite => { const n = 3 + k; for (let j = 0; j < n; j++) ellipsoid((j - n / 2) * 2.6 + rnd(), 4 + rnd() * 2, (rnd() - .5) * 4, 3.2 + rnd(), 3 + rnd() * 1.5, 3.2 + rnd(), pick(['#45603f', '#4c6844', '#3f5a3a']), look('leaf', {segments: lite ? 6 : 9})); }, {far: 900});
+    for (let k = 0; k < 260; k++) {
+      const north = rnd() < .62, d = 30 + rnd() * 170, s = rnd();
+      const x = north ? WW - 40 + s * (318 - WW + 40) : WW - d, z = north ? WN - d : WN - 40 + s * (WN + 40 - 8);
+      api.instance?.('rim:clump:' + Math.floor(rnd() * 3), x, hill(x, z) - 1.2, z, rnd() * TAU);
+    }
+    for (let k = 0; k < 70; k++) { const x = BANK2 + 12 + rnd() * 160, z = -700 + rnd() * 700; api.instance?.('rim:clump:' + Math.floor(rnd() * 3), x, farBank(x, z) - 1.2, z, rnd() * TAU); }
+  }
 };

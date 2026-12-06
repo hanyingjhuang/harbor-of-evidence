@@ -135,7 +135,8 @@ window.buildVillage = function buildVillage(api) {
   // The original village. The world's bounds now reach further; the outskirts are built at the end.
   // The old village keeps its old north edge; the land beyond it is built in village-districts.js.
   const B = {x0: -82, x1: 82, z0: -76, z1: L.bounds.z1};
-  slab(B.x0 - 260, B.x1 + 260, -1.05, -1.0, 30, 520, '#4f7d84', look('water'));
+  // The sea runs on past the far plane in every direction the bounds leave open.
+  slab(-1000, 1000, -1.05, -1.0, 30, 1000, '#4f7d84', look('water'));
   slab(B.x0 - 260, B.x1 + 260, -1.05, -1.0, -520, B.z0, '#55733f', look('ground'));
   slab(B.x0, -80.3, -.06, 0, B.z0, 30, '#8d8a6b', look('grass'));
   slab(-61.7, 4, -.06, 0, B.z0, 30, '#8d8a6b', look('grass'));
@@ -143,8 +144,8 @@ window.buildVillage = function buildVillage(api) {
   slab(-80.3, -61.7, -.06, 0, -9.7, 30, '#8d8a6b', look('grass'));
   slab(8, B.x1, -.06, 0, B.z0, 26, '#8d8a6b', look('grass'));
   slab(4, 8, -.06, 0, B.z0, 30, '#8d8a6b', look('grass'));
-  slab(-402, -142.5, -.4, 0, B.z0, 30, '#6f7a4c', look('ground'));
-  slab(142.5, 402, -.4, 0, B.z0, 26, '#6f7a4c', look('ground'));
+  slab(-342, -142.5, -.4, 0, B.z0, 30, '#6f7a4c', look('ground'));
+  slab(142.5, 342, -.4, 0, B.z0, 26, '#6f7a4c', look('ground'));
   // Beach falls gently to the waterline.
   quad([[8, .0, 26], [B.x1 + 260, 0, 26], [B.x1 + 260, -1.0, 46], [8, -1.0, 46]], '#cdbb92', look('sand'));
   quad([[8, -.98, 46], [B.x1 + 260, -.98, 46], [B.x1 + 260, -1.0, 52], [8, -1.0, 52]], '#a69a7c', look('ground'));
