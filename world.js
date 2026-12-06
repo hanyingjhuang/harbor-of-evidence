@@ -86,8 +86,9 @@ float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return 
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 // A pattern value and its change over one texel in each direction, for relief.
 vec3 tap(sampler2D s,vec4 ch,vec2 q){float e=1./512.,h=dot(texture2D(s,q),ch);return vec3(h,dot(texture2D(s,q+vec2(e,0.)),ch)-h,dot(texture2D(s,q+vec2(0.,e)),ch)-h);}
-// Photo detail maps hold one material per color channel, 1024 texels to a tile. The second value is the same
-// grain nine times larger and turned, which keeps wide surfaces from flattening to one color at a distance.
+// Photo detail maps hold one material per color channel, 1024 texels to a tile. The fourth value is the same
+// grain nine times larger and turned, which keeps wide surfaces of unpatterned grain (plaster, concrete, soil,
+// grass, sand) from flattening to one color at a distance; bricks, tiles, pavers and road cracks go without it.
 vec4 dtap(sampler2D s,vec3 ch,vec2 q){float e=1./1024.,h=dot(texture2D(s,q).rgb,ch);
  return vec4(h,dot(texture2D(s,q+vec2(e,0.)).rgb,ch)-h,dot(texture2D(s,q+vec2(0.,e)).rgb,ch)-h,dot(texture2D(s,mat2(.083,.069,-.069,.083)*q+vec2(.31,.17)).rgb,ch));}
 float lit(vec2 uv,float z){vec2 v=texture2D(uMap,uv).rg;return step(z,v.x+v.y/255.);}
@@ -190,11 +191,11 @@ void main(){
      vec4 p;float amp,bump,wide=.22;
      if(m<.05&&an.y<.35){p=dtap(uDet2,vec3(1.,0.,0.),st/2.);amp=.3;bump=.8;}
      else if(m<.05){p=dtap(uDet2,vec3(0.,1.,0.),st/2.);amp=.32;bump=1.1;}
-     else if(m<.15){p=dtap(uDet1,vec3(0.,1.,0.),st/1.4);amp=.42;bump=-2.6;}
-     else if(m<.25){p=dtap(uDet1,vec3(0.,0.,1.),st/2.);amp=.3;bump=2.2;}
-     else if(m<.45){p=dtap(uDet1,vec3(1.,0.,0.),st/1.92);amp=.4;bump=2.8;}
+     else if(m<.15){p=dtap(uDet1,vec3(0.,1.,0.),st/1.4);amp=.42;bump=-2.6;wide=0.;}
+     else if(m<.25){p=dtap(uDet1,vec3(0.,0.,1.),st/2.);amp=.3;bump=2.2;wide=0.;}
+     else if(m<.45){p=dtap(uDet1,vec3(1.,0.,0.),st/1.92);amp=.4;bump=2.8;wide=0.;}
      else if(m<1.05){p=dtap(uDet0,vec3(0.,1.,0.),st/1.3);amp=.45;bump=1.8;}
-     else if(m<1.15){p=dtap(uDet0,vec3(0.,0.,1.),st/3.);amp=.3;bump=1.2;}
+     else if(m<1.15){p=dtap(uDet0,vec3(0.,0.,1.),st/3.);amp=.3;bump=1.2;wide=0.;}
      else if(m<1.25){p=dtap(uDet0,vec3(1.,0.,0.),st/2.);amp=.45;bump=1.6;wide=.3;}
      else{p=dtap(uDet2,vec3(0.,0.,1.),st/1.5);amp=.22;bump=1.;}
      base*=max(.05,1.+amp*2.*(p.x-.5))*(1.+wide*2.*(p.w-.5));g=p.yz*bump;
