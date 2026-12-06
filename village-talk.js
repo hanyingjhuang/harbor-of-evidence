@@ -28,8 +28,10 @@ function hash(text){let h=2166136261;for(const c of String(text))h=Math.imul(h^c
 V.hash=hash;
 V.pick=(list,salt,seed)=>Array.isArray(list)?list[hash(seed+'|'+salt)%list.length]:list;
 
+// v3 is the internship save: time is counted in slots (`slot`, today's), `ic` is the open case and
+// `done` the closed ones. The clock (`min`) is derived from the slots.
 V.fresh=function(seed){
-  return {v:2,seed:seed>>>0,day:1,min:6*60+50,flags:[],clues:[],tools:[],trust:{},spent:[],met:[],
+  return {v:3,seed:seed>>>0,day:1,min:8*60,slot:0,ic:null,done:[],flags:[],clues:[],tools:[],trust:{},spent:[],met:[],
     quests:{},log:[],taken:[],placed:{},notes:[],runs:{},ending:null};
 };
 // Sets are stored as arrays so the whole state survives JSON in localStorage.
@@ -43,7 +45,8 @@ V.trust=(s,npc)=>s.trust[npc]||0;
 // In nodes and conditions `prof` names that partner, and {prof} in text becomes their name.
 V.profs={pzhu:'朱教授',pyang:'羊教授'};
 V.partner=s=>has(s.flags,'partner.pyang')?'pyang':has(s.flags,'partner.pzhu')?'pzhu':null;
-const role=(s,id)=>id==='prof'?(V.partner(s)||'prof'):id;
+// `prof:pyang` names the partner if there is one, and 羊教授 otherwise: the professor a case suggests.
+const role=(s,id)=>id==='prof'?(V.partner(s)||'prof'):String(id).startsWith('prof:')?(V.partner(s)||id.slice(5)):id;
 V.role=role;
 V.fill=(s,text)=>typeof text==='string'?text.replace(/\{prof\}/g,V.profs[V.partner(s)]||'教授'):text;
 // A partner changes the pace of experiments: 朱教授 hears back sooner, 羊教授 can ask one more favor.

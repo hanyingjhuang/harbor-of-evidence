@@ -4,21 +4,33 @@
 const $ = id => document.getElementById(id);
 const V = window.Village, L = window.villageLayout;
 const panel = $('panel'), body = $('body');
-const KEY = 'harborVillageV2', DAY_START = 6 * 60 + 50, DUSK = 18 * 60 + 30, NIGHT = 19 * 60 + 30;
-// Village minutes that pass for each real second.
-const PACE = 1.5;
-const MEETING_AFTER = Math.min(4, V.cases.length);
-
-V.linkFacts(cases);
+// Progress is saved on this device. The internship save takes over from the earlier village save: who the
+// player has met, trusts and works with carries over, the retired cases do not. Which data versions have
+// been played is kept under its own key, so starting over still draws the version not yet played.
+const KEY = 'harborInternV1', OLD_KEY = 'harborVillageV2', PLAYED_KEY = 'harborInternPlayed';
+const MEETING_AFTER = 4;
+let resumed = false, saveFailed = false;
+try { V.played = JSON.parse(localStorage.getItem(PLAYED_KEY)) || {}; } catch { V.played = {}; }
 const baseNodes = V.nodes.slice();
-let s = load(), engine = null, pending = false, saveAt = 0, duskWarned = false, real = 0;
+let s = load(), engine = null, pending = false, saveAt = 0, real = 0;
 V.nodes = baseNodes.concat(V.rumorNodes(s.seed));
 
 function load() {
-  try { const saved = JSON.parse(localStorage.getItem(KEY)); if (saved && saved.v === 2) return saved; } catch {}
-  return V.fresh((Math.random() * 2 ** 32) >>> 0);
+  try { const saved = JSON.parse(localStorage.getItem(KEY)); if (saved && saved.v === 3) { resumed = true; return saved; } } catch {}
+  const fresh = V.fresh((Math.random() * 2 ** 32) >>> 0);
+  try {
+    const old = JSON.parse(localStorage.getItem(OLD_KEY));
+    if (old && old.v === 2) {
+      fresh.seed = old.seed >>> 0; fresh.met = old.met || []; fresh.trust = old.trust || {};
+      fresh.flags = (old.flags || []).filter(f => /^(partner\.|partnered$|prof\.known$|hint\.)/.test(f));
+    }
+  } catch {}
+  return fresh;
 }
-function persist() { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} }
+function persist() {
+  try { localStorage.setItem(KEY, JSON.stringify(s)); localStorage.setItem(PLAYED_KEY, JSON.stringify(V.played)); }
+  catch { if (!saveFailed) { saveFailed = true; toast('這台裝置無法存檔，關掉頁面後進度不會留下。'); } }
+}
 const esc = v => { const el = document.createElement('span'); el.textContent = V.fill(s, String(v ?? '')); return el.innerHTML; };
 // The professor the player works with, by name and pronoun; before joining one, just 教授.
 const profName = () => V.profs[V.partner(s)] || '教授', profHe = () => V.partner(s) === 'pyang' ? '他' : '她';
@@ -241,8 +253,8 @@ const stations = [
   }),
   ...extras.map((e, k) => ({name:e.name, place:'路人', type:'person', pace:e.pace, scale:e.scale, plan:extraPlan(e, k), x:e.route[0][0], z:e.route[0][1]}))
 ];
-function start(p) { const d = L.doors[p.id] || [0, 0]; return {x:d[0], z:d[1]}; }
-const door = p => { const d = L.doors[p.id] || [0, 0]; return {x:d[0], z:d[1]}; };
+function door(p) { const d = L.doors[p.id]; if (d) return {x:d[0], z:d[1]}; const sp = L.spots[p.day[0]?.[1]]; return sp ? {x:sp.x, z:sp.z} : {x:0, z:0}; }
+function start(p) { return door(p); }
 
 // A day's timetable, with each entry nudged a few minutes so no two days look rehearsed.
 function today(p) {
@@ -345,7 +357,10 @@ function toast(text) {
 }
 function report(events) {
   for (const e of events) {
-    if (e.type === 'clue') { const f = V.factText(e.id); toast('記進手記：' + (V.facts[e.id] ? f.ask : f.text).slice(0, 30) + '…'); window.questAudio?.play('paper'); }
+    if (e.type === 'slot') toast('用了 ' + e.n + ' 格時間（今天 ' + Math.min(s.slot, V.SLOTS) + '／' + V.SLOTS + '）');
+    else if (e.type === 'card') { toast('收下：' + V.cardText(s, V.icase(e.id), e.card)[0]); window.questAudio?.play('paper'); }
+    else if (e.type === 'accept') { banner('接下委託', e.client + '的委託'); window.questAudio?.play('success'); }
+    else if (e.type === 'clue') { const f = V.factText(e.id); toast('記進手記：' + (V.facts[e.id] ? f.ask : f.text).slice(0, 30) + '…'); window.questAudio?.play('paper'); }
     else if (e.type === 'tool') { toast('拿到了：' + (V.tools[e.id]?.name || e.id)); window.questAudio?.play('collect'); }
     else if (e.type === 'quest' && e.state === 'active') { const c = caseOf(e.id); banner('接下委託', c.title); window.questAudio?.play('success'); }
     else if (e.type === 'rumor') toast('你把這件事記了下來。');
@@ -355,7 +370,7 @@ function report(events) {
   persist();
   hud();
 }
-function hud() { $('chapter').textContent = clock(s.min); }
+function hud() { $('chapter').textContent = clock(s.min) + '　今天 ' + Math.min(s.slot || 0, V.SLOTS) + '／' + V.SLOTS + ' 格'; }
 
 // ---- Conversations ----
 let talker = -1;
@@ -387,7 +402,7 @@ function topics(i, said, reply) {
   if (reply) speak(i, reply);
   const list = V.topics(s, p.id).filter(n => !n.smalltalk);
   list.forEach(n => button(n.ask, () => node(i, n, n.ask)));
-  button('聊聊天', () => chat(i), 'choice soft');
+  if (p.small?.length) button('聊聊天', () => chat(i), 'choice soft');
 }
 function chat(i) {
   const p = people[i];
@@ -405,7 +420,7 @@ function chat(i) {
 function node(i, n, said, resume) {
   const ev = resume ? [] : V.open(s, n), text = V.say(s, n), opts = V.options(s, n);
   const p = people[i];
-  show(head(p) + (said ? '<p class="you">' + esc(said) + '</p>' : '') + '<p class="answer">' + esc(text) + '</p>', opts.length > 0, 'conversation');
+  show(head(p) + (said ? '<p class="you">' + esc(said) + '</p>' : '') + '<p class="answer">' + esc(text).replace(/\n/g, '<br>') + '</p>' + (n.chart ? chart(V.icase(n.chart)) : ''), opts.length > 0, 'conversation');
   speak(i, text); report(ev);
   if (!opts.length) { continueTopics(i); return; }
   opts.forEach(o => button(o.t, () => pick(i, n, o)));
@@ -414,15 +429,15 @@ function continueTopics(i) {
   const p = people[i];
   const list = V.topics(s, p.id).filter(n => !n.smalltalk);
   list.forEach(n => button(n.ask, () => node(i, n, n.ask)));
-  button('聊聊天', () => chat(i), 'choice soft');
+  if (p.small?.length) button('聊聊天', () => chat(i), 'choice soft');
 }
 function pick(i, n, o) {
   pending = false;
   for (const k in s.waiting || {}) if (s.waiting[k] === n.id) delete s.waiting[k];
   const ev = [], next = V.choose(s, n, o, ev);
   report(ev);
-  const closed = ev.find(e => e.type === 'closed');
-  if (closed) return debrief(closed.id, o);
+  const closed = ev.find(e => e.type === 'iclose');
+  if (closed) return closing(closed.rec);
   if (n.id === 'gen.chief.meeting') return meeting();
   if (next) return next.model ? item(next, o.t) : node(i, next, o.t);
   topics(i, o.t, '');
@@ -486,7 +501,16 @@ function doThing(key) {
   window.questAudio?.play(t.sound);
   if (t.again) button(t.again, () => doThing(key));
 }
-window.villageThing = doThing;
+function ride() {
+  talker = -1;
+  const w = engine?.where?.(), city = w && w.z < -100, to = window.villageIntern.ride[city ? 'village' : 'city'];
+  show('<small>公車站</small><h2>' + (city ? '往汐尾村' : '往市區醫院') + '</h2><p class="answer">往返的時間已含在每一格裡，搭車不另外計時。</p>', false, 'conversation');
+  button(city ? '搭公車回汐尾村' : '搭公車去市區醫院', () => {
+    leave(); engine?.place?.(to.x, to.z, to.h); engine?.settle?.(); s.pos = {x:to.x, z:to.z, h:to.h}; persist();
+    window.questAudio?.play('collect'); toast(city ? '回到汐尾村的站牌。' : '到了市區醫院門口。');
+  });
+}
+window.villageThing = key => key === 'ride' ? ride() : doThing(key);
 function visit(i) {
   if (i >= people.length + placed.length) return passerby(i - people.length - placed.length);
   if (i < people.length) return converse(i);
@@ -499,83 +523,108 @@ function visit(i) {
 }
 
 // ---- Closing a case ----
-function debrief(caseId, chosen) {
-  const c = caseOf(caseId), q = V.quest(s, caseId);
-  const ending = q.outcome === 'wrong' ? (c.epilogue.wrong[chosen.dec] || Object.values(c.epilogue.wrong)[0]) : c.epilogue[q.outcome];
-  const verdictWord = {clear:'水落石出', 'clear.lied':'水落石出，但你說過一個謊', 'shaky.thin':'方向對了，證據還不夠', 'shaky.misled':'和教授走岔了路', 'shaky.alone':'一個人下的結論'}[V.ending(s, caseId)] || '走錯了方向';
-  const missing = (c.needs || []).filter(id => !s.clues.includes(id) && V.facts[id]).map(id => V.facts[id]);
-  const original = c.decisions[chosen.dec];
-  show('<small>' + esc(c.title) + '</small><h2>' + verdictWord + '</h2><p class="answer">' + esc(ending) + '</p>' +
-    '<h3>回頭看這件事</h3><p>' + cite(original[1], c.sources) + '</p>' +
-    (missing.length ? '<h3>你還沒弄清楚的地方</h3><ul>' + missing.map(f => '<li>' + esc(f.ask) + '</li>').join('') + '</ul>' : '') +
-    (s.flags.includes(caseId + '.mech.done') ? '' : V.partner(s) === 'pyang' ? '<h3>羊教授的簿子</h3><p>這一家的那一頁，機制那一欄還空著。你沒有和羊教授一起把它想清楚。</p>' : V.partner(s) ? '<h3>朱教授的牆上</h3><p>這一家的圖釘旁邊，還沒有寫上任何機制。你沒有和朱教授一起把它想清楚。</p>' : '<h3>沒有找教授</h3><p>你沒有找村子裡的教授一起把這一家的機制想清楚。</p>') +
-    '<h3>這件事背後的研究</h3><p class="lead">' + esc(c.original.title) + '：' + esc(c.original.topic || '') + '</p><ol class="sources">' +
-    c.sources.map(src => '<li><a target="_blank" rel="noopener" href="https://pubmed.ncbi.nlm.nih.gov/' + src.pmid + '/">' + esc(src.title) + '</a></li>').join('') + '</ol>');
-  window.questAudio?.play(q.outcome === 'wrong' ? 'wrong' : 'success');
+// Shown once, when the closing meeting ends a case. Only here do the case's number, title and paper appear.
+const fixText = (c, k) => ({w05:'收回「' + c.s05.wrong + '」，改用有紀錄的數字', m06:'重讀了醫院原件', '9b':'回去核對後，重答了現場追問',
+  16:'教授退回了第一個說法', 17:'下一步的做法改過一次'})[k] || k;
+function closing(rec) {
+  const c = V.icase(rec.id), t = c.s19.totals;
+  show('<small>結案會議・汐尾研究所</small><h2>' + esc(c.id + '　' + c.title) + '</h2><p class="answer">' + esc(c.s19.deliver) + '</p>' +
+    '<h3>最初的預測</h3><p>' + esc(rec.firstPred || '') + '</p>' +
+    '<h3>改過想法的地方</h3>' + (rec.fixes.length ? '<ul>' + rec.fixes.map(k => '<li>' + esc(fixText(c, k)) + '</li>').join('') + '</ul>' : '<p>沒有需要收回的判讀。</p>') +
+    '<h3>這一局</h3><p>' + V.kindName[rec.kind] + '，' + (rec.side ? '走過選修的支線' : '沒有走選修的支線') + '，資料是' + (rec.ver === 'A' ? '甲' : '乙') + '版。共用 ' + rec.slots +
+    ' 格。這件的參考：基準 ' + t.base + ' 格，同步 ' + t.sync + ' 格，加支線 ' + t.side + ' 格，乙版複核加一次退件 ' + t.worst + ' 格。</p>' +
+    (rec.slots > t.base ? '<p>' + esc(c.mentor) + '：「' + esc(V.iintro.shortcut) + '」</p>' : '') +
+    '<h3>背後的研究</h3><p><a target="_blank" rel="noopener" href="https://pubmed.ncbi.nlm.nih.gov/' + c.paper.pmid + '/">' + esc(c.paper.cite) + '</a></p>' +
+    '<h3>課後另發</h3><p>個人報告：' + esc(c.homework) + '</p>' +
+    '<p class="lead">文獻支持研究問題。所有數字、分支、姓名及角色台詞皆為模擬，未引用真實病人的說話。</p>');
+  window.questAudio?.play('success');
   button('回到村子裡', close);
+}
+// The result a case's experiment shows: one bar per reading, labeled with its value.
+function chart(c) {
+  const {title, cats, values} = V.chartOf(s, c), W = 320, H = 140, top = 18, max = Math.max(1, ...values.filter(v => v != null)), bw = W / cats.length;
+  const bars = cats.map((k, j) => {
+    const v = values[j], x = j * bw + bw * .22, w = bw * .56, cx = x + w / 2, h = v == null ? 0 : v / max * H;
+    return (v == null ? '<text x="' + cx + '" y="' + (top + H - 6) + '" text-anchor="middle" class="na">缺</text>' :
+      '<rect x="' + x + '" y="' + (top + H - h) + '" width="' + w + '" height="' + h + '" rx="2"/><text x="' + cx + '" y="' + (top + H - h - 5) + '" text-anchor="middle">' + v + '</text>') +
+      '<text x="' + cx + '" y="' + (top + H + 18) + '" text-anchor="middle" class="cat">' + esc(k) + '</text>';
+  }).join('');
+  return '<figure class="ichart"><svg viewBox="0 0 ' + W + ' ' + (top + H + 26) + '" role="img" aria-label="' + esc(title) + '">' + bars +
+    '<line x1="0" y1="' + (top + H) + '" x2="' + W + '" y2="' + (top + H) + '"/></svg><figcaption>' + esc(title) + '</figcaption></figure>';
 }
 function meeting() {
   const kind = ['honest', 'blame', 'dismiss'].find(k => s.flags.includes('village.' + k));
   s.ending = kind; persist();
-  const rows = V.cases.map(c => { const q = V.quest(s, c.id); return q.state === 'closed' ? '<li>' + esc(c.title) + '：' + {clear:'說清楚了', shaky:'說了，但根據不足', wrong:'說錯了'}[q.outcome] + '</li>' : ''; }).join('');
+  const rows = (s.done || []).map(r => '<li>' + esc(V.icase(r.id).client + '：' + V.icase(r.id).title) + '，' + V.kindName[r.kind] + '</li>').join('');
   show('<small>說明會那天晚上</small><h2>汐尾村</h2><p class="answer">' + esc(meetingEndings[kind]) + '</p><h3>你經手的事</h3><ul>' + rows + '</ul><p class="lead">還沒問完的人家還在村子裡。你可以繼續待著，也可以從選單重新開始一次，換一條路走。</p>');
   button('繼續待在村子裡', close);
 }
 
 // ---- Notebook ----
-function journal(tab = 'cases') {
-  const tabs = [['cases', '委託'], ['clues', '線索'], ['lab', '教授'], ['people', '村民'], ['tools', '隨身物品'], ['said', '說過的話']];
+function journal(tab = 'case') {
+  const tabs = [['case', '委託'], ['cards', '資料卡'], ['pred', '預測與更正'], ['done', '結案紀錄'], ['people', '村民'], ['said', '說過的話']];
   show('<small>' + clock(s.min) + '</small><h2>調查手記</h2><nav class="tabs">' + tabs.map(([k, t]) => '<button data-tab="' + k + '"' + (k === tab ? ' aria-current="true"' : '') + '>' + t + '</button>').join('') + '</nav><div id="page"></div>');
   body.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => journal(b.dataset.tab));
-  const page = $('page');
-  if (tab === 'cases') {
-    const list = V.cases.map(c => ({c, q:V.quest(s, c.id)})).filter(x => x.q.state !== 'unknown');
-    page.innerHTML = list.length ? list.map(({c, q}) => '<section class="entry"><strong>' + esc(q.state === 'rumor' ? '聽說的事' : c.title) + '</strong><span class="tag">' + {rumor:'傳聞', active:'進行中', closed:{clear:'已說明', shaky:'根據不足', wrong:'判斷錯誤'}[q.outcome]}[q.state] + '</span><p>' + esc(q.state === 'rumor' ? c.rumors[+q.rumors[0]]?.say.slice(0, 60) + '……' : c.teaser) + '</p></section>').join('') : '<p class="lead">還沒有人託你什麼事。先在村子裡走走，跟大家聊聊。</p>';
-  } else if (tab === 'clues') {
-    const groups = V.cases.map(c => ({c, ids:s.clues.filter(id => id.startsWith(c.id + '/') || id.startsWith(c.id + '.'))})).filter(g => g.ids.length);
-    page.innerHTML = groups.length ? groups.map(({c, ids}) => '<h3>' + esc(V.quest(s, c.id).state === 'rumor' ? '傳聞' : c.title) + '</h3>' + ids.map(id => {
-      const f = V.factText(id);
-      return V.facts[id] ? '<section class="entry fact"><strong>' + esc(f.ask) + '</strong><p>' + cite(f.text, c.sources) + '</p></section>' : '<section class="entry"><p>' + esc(f.text) + '</p></section>';
-    }).join('')).join('') : '<p class="lead">手記還是空的。</p>';
-  } else if (tab === 'lab') {
-    const work = V.cases.filter(c => c.lab && s.flags.includes(c.id + '.lab'));
-    const seen = Object.keys(V.profs).filter(id => s.met.includes(id)).map(id => V.profs[id]);
-    page.innerHTML = !V.partner(s) ? '<p class="lead">' + (seen.length ? '你見過' + seen.join('和') + '，還沒答應跟誰一起查。' : s.flags.includes('hint.zhu') && !s.flags.includes('hint.yang') ? '村子裡的人說，後面那條路對面、竹林前那間日本宿舍，住著一位退休的朱教授。' : s.flags.includes('hint.yang') && !s.flags.includes('hint.zhu') ? '村子裡的人說，後面那條路的路尾，門口綁一隻羊的水泥厝，住著一位退休的羊教授。' : s.flags.includes('prof.known') ? '村子裡的人說，後面那條路的兩頭住著兩位退休教授：竹林前日本宿舍的朱教授，和路尾那間水泥厝的羊教授。兩個人四十年沒講話。' : '你還不認識村子裡的教授。') + '</p>' :
-      work.length ? work.map(c => {
-        const runs = c.lab.designs.filter(d => s.runs[c.id + '.' + d.id]).map(d => {
-          const k = c.id + '.' + d.id, done = s.flags.includes(c.id + '.res.' + d.id);
-          return '<li>' + esc(d.t) + '<span class="tag">' + (done ? '結果已讀' : V.test(s, 'ready:' + k) ? '有消息了，去找' + profHe() : '等' + profHe() + '回音') + '</span></li>';
-        }).join('');
-        const mech = s.flags.includes(c.id + '.mech.done') ? (s.clues.includes(c.id + '.mech') ? '機制已經拼出來了。' : '機制那一步，沒能說服' + profHe() + '。') : '還沒和' + profHe() + '一起說出機制。';
-        return '<section class="entry"><strong>' + esc(c.title) + '</strong><span class="tag">還能請' + profHe() + '查 ' + Math.max(0, V.runsLeft(s, c.id)) + ' 項</span>' + (runs ? '<ul>' + runs + '</ul>' : '<p>還沒請' + profHe() + '查任何東西。</p>') + '<p>' + mech + '</p></section>';
-      }).join('') : '<p class="lead">' + profName() + '在等你帶消息回去。哪一家的事讓你放心不下，就去' + profHe() + '那裡坐坐。</p>';
+  const page = $('page'), ic = s.ic, c = ic && V.icase(ic.id);
+  if (tab === 'case') {
+    if (!c) {
+      const waiting = V.icases.filter(x => s.flags.includes(x.id + '.wait') && !s.flags.includes(x.id + '.done'));
+      page.innerHTML = '<p class="lead">' + (waiting.length ? esc(waiting.map(x => x.client).join('、')) + '還在等你回去，把話聽完。' : '手上沒有委託。到街上走走，聽聽大家今天最掛心什麼。') + '</p>';
+      return;
+    }
+    page.innerHTML = '<section class="entry"><strong>' + esc(c.client) + '</strong><span class="tag">' + esc(c.clientRole.split('，')[0]) + '</span><p>' + esc(c.s01.ask) + '</p></section>' +
+      '<section class="entry"><strong>時間</strong><p>這件已用 ' + ic.slots + ' 格；今天 ' + Math.min(s.slot, V.SLOTS) + '／' + V.SLOTS + ' 格。每一格是十分鐘，已含往返。</p></section>' +
+      '<section class="entry"><strong>接下來</strong><ul>' + leads()[0].steps.map(x => '<li>' + esc(x.text) + '</li>').join('') + '</ul></section>' +
+      (ic.hints ? '<section class="entry"><strong>提示</strong>' + hintText(c, ic.hints) + '</section>' : '');
+    if ((ic.hints || 0) < 3) button(ic.hints ? '再給一點提示' : '需要提示', () => { ic.hints = (ic.hints || 0) + 1; persist(); journal('case'); }, 'choice soft');
+  } else if (tab === 'cards') {
+    page.innerHTML = !c ? '<p class="lead">手上沒有委託。</p>' : ic.cards.map(k => { const [name, text] = V.cardText(s, c, k); return '<section class="entry fact"><strong>' + esc(name) + '</strong><p>' + esc(text) + '</p>' + (k === 'c14' ? chart(c) : '') + '</section>'; }).join('') || '<p class="lead">還沒有收下任何資料。</p>';
+  } else if (tab === 'pred') {
+    page.innerHTML = !c ? '<p class="lead">手上沒有委託。</p>' : '<section class="entry"><strong>封存的預測</strong><p>' + esc(ic.firstPred || '還沒寫下。看結果之前，研究所會請你先寫。') + '</p></section>' +
+      '<section class="entry"><strong>改過想法的地方</strong>' + (ic.fixes.length ? '<ul>' + ic.fixes.map((k, j) => '<li>' + esc(fixText(c, k)) + (j === ic.fixes.length - 1 ? '<span class="tag">最近一次</span>' : '') + '</li>').join('') + '</ul>' : '<p>還沒有。</p>') + '</section>';
+  } else if (tab === 'done') {
+    page.innerHTML = (s.done || []).map(r => { const d = V.icase(r.id); return '<section class="entry"><strong>' + esc(d.id + '　' + d.title) + '</strong><span class="tag">' + V.kindName[r.kind] + '・' + r.slots + ' 格</span><p>' + esc(d.client) + '。<a target="_blank" rel="noopener" href="https://pubmed.ncbi.nlm.nih.gov/' + d.paper.pmid + '/">背後的研究</a></p></section>'; }).join('') || '<p class="lead">還沒有結案的委託。</p>';
   } else if (tab === 'people') {
     page.innerHTML = people.filter(p => s.met.includes(p.id)).map(p => '<section class="entry"><strong>' + esc(p.name) + '</strong><span class="tag">' + esc(p.title) + '</span><p>常在' + esc(haunt(p)) + '。</p></section>').join('') || '<p class="lead">你還沒跟誰說過話。</p>';
-  } else if (tab === 'tools') {
-    page.innerHTML = s.tools.map(id => '<section class="entry"><strong>' + esc(V.tools[id]?.name) + '</strong><p>' + esc(V.tools[id]?.text) + '</p></section>').join('') || '<p class="lead">背包裡只有筆記本和一支快沒水的原子筆。</p>';
   } else {
     page.innerHTML = s.log.slice().reverse().map(l => '<section class="entry"><span class="tag">' + ago(l) + '</span><p>' + esc(l.said) + '</p></section>').join('') || '<p class="lead">你還沒做過什麼選擇。</p>';
   }
 }
+// Hints, one step at a time: the side trip's question, then the two items still missing, then two cards side by side.
+function hintText(c, n) {
+  const ic = s.ic, f = t => s.flags.includes(c.id + '.' + t);
+  const names = (c.s03.missing.match(/說出(.+?)各自/) || [, ''])[1].split('、');
+  const need = [[!f('c04'), names[0]], [!f('c06'), names[1]], [!f('c08'), names[2]], [!f('e12'), '研究所的結果圖'], [!f('r15'), '醫院的獨立紀錄']].filter(x => x[0] && x[1]).map(x => x[1]).slice(0, 2);
+  const two = ic.cards.slice(-2).map(k => V.cardText(s, c, k));
+  return '<p>' + esc(c.s09.local.who + '問：「' + c.s09.local.say + '」') + '</p>' +
+    (n > 1 ? '<p>' + (need.length ? '還缺：' + esc(need.join('、')) + '。' : '能調的資料都調齊了。') + '</p>' : '') +
+    (n > 2 ? (two.length === 2 ? '<div class="pair">' + two.map(([a, b]) => '<section><strong>' + esc(a) + '</strong><p>' + esc(b) + '</p></section>').join('') + '</div>' : '<p>收下兩張資料以後，可以把它們並排比對。</p>') : '');
+}
 
 // ---- Time ----
 function ago(l) { const d = s.day - l.day; return d === 0 ? '今天 ' + clock(l.min) : d === 1 ? '昨天 ' + clock(l.min) : '更早'; }
-function sleep(text) {
-  const learned = s.clues.length - (s.cluesAtDawn || 0);
-  s.day += 1; s.min = DAY_START - 20; s.cluesAtDawn = s.clues.length; duskWarned = false;
+function newDay() {
+  s.overflow = false; s.day += 1; s.slot = Math.max(0, s.slot - V.SLOTS); s.min = V.DAY0 + 10 * s.slot;
   s.pos = {x:41, z:7.2, h:Math.PI};
   engine?.place?.(41, 7.2, Math.PI); engine?.settle?.(); syncItems(); persist(); hud();
-  show('<small>海角民宿</small><h2>新的一天</h2><p class="answer">' + esc(text) + '</p><p class="lead">昨天你的手記多了 ' + learned + ' 條。</p>');
+  show('<small>海角民宿</small><h2>隔天早上</h2><p class="answer">海角民宿傳話：「' + esc(V.iintro.overflow) + '」</p><p class="lead">昨天多用的時間記在今天，今天從第 ' + s.slot + ' 格開始。</p>');
   button('出門', close);
 }
 function menu() {
-  show('<small>汐尾村</small><h2>選單</h2><p class="lead">村子裡的對話一旦說出口就收不回來。重新開始會換一批傳聞的來源與物品的位置，你也得重新認識每一個人。</p>');
+  show('<small>汐尾村</small><h2>選單</h2><p class="lead">進度存在這台裝置上。關掉頁面再回來，會從同一個地方繼續。</p>');
   button('看看操作方式', () => $('guide').click());
+  button('暫停', pause);
   button('從頭開始（目前的進度會消失）', () => {
-    show('<h2>確定要重新開始嗎？</h2><p>手記、委託和大家對你的印象都會清空。</p>');
-    button('確定，重新開始', () => { localStorage.removeItem(KEY); location.reload(); });
+    show('<h2>確定要重新開始嗎？</h2><p>手記、委託和大家對你的印象都會清空。玩過的資料版本會記著，下次接同一件委託會換另一版。</p>');
+    button('確定，重新開始', () => { localStorage.removeItem(KEY); localStorage.removeItem(OLD_KEY); location.reload(); });
     button('不要', close, 'choice soft');
   });
+  button('繼續', close, 'choice soft');
+}
+function pause() {
+  persist();
+  const c = s.ic && V.icase(s.ic.id);
+  show('<small>暫停</small><h2>趙佩珊</h2><p class="answer">' + esc(V.iintro.pause) + '</p>' + (c ? '<p class="lead">' + esc(c.client) + '的委託：這件已用 ' + s.ic.slots + ' 格，收下 ' + s.ic.cards.length + ' 張資料' + (s.ic.firstPred ? '，預測已封存' : '') + '。</p>' : ''));
   button('繼續', close, 'choice soft');
 }
 function afterTalk() {
@@ -586,11 +635,8 @@ window.villageClockMinutes = () => s.min;
 window.villageDay = () => s.day;
 window.villageSeed = () => s.seed;
 window.villageTick = dt => {
-  s.min += dt * PACE; real += dt;
-  if (s.min >= DUSK && !duskWarned) { duskWarned = true; toast('天色暗下來了。七點半一到，你就回民宿吃晚餐、休息。'); }
-  if (s.min >= NIGHT) return sleep('天黑了，街上的店一家家拉下鐵門。你沿著海風走回民宿，躺下沒多久就睡著了。');
-  saveAt += dt;
-  for (const k of Object.keys(s.runs)) if (!s.runs[k].told && V.test(s, 'ready:' + k)) { s.runs[k].told = true; toast(profName() + '託人帶話：「你上次問的，有消息了。」'); }
+  real += dt; saveAt += dt;
+  if (s.overflow && !panel.open) return newDay();
   if (saveAt > 5) { saveAt = 0; const w = engine?.where?.(); if (w) s.pos = {x:w.x, z:w.z, h:w.heading}; persist(); }
   hud(); overlay();
 };
@@ -604,55 +650,45 @@ function nowAt(p) {
   const where = list[k]?.[1];
   return !where || where === 'home' || where === 'hide' ? null : V.placeOf(where);
 }
-// Every open thread with the people and things that can move it forward right now.
-function leads() {
-  const asks = [];
-  people.forEach((p, i) => { const t = V.topics(s, p.id).filter(n => !n.smalltalk); if (t.length) asks.push([i, t]); });
-  const out = [];
-  for (const c of V.cases) {
-    const q = V.quest(s, c.id);
-    if (q.state === 'unknown' || q.state === 'closed') continue;
-    const steps = [];
-    for (const [id, nid] of Object.entries(s.waiting || {})) {
-      const i = people.findIndex(p => p.id === id);
-      if (i >= 0 && V.node(nid)?.case === c.id) steps.push({person:i, text:who(people[i]) + '還在等你的回答'});
-    }
-    for (const [i, list] of asks) if (list.some(n => n.case === c.id)) {
-      const p = people[i], at = nowAt(p), name = who(p);
-      // Someone not met yet is known only by their household, which is also where they are.
-      steps.push({person:i, text:at && name.includes(at) ? '到' + at + '問問' : '找' + name + (at ? '，在' + at : '，晚點在' + haunt(p))});
-    }
-    for (const it of V.items_here(s)) if (it.case === c.id && placed.includes(it) && V.options(s, it).length) steps.push({item:placed.indexOf(it), text:(handling[it.model] || handling.folder).verb + '：' + it.name + '（' + V.placeOf(V.spot(s, it)) + '）'});
-    for (const [k, r] of Object.entries(s.runs)) if (k.split('.')[0] === c.id) {
-      if (V.test(s, 'ready:' + k)) {
-        // A result is ready until it has been heard.
-        const prof = people.findIndex(p => p.id === V.partner(s));
-        if (!s.flags.includes(c.id + '.res.' + k.slice(c.id.length + 1))) steps.unshift({person:prof >= 0 ? prof : undefined, text:'找' + profName() + '拿結果'});
-        continue;
-      }
-      const at = V.clock(r) + V.labWait(s, c), m = at % 1440;
-      steps.push({text:profName() + '正在查，' + (Math.floor(at / 1440) > s.day ? '明天' : '') + clock(m) + '左右有結果'});
-    }
-    if (!steps.length) steps.push({text:q.state === 'rumor' ? '再多打聽：找村民聊聊天' : '翻翻調查手記，想想還缺什麼'});
-    out.push({id:c.id, title:c.title, state:q.state, day:q.day || 0, steps});
-  }
-  return out.sort((a, b) => (a.state === 'active' ? 0 : 1) - (b.state === 'active' ? 0 : 1) || b.day - a.day);
+// The open case and the person who can move it forward now. Before any case, the clients around the village.
+function idx(name) { const id = V.role(s, V.idOf(name)); return people.findIndex(p => p.id === id); }
+function stepTo(name, what = '找') {
+  const i = idx(name), p = people[i], at = p && nowAt(p);
+  return {person:i >= 0 ? i : undefined, text:what + (p ? p.name : name) + (at ? '，在' + at : '')};
 }
-// Before anything is open the one task is to meet the chief, wherever his timetable has him now.
-function chiefIndex() { return V.ok(s, 'met:chief') ? -1 : people.findIndex(p => p.id === 'chief'); }
+function leads() {
+  const ic = s.ic;
+  if (!ic) return [];
+  const c = V.icase(ic.id), f = t => s.flags.includes(c.id + '.' + t), steps = [];
+  const back = {field:c.informant, side:c.s09.local.who, entry:c.s01.bystander?.who || c.client}[c.s09b.back];
+  if (!f('r')) steps.push(stepTo(c.mentor, '回研究所找'));
+  else if (!f('ready')) {
+    if (!f('c04')) steps.push(stepTo(c.informant));
+    if (!f('c06')) steps.push(f('h06') ? stepTo(c.hospital, '搭公車到市區醫院找') : stepTo('美玲', '到衛生所找'));
+    if (!f('c08')) steps.push(stepTo(c.librarian));
+  } else if (!f('t9b')) steps.push(f('w9b') && !f('f9b') ? stepTo(back, '回去核對：找') : stepTo(c.s09b.who));
+  else if (!f('pred')) steps.push(stepTo('何小滿', '回研究所找'));
+  else if (!f('e12')) steps.push(stepTo('何小滿', '選一個實驗：找'));
+  else if (!f('claim')) { if (f('to15') && !f('r15')) steps.push(stepTo(c.hospital, '調回獨立紀錄：找')); steps.push(stepTo(c.s16.who)); }
+  else if (!f('next')) steps.push(f('nw') && !f('rev') ? stepTo(c.librarian, '回去修訂：找') : stepTo(c.mentor, '回研究所找'));
+  else if (!f('d18')) steps.push(stepTo(c.client, '回去告訴'));
+  else steps.push(stepTo(c.mentor, '結案會議：找'));
+  if (f('q09') && !f('side')) steps.push(stepTo(c.s09.ask, '帶新問題去找'));
+  return [{id:c.id, title:c.client + '的委託', state:'active', day:ic.day, steps}];
+}
+// On the first morning the one task is to meet the chief at the bus stop.
+function chiefIndex() { return s.flags.includes('intern.opened') ? -1 : people.findIndex(p => p.id === 'chief'); }
 function threads(list) {
   const el = $('threads');
   if (!list.length) {
-    const k = chiefIndex(), p = people[k], at = p && nowAt(p);
-    const start = k < 0 ? '找村民聊聊天，打聽誰家出了事' : at ? '到' + at + '找' + who(p) : who(p) + '晚點會在' + haunt(p);
-    el.innerHTML = '<li><strong>剛到汐尾村</strong><span>' + esc(start) + '</span></li>';
+    const k = chiefIndex();
+    if (k >= 0) { el.innerHTML = '<li><strong>剛到汐尾村</strong><span>' + esc(stepTo('林村長').text) + '</span></li>'; return; }
+    const free = V.icases.filter(c => !s.flags.includes(c.id + '.done')).sort((a, b) => s.flags.includes(b.id + '.wait') - s.flags.includes(a.id + '.wait'));
+    el.innerHTML = '<li><strong>到街上走走</strong>' + (free.length ? free.slice(0, 3).map(c => '<span>' + esc(stepTo(c.client).text) + '</span>').join('') : '<span>找村民聊聊天</span>') + '</li>';
     return;
   }
-  // Every open case moves on its own. The corner shows four; the notebook holds the rest.
-  const shown = list.slice(0, 4), more = list.length - shown.length;
-  el.innerHTML = shown.map(t => '<li class="' + t.state + '"><strong>' + (t.state === 'rumor' ? '聽說・' : '') + esc(t.title) + '</strong>' +
-    [...new Set(t.steps.map(x => x.text))].slice(0, t.state === 'active' ? 2 : 1).map(x => '<span>' + esc(x) + '</span>').join('') + '</li>').join('') +
-    (more > 0 ? '<li class="more"><span>還有 ' + more + ' 件，看調查手記</span></li>' : '');
+  el.innerHTML = list.map(t => '<li class="' + t.state + '"><strong>' + esc(t.title) + '</strong>' +
+    [...new Set(t.steps.map(x => x.text))].slice(0, 2).map(x => '<span>' + esc(x) + '</span>').join('') + '</li>').join('');
 }
 
 // ---- The map in the corner ----
@@ -783,8 +819,8 @@ window.addEventListener('keydown', e => {
 
 // ---- Villagers who come over on their own ----
 // Someone with news or with a question the investigator should hear walks up and starts talking.
-const callouts = ['調查員！', '欸，調查員，等一下！', '調查員，你有空嗎？'];
-const openers = ['調查員，我正想找你。', '你在忙嗎？有件事想跟你說。', '找你好一陣子了，你現在方便嗎？'];
+const callouts = ['實習生！', '欸，研究所的，等一下！', '實習生，你有空嗎？'];
+const openers = ['我正想找你。', '你在忙嗎？有件事想跟你說。', '找你好一陣子了，你現在方便嗎？'];
 let approach = null, approachEnd = -20, approachN = 0;
 const arrived = new Map();
 function visitor() {
@@ -797,7 +833,7 @@ function visitor() {
     const d = Math.hypot(a.x - me.x, a.z - me.z);
     if (d > 38 || d < 2.4 || s.came?.[p.id] === tag) return;
     const list = V.topics(s, p.id), open = n => n.case && ['unknown', 'rumor'].includes(V.quest(s, n.case).state);
-    const forced = V.forced(s, p.id);
+    const f0 = V.forced(s, p.id), forced = f0 && !/\.01w$/.test(f0.id) ? f0 : null;
     const lead = list.find(n => !n.smalltalk && n.case && V.quest(s, n.case).state !== 'closed' && V.quest(s, n.case).state !== 'unknown');
     const rumor = list.find(n => n.smalltalk && open(n));
     const rank = forced ? 3 : lead ? 2 : rumor ? 1 : 0;
@@ -864,11 +900,12 @@ engine = window.startWorld($('world'), stations, visit, false, 'village');
 engine?.settle?.();
 if (s.pos) engine?.place?.(s.pos.x, s.pos.z, s.pos.h);
 else {
-  engine?.place?.(13.5, -40.5, 0);
-  $('sender').textContent = '林村長傳來的簡訊';
-  $('hook').textContent = '調查員您好，我是汐尾村的村長。新聞說我們這裡是「癌症村」，村民都很不安。您到了以後先到海角民宿放行李，鑰匙在櫃檯。有空來活動中心找我，或是到廟口的麵店坐坐，大家都在那裡。';
+  engine?.place?.(6.4, -41.4, Math.PI / 2);
+  $('sender').textContent = '汐尾研究所';
+  $('hook').textContent = '你是汐尾研究所新到任的研究實習生。第一天，帶教科學家把兩張看似相同的病理照片放在桌上，請你先去街上走走，回來告訴她，照片的主人最想知道什麼。照片背面只有兩個空欄，一個留給當事人的話，一個留給能讓你改變想法的證據。';
   $('arrival').hidden = false;
 }
+if (resumed) toast('趙佩珊：「' + V.iintro.pause + '」');
 syncItems();
 hud();
 // A question left unanswered when the page closed waits for the person who asked it.

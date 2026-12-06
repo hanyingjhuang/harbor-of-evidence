@@ -10,6 +10,9 @@ window.buildVillage = function buildVillage(api) {
   const box = (...a) => mute || api.box(...up(a, 1)), cone = (...a) => mute || api.cone(...up(a, 1));
   const ellipsoid = (...a) => mute || api.ellipsoid(...up(a, 1));
   const mesh = (v, ...a) => mute || api.mesh(lift ? Array.from(v, (y, i) => i % 3 === 1 ? y + lift : y) : v, ...a);
+  // Ground inside the internship's two buildings (village-intern-world.js) stays clear of plants. Plants there still
+  // draw their random numbers, so nothing else in the village moves.
+  const indoors = (x, z) => { const I = window.villageIntern; return !!I && [I.INST, I.HOSP].some(r => x > r.x0 - .3 && x < r.x1 + .3 && z > r.z0 - .3 && z < r.z1 + .3); };
   const onSand = (x, z, draw) => { const was = lift; lift = was || window.villageGround?.(x, z) || 0; try { draw(); } finally { lift = was; } };
   const L = window.villageLayout, BL = L.buildings, TAU = Math.PI * 2;
   // Light sources that come on after dusk: [x, y, z, strength]. The renderer lights the nearest twelve.
@@ -814,9 +817,9 @@ window.buildVillage = function buildVillage(api) {
       v.push(x - sa * w, 0, z + ca * w, x + sa * w, 0, z - ca * w, x + ca * lean, hh, z + sa * lean);
       idx.push(b, b + 1, b + 2, b, b + 2, b + 1);
     }
-    mesh(v, idx, col, {material: 'leaf', wind: true});
+    if (!indoors(x, z)) mesh(v, idx, col, {material: 'leaf', wind: true});
   }
-  function shrub(x, z, s = 1) { onSand(x, z, () => ellipsoid(x, .45 * s, z, .7 * s, .55 * s, .7 * s, pick(['#4f6b3d', '#5a7643', '#476236']), look('leaf', {segments: 9, wind: true}))); }
+  function shrub(x, z, s = 1) { onSand(x, z, () => { const col = pick(['#4f6b3d', '#5a7643', '#476236']); if (!indoors(x, z)) ellipsoid(x, .45 * s, z, .7 * s, .55 * s, .7 * s, col, look('leaf', {segments: 9, wind: true})); }); }
   for (const [x, z] of [[11, 31], [16, 33], [30, 33.5], [38, 32], [56, 33], [64, 31], [72, 34]]) palm(x, z, 6.5 + rnd() * 2.5);
   for (const [x, z] of [[-60, -40], [-62, -36], [-36, -40], [52, -36], [50, -40], [40, -38], [-8, -36], [62, -55], [70, -55], [76, -55]]) palm(x, z, 7 + rnd() * 3, true);
   for (const [x, z] of [[-62, -24], [-26, -24.6], [20, -38], [58, -2.5], [-70, 24], [-56, 26], [70, 20], [-17, -24.6], [12.5, -26], [-66, -44], [44, -14], [-8, -42.5]]) broadTree(x, z, 6 + rnd() * 3);
@@ -1881,9 +1884,12 @@ window.buildVillage = function buildVillage(api) {
   }
   api.spawn(L.spots.arrive.x, L.spots.arrive.z);
   // ---------- Beyond the old edges: the town, the port, the hamlets and the coast (village-districts.js) ----------
-  window.buildVillageDistricts?.(api, {box, cone, ellipsoid, mesh, slab, quad, rod, wall, grille, sign, look, solid, rnd, pick, HP, BANK, CUTS,
+  const kit = {box, cone, ellipsoid, mesh, slab, quad, rod, wall, grille, sign, look, solid, rnd, pick, HP, BANK, CUTS,
     shophouse, gableRoof, casuarina, silvergrass, tuft, shrub, palm, broadTree, bamboo, bougainvillea, pot, crate, foam, scooter, stool, table,
-    roundTable, chair, shelf, car, streetLamp, waterTank, lamps, setMute: v => { mute = v; }, seed: v => v === undefined ? seed : (seed = v)});
+    roundTable, chair, shelf, car, streetLamp, waterTank, lamps, setMute: v => { mute = v; }, seed: v => v === undefined ? seed : (seed = v)};
+  window.buildVillageDistricts?.(api, kit);
+  // ---------- The institute and the city hospital (village-intern-world.js), last so nothing else moves ----------
+  window.buildInternPlaces?.(api, kit);
 };
 
 // Vehicles that drive through, built at the origin facing +Z: the same sedan and scooter that stand parked

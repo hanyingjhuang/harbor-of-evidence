@@ -268,25 +268,26 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
   }
   {
     // The park (中正公園): lawns, paths, trees, benches, a basketball court and a playground.
-    const x0 = -14, x1 = 9.5, z0 = -188, z1 = -152;
+    // The front half of the block is the city hospital (village-intern-world.js); the park keeps the back half.
+    const x0 = -14, x1 = 9.5, z0 = -188, z1 = -169;
     slab(x0, x1, 0, .03, z0, z1, '#7f9a55', look('grass'));
     slab(-3.4, -1.6, .03, .05, z0, z1, '#b9b3a3', look('paving'));
     slab(x0, x1, .03, .05, -171, -169, '#b9b3a3', look('paving'));
-    for (const [x, z] of [[-12, -156], [7, -157], [-12, -166], [8, -166], [-11, -176], [7, -175], [-12, -185], [8, -185], [-6, -160], [3, -182]]) tree(rnd() < .7 ? 'broad' : 'palm', x, z);
-    for (const [x, z, h] of [[-5, -170.8, 0], [1.4, -170.8, 0], [-2.5, -164, Math.PI / 2], [-2.5, -177, -Math.PI / 2]]) HP.place(api, 'bench', x, z, h);
+    for (const [x, z] of [[-12, -172.5], [8, -172], [-8.5, -174.5], [5.5, -177], [-11, -176], [7, -175], [-12, -185], [8, -185], [-6, -187], [3, -182]]) tree(rnd() < .7 ? 'broad' : 'palm', x, z);
+    for (const [x, z, h] of [[-5, -170.8, 0], [1.4, -170.8, 0], [-2.5, -183, Math.PI / 2], [-2.5, -177, -Math.PI / 2]]) HP.place(api, 'bench', x, z, h);
     // Basketball court with two hoops.
     slab(-14, -5, .05, .07, -186, -178, '#3d6f8f', look('paving'));
     for (const x of [-13.6, -5.4]) { rod([x, 0, -182], [x, 3.4, -182], .06, .06, '#5d6763', 'metal', 8); slab(x - .05, x + .05, 3, 3.9, -182.6, -181.4, '#f1efe8', look('metal')); api.block(x, -182, .3, .3); }
     // Playground: a slide, swings and a sandpit.
-    slab(1, 9, .05, .08, -164, -158, '#d9c9a0', look('sand'));
-    slab(2, 3.2, 0, 1.6, -162.5, -161.3, '#d94a3a', solid('metal'));
-    quad([[2, 1.6, -161.3], [3.2, 1.6, -161.3], [3.2, .25, -158.6], [2, .25, -158.6]], '#e9b23b', look('metal'));
-    for (const x of [5, 8]) { rod([x, 0, -163], [x + .4, 2.4, -162], .05, .05, '#2f6ab0', 'metal', 6); rod([x, 0, -161], [x + .4, 2.4, -162], .05, .05, '#2f6ab0', 'metal', 6); }
-    rod([5.4, 2.4, -162], [8.4, 2.4, -162], .05, .05, '#2f6ab0', 'metal', 6);
-    for (const x of [6.3, 7.4]) { for (const dz of [-.2, .2]) rod([x + dz, 2.38, -162], [x + dz, .55, -162], .01, .01, '#777', 'metal', 4); box(x, .5, -162, .5, .05, .2, '#2b2d2c', look('fabric')); }
-    api.block(6.9, -162, 3.6, 1.4, 0, 2.4);
-    api.label?.({x: -2.5, y: 1.25, z: z1 + .3, ry: 0, w: 2.2, h: .5, lines: ['中正公園', 'ZHONGZHENG PARK'], bg: '#3c5a3e', fg: '#f4efe2'});
-    rod([-2.5, 0, z1 + .25], [-2.5, 1, z1 + .25], .04, .04, '#555', 'metal', 6);
+    slab(1, 9, .05, .08, -186, -180, '#d9c9a0', look('sand'));
+    slab(2, 3.2, 0, 1.6, -184.5, -183.3, '#d94a3a', solid('metal'));
+    quad([[2, 1.6, -183.3], [3.2, 1.6, -183.3], [3.2, .25, -180.6], [2, .25, -180.6]], '#e9b23b', look('metal'));
+    for (const x of [5, 8]) { rod([x, 0, -185], [x + .4, 2.4, -184], .05, .05, '#2f6ab0', 'metal', 6); rod([x, 0, -183], [x + .4, 2.4, -184], .05, .05, '#2f6ab0', 'metal', 6); }
+    rod([5.4, 2.4, -184], [8.4, 2.4, -184], .05, .05, '#2f6ab0', 'metal', 6);
+    for (const x of [6.3, 7.4]) { for (const dz of [-.2, .2]) rod([x + dz, 2.38, -184], [x + dz, .55, -184], .01, .01, '#777', 'metal', 4); box(x, .5, -184, .5, .05, .2, '#2b2d2c', look('fabric')); }
+    api.block(6.9, -184, 3.6, 1.4, 0, 2.4);
+    api.label?.({x: -2.5, y: 1.25, z: z0 - .3, ry: Math.PI, w: 2.2, h: .5, lines: ['中正公園', 'ZHONGZHENG PARK'], bg: '#3c5a3e', fg: '#f4efe2'});
+    rod([-2.5, 0, z0 - .25], [-2.5, 1, z0 - .25], .04, .04, '#555', 'metal', 6);
   }
   // Houses on the main street's north side past the fire station, and along both sides of the back
   // street wherever nothing civic stands.
@@ -692,11 +693,11 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
     // Bays along the north-south roads through the bank, scooters nosed in to the west curb.
     for (const [a] of NS) for (const z of [-180, -168, -134, -122]) for (let k = 0; k < 8; k++) if (rnd() < .82) HP.place(api, 'scooter', a + .85, z + k * .82, -Math.PI / 2, {color: pick(SC)});
     // The park: benches along the paths and bins at the gates.
-    for (const [x, z, h] of [[-8.5, -158.2, 0], [3.5, -158.2, 0], [-8.5, -186.2, Math.PI], [3.5, -186.2, Math.PI], [-12.6, -170.8, Math.PI / 2], [8.2, -176, -Math.PI / 2]]) HP.place(api, 'bench', x, z, h);
+    for (const [x, z, h] of [[-8.5, -172.2, 0], [3.5, -172.2, 0], [-8.5, -186.2, Math.PI], [3.5, -186.2, Math.PI], [-12.6, -170.8, Math.PI / 2], [8.2, -176, -Math.PI / 2]]) HP.place(api, 'bench', x, z, h);
     for (const [x, z] of [[-14.8, -153.6], [-14.8, -187], [10.8, -187]]) HP.place(api, 'bins', x, z, 0, {color: '#2f8a4a'});
     // Bicycles in front of the market hall and potted plants along the park's middle path.
     for (let k = 0; k < 12; k++) HP.place(api, 'bicycle', -56 + k * .72, -154.2, 0, {color: pick(['#2f5f8a', '#b33a2e', '#3f8a5a', '#d8d4c8', '#2b2d2c'])});
-    for (let k = 0; k < 12; k++) HP.place(api, 'pot', -4 + (k % 2) * 3, -158 - Math.floor(k / 2) * 4.6, rnd() * TAU, {s: 1.1 + rnd() * .4, color: pick(['#9a5a3e', '#6f7b7a', '#b9a58a'])});
+    for (let k = 0; k < 12; k++) HP.place(api, 'pot', -4 + (k % 2) * 3, -173 - Math.floor(k / 2) * 2.4, rnd() * TAU, {s: 1.1 + rnd() * .4, color: pick(['#9a5a3e', '#6f7b7a', '#b9a58a'])});
     // Produce on the market stalls.
     for (let r = 0; r < 4; r++) for (let x = -55; x < -28; x += 4) if (rnd() < .8) for (let k = 0; k < 3; k++) HP.place(api, 'crate', x - .75 + k * .75, -182 + r * 6.6, 0, {y: .8, color: pick(['#3f78a8', '#c24b3a', '#3f8a5a', '#e0b23b']), noFoot: true});
     // Vending machines outside shops, the station and the school.

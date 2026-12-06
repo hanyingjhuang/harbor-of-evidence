@@ -98,3 +98,5 @@ dialog.map .lead{margin:10px 0 0}
 @keyframes banner{0%{opacity:0;transform:translateY(12px)}12%{opacity:1;transform:none}80%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-10px)}}
 @media(prefers-reduced-motion:reduce){#banner.show{animation-name:bannerfade}}
 @keyframes bannerfade{0%,100%{opacity:0}10%,80%{opacity:1}}
+.ichart{margin:6px 0 10px}.ichart svg{width:100%;max-width:340px;display:block}.ichart rect{fill:#3c6f9a}.ichart text{font:12px system-ui;fill:#2a3b3a}.ichart text.cat{fill:#526a63}.ichart text.na{fill:#9a5a3e}.ichart line{stroke:#8a958f}.ichart figcaption{font-size:13px;color:#526a63}
+.pair{display:flex;gap:10px}.pair section{flex:1;border:1px solid #d9d4c4;border-radius:8px;padding:6px 9px;background:#fffef9}.pair p{margin:4px 0;font-size:14px}
