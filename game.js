@@ -41,6 +41,7 @@ const handling = {
   journal:{verb:'翻閱', pose:'read', sound:'pages', done:'放回架上'},
   leaflet:{verb:'拿起來看', pose:'read', sound:'paper', done:'放回去'}
 };
+const internship = window.startInternship({V,L,show,button,body:$('body'),leave,engine:()=>engine,toast});
 const people = V.people;
 for (const p of people) window.harborFigureCast?.set(p.name, {form:p.form, years:p.years, cut:p.cut, role:p.role, palette:p.palette, hair:p.hair, hairLight:p.hairLight});
 const placed = V.items.filter(i => !i.noplace && i.at);
@@ -363,6 +364,7 @@ function who(p) { return V.ok(s, 'met:' + p.id) ? p.name : p.title; }
 function head(p) { return '<small>' + esc(V.ok(s, 'met:' + p.id) ? p.title : '') + '</small><h2>' + esc(who(p)) + '</h2>'; }
 function converse(i) {
   const p = people[i]; talker = i; $('arrival').hidden = true;
+  if (p.intern) { speak(i,p.name); return internship.talk(p.intern); }
   const forced = V.forced(s, p.id), came = arrived.get(i); arrived.delete(i);
   const held = s.waiting?.[p.id];
   if (held) { delete s.waiting[p.id]; const n = V.node(held); if (n) { s.pending = held; return node(i, n, null, true); } }
@@ -635,7 +637,7 @@ function leads() {
     if (!steps.length) steps.push({text:q.state === 'rumor' ? '再多打聽：找村民聊聊天' : '翻翻調查手記，想想還缺什麼'});
     out.push({id:c.id, title:c.title, state:q.state, day:q.day || 0, steps});
   }
-  return out.sort((a, b) => (a.state === 'active' ? 0 : 1) - (b.state === 'active' ? 0 : 1) || b.day - a.day);
+  return (internship?.leads() || []).concat(out.sort((a, b) => (a.state === 'active' ? 0 : 1) - (b.state === 'active' ? 0 : 1) || b.day - a.day));
 }
 // Before anything is open the one task is to meet the chief, wherever his timetable has him now.
 function chiefIndex() { return V.ok(s, 'met:chief') ? -1 : people.findIndex(p => p.id === 'chief'); }
@@ -787,7 +789,7 @@ const openers = ['調查員，我正想找你。', '你在忙嗎？有件事想�
 let approach = null, approachEnd = -20, approachN = 0;
 const arrived = new Map();
 function visitor() {
-  if (approach || real - approachEnd < 35 || engine?.seated?.()) return null;
+  if (internship || approach || real - approachEnd < 35 || engine?.seated?.()) return null;
   const me = engine?.where?.(); if (!me) return null;
   const tag = s.day + ':' + Math.floor(s.min / 120);
   let best = null;
@@ -866,5 +868,6 @@ syncItems();
 hud();
 // A question left unanswered when the page closed waits for the person who asked it.
 if (s.pending) hold(s.pending);
+if (internship) { $('arrival').hidden=true; internship.open(); }
 window.villageDebug = {state:() => s, V, engine:() => engine, visit, journal, leads, coming:() => approach && people[approach.i].id};
 })();
