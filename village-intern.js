@@ -96,7 +96,7 @@ V.apply=function(s,expr,events=[]){
       s.ic={id:key,ver,day:s.day,slots:0,paid:[],cards:[],pred:null,firstPred:null,fixes:[],miss:0};
       add(s.flags,key+'.on');add(s.flags,'case.on');add(s.flags,key+'.v'+ver);
       V.quest(s,key).state='active';V.quest(s,key).day=s.day;
-      events.push({type:'accept',id:key,client:c.client});
+      events.push({type:'accept',id:key,client:c.client,ask:c.s01?.ask||''});
     }
     else if(kind==='cred'){
       add(s.flags,key+'.'+val);

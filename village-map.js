@@ -144,7 +144,38 @@ root.villageGround=(x,z)=>z<=26?0:x>=8?-Math.min(1,(z-26)/20):x>=-142.5&&x<=-104
 root.villageSetup={bounds,sky,cloudCover:.46,viewTarget:{x:6,z:-30},biome:'city',animals,
   wildlife:[{kind:'ground',x:4.4,z:-12.6},{kind:'flight',x:-3,z:-4}]};
 // Ambience and the text-only view read the village through the same hooks the old scenes used.
-root.harborQuestSetup=()=>({name:'汐尾村',biome:'estuary',spawn:{x:9.6,z:-40.8},rooms:[],
-  cfg:{channels:[],path:[],features:[[2,-10.6],[-20,29]],green:[[-3,-4],[64,-20]]},wildlife:[{kind:'flight',x:-20,z:30}]});
+// What each part of the village sounds like: a point, how far it carries, and when it is heard.
+// The ambience picks among those within earshot, so walking from the paddies to the main street
+// changes what you hear.
+const zones=[
+  {kind:'traffic',x:0,z:11.2,r:40,hours:[6,22]},        // the village main street
+  {kind:'traffic',x:-54,z:-146,r:55,hours:[6,22]},      // the town's back street
+  {kind:'traffic',x:-20,z:-60,r:45,hours:[6,22]},       // the frontage road
+  {kind:'market',x:-2,z:12.6,r:22,hours:[6.5,20]},      // the noodle shop and the shops beside it
+  {kind:'market',x:-244,z:24,r:30,hours:[5,11]},        // the fish market at the harbor
+  {kind:'market',x:-54,z:-151,r:28,hours:[8,20]},       // the town's shopping street
+  {kind:'harbor',x:-250,z:30,r:60,hours:[0,24]},        // the fishing port
+  {kind:'surf',x:0,z:62,r:95,hours:[0,24]},             // the sea off the beach
+  {kind:'surf',x:-300,z:50,r:90,hours:[0,24]},
+  {kind:'water',x:-94,z:-120,r:34,hours:[0,24]},        // 汐尾溪 under the bridges
+  {kind:'water',x:-94,z:10,r:30,hours:[0,24]},          // the river mouth
+  {kind:'frogs',x:92,z:-20,r:42,hours:[18,24]},         // the paddies after dark
+  {kind:'frogs',x:92,z:-20,r:42,hours:[0,5.5]},
+  {kind:'cicada',x:96,z:-210,r:60,hours:[9,17.5]},      // the flower farm and the hills behind it
+  {kind:'cicada',x:-60,z:-230,r:55,hours:[9,17.5]},
+  {kind:'cicada',x:60,z:-60,r:50,hours:[10,16.5]},
+  {kind:'school',x:-54,z:-207,r:46,hours:[7.5,16.5]},   // the junior high and its field
+  {kind:'school',x:-21.5,z:-27,r:28,hours:[7.5,16]},    // the village school yard
+  {kind:'rail',x:-118,z:4,r:52,hours:[5.5,23]},         // the railway and the level crossing
+  {kind:'temple',x:56,z:-41.6,r:26,hours:[5,19]},       // the earth god shrine
+  {kind:'temple',x:-14,z:-178,r:30,hours:[5,19]},       // the town temple
+  {kind:'dog',x:30,z:-20,r:36,hours:[0,24]},
+  {kind:'dog',x:-170,z:-150,r:36,hours:[0,24]},
+  {kind:'dog',x:120,z:-150,r:36,hours:[0,24]}
+];
+root.harborQuestSetup=()=>({name:'汐尾村',biome:'estuary',spawn:{x:9.6,z:-40.8},rooms:[],zones,
+  cfg:{channels:[],path:[],features:[[2,-10.6],[-20,29],[-250,30],[-54,-151],[0,62]],
+    green:[[-3,-4],[64,-20],[96,-210],[92,-20],[-60,-230],[60,-60]]},
+  wildlife:[{kind:'flight',x:-20,z:30}]});
 root.getHarborTheme=()=>({name:'汐尾村',accent:'#b5683c'});
 })(typeof window!=='undefined'?window:globalThis);

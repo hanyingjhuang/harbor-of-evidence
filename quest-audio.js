@@ -125,7 +125,8 @@
     }
     if(plan?.spawn)Object.assign(listener,plan.spawn);
     indoors=false;roomId='';stride=0;lastSurface='stone';
-    elapsed=0;nextDetail=range(2,5);nextWave=range(2,5);nextBird=range(8,17);updateBeds();
+    elapsed=0;nextDetail=range(2,5);nextWave=range(2,5);nextBird=range(8,17);
+    zones=Array.isArray(plan?.zones)?plan.zones:[];nextZone=range(2,6);updateBeds();
   }
   function updateBeds(){
     if(!context||!layers)return;
@@ -223,6 +224,8 @@
     }
     if(kind==='land')rustle(190,75,.19,.11*force,pan,offset+.025,.70,.015);
   }
+  // The village clock, when the page keeps one, so night sounds do not play at noon.
+  function hourNow(){const m=window.villageDebug?.state?.().min;return Number.isFinite(m)?m/60%24:12}
   function position(x,z,radius=15){
     const dx=x-listener.x,dz=z-listener.z,d=Math.hypot(dx,dz);
     return {distance:d,pan:clip((dx*Math.cos(listener.yaw)+dz*Math.sin(listener.yaw))/Math.max(d,2),-1,1)*.85,level:1/(1+(d/radius)**2)};
@@ -317,6 +320,43 @@
       case 'leaves':noise(1750,2200,1.18,.12,.58);noise(2600,1550,.73,.081,.7,.36);break;
     }
   }
+  // Places that make their own noise. Each is a point, a reach in meters and what is heard there;
+  // the nearest few sound at a level set by distance, so the street, the water, the fields and the
+  // school all come up as you walk into them and fade as you leave. Set by the scene, not hard-coded.
+  let zones=[],nextZone=0;
+  function zoneSound(kind,level,pan){
+    const k=range(.88,1.14);
+    if(level<=.012)return;
+    if(kind==='traffic'){
+      // A scooter going past: the two-stroke rises, passes and falls away.
+      note(118*k,186*k,.9,.055*level,pan-.3,0,'sawtooth',.14,320);
+      note(186*k,96*k,1.25,.048*level,pan+.35,.85,'sawtooth',.05,260);
+    }else if(kind==='market'){
+      // Voices and a shutter: no words, just the shape of a crowd.
+      for(let i=0;i<3;i++)rustle(range(380,760),range(300,620),range(.35,.7),.030*level,pan+range(-.3,.3),i*range(.3,.9),1.5,.08);
+    }else if(kind==='surf'){
+      rustle(range(230,330),range(130,190),range(2.2,3.4),.085*level,pan,0,.55,.7);
+    }else if(kind==='water'){
+      rustle(range(900,1300),range(650,980),range(1.1,1.9),.040*level,pan,0,1.1,.3);
+    }else if(kind==='cicada'){
+      // Cicadas in the heat: a dense band that swells and drops.
+      rustle(range(3400,4400),range(3000,4000),range(1.8,3.2),.042*level,pan,0,2.6,.55);
+    }else if(kind==='frogs'){
+      for(let i=0;i<4;i++)note(range(230,330)*k,range(180,260)*k,range(.1,.18),.030*level,pan+range(-.4,.4),i*range(.18,.5),'square',.02,640);
+    }else if(kind==='school'){
+      for(let i=0;i<4;i++)note(range(620,1150)*k,range(520,900)*k,range(.14,.3),.024*level,pan+range(-.5,.5),i*range(.15,.6),'triangle',.03,0);
+    }else if(kind==='harbor'){
+      note(96*k,88*k,1.5,.05*level,pan,0,'sawtooth',.4,180);
+      rustle(range(700,1100),range(500,800),range(.5,.9),.03*level,pan,range(.4,1.2),1.3,.2);
+    }else if(kind==='rail'){
+      rustle(range(200,280),range(150,210),range(2.6,3.8),.055*level,pan,0,.7,1.1);
+    }else if(kind==='dog'){
+      for(let i=0;i<2;i++)note(range(300,420)*k,range(170,240)*k,range(.13,.2),.05*level,pan,i*range(.26,.5),'sawtooth',.012,700);
+    }else if(kind==='temple'){
+      note(282*k,278*k,2.6,.042*level,pan,0,'sine',.02,0);
+      note(563*k,556*k,1.9,.018*level,pan,.02,'sine',.02,0);
+    }
+  }
   function tick(){
     if(!active())return;
     elapsed+=.24;updateBeds();ambientPass=true;
@@ -335,6 +375,19 @@
         const bench=plan?.stations?.[4],point=bench?position(bench.x,bench.z,7):{level:0,pan:0};
         const sameRoom=indoors&&bench?.room===roomId;
         interiorDetail(profile[4],point.level*(sameRoom?.91:.18),point.pan);
+      }
+      // The places that make their own noise, one at a time, chosen among those within earshot.
+      if(zones.length&&elapsed>=nextZone){
+        nextZone=elapsed+range(3.4,8.2);
+        const heard=[];
+        for(const z of zones){
+          const q=position(z.x,z.z,z.r);
+          if(q.level>.05&&(!z.hours||hourNow()>=z.hours[0]&&hourNow()<z.hours[1]))heard.push({z,q});
+        }
+        if(heard.length){
+          const pickOne=heard[Math.floor(Math.random()*heard.length)];
+          zoneSound(pickOne.z.kind,pickOne.q.level*(indoors?.22:1),pickOne.q.pan);
+        }
       }
       if(elapsed>=nextBird){
         nextBird=elapsed+range(13,30);

@@ -12,11 +12,11 @@ for (const [form, years, cut, names] of [
   ['woman',57,'crop','黃美玲 江淑芬 許惠貞 蕭慧玲 洪雅文'],
   ['man',49,'parted','楊承恩 簡明哲 廖子涵 蔡育成 吳書豪 洪致遠 呂宗翰'],
   ['woman',33,'bob','劉昭穎 鄭佩珊 何安琪 傅書涵'],
-  ['woman',31,'tied','調查員']
+  ['woman',16,'tied','調查員']
 ]) for (const name of names.split(' ')) harborFigureCast.set(name, {form,years,cut});
 // Villagers register their own form, age, haircut, wardrobe role and colors here.
 window.harborFigureCast = harborFigureCast;
-window.buildHarborFigure = function buildHarborFigure(w,index,player,name,caseId='',detail=window.harborFigureDetail||'near') {
+window.buildHarborFigure = function buildHarborFigure(w,index,player,name,caseId='',detail=window.harborFigureDetail||'near',carry='') {
   // A near head is built for conversation distance; a far head keeps the light mesh. The choice may be
   // given per figure as a function of (index, player, name).
   const fine=(typeof detail==='function'?detail(index,player,name):detail)!=='far';
@@ -848,6 +848,52 @@ window.buildHarborFigure = function buildHarborFigure(w,index,player,name,caseId
     for(let j=0;j<3;j++){
       const y=.03-j*.008,z=.046+j*.014;
       pipe(l+2,[[-.020,y,z],[0,y+.003,z+.002],[.020,y,z]],.0018,sole,'fabric',4);
+    }
+  }
+  // What the hands hold while the figure works. Everything here is material 'prop', which the
+  // renderer draws only once the figure has settled into its working pose, and it is modelled in
+  // the holding hand's own frame: the wrist is the origin, the fingers run along -Y, the palm
+  // faces +Z. L is the left hand (bone 8), R the right (bone 5); the left hand carries, the right
+  // works. Sizes are the real thing: a paperback is 13 by 19 cm, a rice bowl 12 cm across.
+  if(carry){
+    const L=8,R=5,prop=(b,x,y,z,sx,sy,sz,c)=>box(b,x,y,z,sx,sy,sz,c,'prop');
+    const pell=(b,x,y,z,rx,ry,rz,c,n=10)=>ell(b,x,y,z,rx,ry,rz,c,'prop',n);
+    if(carry==='book'){
+      // A paperback held open: two leaves tilted up from the spine, with a block of pages on each.
+      prop(L,-.055,-.085,.055,.132,.008,.19,'#5d6b74');
+      prop(L,-.055,-.079,.055,.122,.006,.176,'#efe9d9');
+      prop(L,-.055,-.075,.055,.004,.005,.176,'#cdc6b2');
+      for(const s of [-1,1])prop(L,-.055+s*.055,-.0735,.055+s*.012,.012,.003,.15,'#d9d2bf');
+    }else if(carry==='clipboard'){
+      // A clipboard with a sheet and its clip, and a pen in the writing hand.
+      prop(L,-.05,-.082,.052,.16,.009,.225,'#8a6b45');
+      prop(L,-.05,-.076,.047,.146,.004,.2,'#f4f1e6');
+      prop(L,-.05,-.072,.14,.07,.008,.022,'#9aa0a2');
+      for(let k=0;k<5;k++)prop(L,-.05,-.0735,.095-k*.03,.1,.002,.004,'#b3aa98');
+      prop(R,.004,-.072,.03,.009,.072,.009,'#2f4a63');
+      prop(R,.004,-.112,.03,.006,.014,.006,'#c8c4b6');
+    }else if(carry==='bowl'){
+      // A rice bowl in the left hand and chopsticks in the right, as they are held at a table.
+      pell(L,-.02,-.085,.052,.063,.042,.063,'#e7e2d4',12);
+      pell(L,-.02,-.072,.052,.055,.03,.055,'#d8b98a',12);
+      prop(L,-.02,-.122,.052,.03,.012,.03,'#ddd7c7');
+      for(const s of [-1,1])prop(R,.006+s*.006,-.1,.04+s*.004,.006,.17,.006,'#8a6a46');
+    }else if(carry==='tool'){
+      // A small instrument case, open, with a loupe in the free hand.
+      prop(L,-.04,-.088,.05,.13,.035,.09,'#4a5157');
+      prop(L,-.04,-.07,.05,.118,.004,.078,'#9aa0a4');
+      prop(R,.0,-.08,.045,.028,.01,.028,'#2e3236');
+      pell(R,.0,-.075,.045,.021,.004,.021,'#a9c0c6',10);
+      prop(R,.0,-.096,.045,.008,.042,.008,'#2e3236');
+    }else if(carry==='basket'){
+      // A shallow carrying basket hanging from the left hand.
+      pell(L,-.02,-.19,.03,.13,.07,.1,'#b08c52',12);
+      pell(L,-.02,-.17,.03,.115,.05,.086,'#8d6f3e',12);
+      for(const s of [-1,1])prop(L,-.02+s*.11,-.125,.03,.008,.075,.008,'#8d6f3e');
+    }else if(carry==='phone'){
+      // A phone held up in one hand, its screen toward the face.
+      prop(R,.004,-.078,.044,.07,.142,.009,'#33383c');
+      prop(R,.004,-.078,.05,.062,.13,.003,'#8fa6ae');
     }
   }
 };

@@ -94,8 +94,8 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
       if (w >= 7.5 && rnd() < .3) HP.place(api, 'bicycle', x0 + w * .5 + .3, zf - sgn * arcade * .55, 0, {color: pick(['#2f6ab0', '#c23d2f', '#3f8a5a', '#2a2d2e', '#d8d4c8'])});
     } else {
       if (rnd() < .45) HP.place(api, 'scooter', x0 + w * .7, zf + sgn * .9, sgn > 0 ? Math.PI / 2 : -Math.PI / 2, {color: pick(['#8f1f24', '#d8d4c8', '#2d4a68', '#3f8a5a'])});
-      if (rnd() < .75) for (let k = 0; k < 1 + Math.floor(rnd() * 3); k++) HP.place(api, 'pot', x0 + .5 + k * .55, zf + sgn * .4, rnd() * TAU, {s: .8 + rnd() * .4, color: pick(['#9a5a3e', '#6f7b7a', '#b9a58a'])});
-      if (rnd() < .25) HP.place(api, 'bicycle', x0 + w * .35, zf + sgn * .7, Math.PI / 2, {color: pick(['#2f6ab0', '#c23d2f', '#3f8a5a', '#2a2d2e'])});
+      if (rnd() < .75) for (let k = 0; k < 1 + Math.floor(rnd() * 3); k++) HP.place(api, 'pot', x0 + .4 + k * .36, zf + sgn * .4, rnd() * TAU, {s: .8 + rnd() * .4, color: pick(['#9a5a3e', '#6f7b7a', '#b9a58a'])});
+      if (rnd() < .25) HP.place(api, 'bicycle', x0 + w * .3 - 1.05, zf + sgn * 1.0, 0, {color: pick(['#2f6ab0', '#c23d2f', '#3f8a5a', '#2a2d2e'])});
       if (rnd() < .2) HP.place(api, 'pot', x1 - .55, zf + sgn * .5, 0, {s: 1.7, color: pick(['#6f4a32', '#5a5a52'])});
       else if (rnd() < .12) HP.place(api, 'bins', x0 + w * .45, zf + sgn * .55, sgn > 0 ? 0 : Math.PI, {color: pick(['#2f6ab0', '#2f8a4a'])});
     }
@@ -104,11 +104,35 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
   // ---------- Roads ----------
   // Kerbside paint: a red line where stopping is barred, yellow where only parking is. Each run is
   // broken where a driveway crosses it, and which color a stretch carries is fixed by where it lies.
+  // Every carriageway in the village, listed as [low, high, from, to] across and along. A pavement is
+  // broken wherever another road crosses it: carried through a junction, its kerb leaves a 12 cm bar
+  // lying across the lane, which is what a car would hit.
+  const EWROAD = [[-106, -100, -133.5, 140], [-150, -142, -330, 330], [-196, -190, -133.5, 140],
+    [-62, -56, -330, -143.6], [-8, -2, -320, -150], [2, 10, 141.7, 330]];
+  const NSROAD = [[-114, -109.4, -228, -99], [-21.5, -15.5, -228, -99], [11, 16.5, -228, -99],
+    [31, 37, -228, -99], [87, 91.5, -228, -99], [-206, -200, -142, 14], [-246, -242, -228, -62],
+    [196, 200, -228, 20], [276, 280, -228, 20]];
+  // One pavement strip, drawn in the pieces left between the roads that cross it.
+  function walkRun(along, lo, hi, a, b) {
+    const put = (p, q) => { if (q - p > .05) along === 'x' ? slab(p, q, 0, .12, a, b, WALK, look('paving'))
+      : slab(a, b, 0, .12, p, q, WALK, look('paving')); };
+    const cross = (along === 'x' ? NSROAD : EWROAD)
+      .filter(([u, v, from, to]) => b > from && a < to && v > lo && u < hi)
+      .map(([u, v]) => [u - .1, v + .1]).sort((m, n) => m[0] - n[0]);
+    let t = lo;
+    for (const [u, v] of cross) { if (u > t) put(t, Math.min(u, hi)); t = Math.max(t, v); }
+    if (t < hi) put(t, hi);
+  }
+  // Does a stretch of kerb run into a junction? Its paint stops there, as it does on a real street.
+  function crossed(along, p, q, a) {
+    return (along === 'x' ? NSROAD : EWROAD).some(([u, v, from, to]) => a > from && a < to && v > p - .6 && u < q + .6);
+  }
   function kerbX(x0, x1, z, side) {
     const col = atPlace(x0, z, 21) < .45 ? '#b4382c' : '#d8a93a';
     for (let x = x0 + 1; x < x1 - 2; x += 7) {
       if (atPlace(x, z, 22) < .22) continue;
       const len = Math.min(6.2, x1 - 2 - x);
+      if (crossed('x', x, x + len, z)) continue;
       if (len > 1) slab(x, x + len, .021, .026, z + side * .18, z + side * .32, col, look('paint'));
     }
   }
@@ -117,19 +141,20 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
     for (let z = z0 + 1; z < z1 - 2; z += 7) {
       if (atPlace(x, z, 24) < .22) continue;
       const len = Math.min(6.2, z1 - 2 - z);
+      if (crossed('z', z, z + len, x)) continue;
       if (len > 1) slab(x + side * .18, x + side * .32, .021, .026, z, z + len, col, look('paint'));
     }
   }
   function roadX(x0, x1, z0, z1, walks = 2) {
     slab(x0, x1, 0, .02, z0, z1, ASPHALT, look('asphalt'));
     for (let x = x0 + 2; x < x1 - 3; x += 6) slab(x, x + 3, .021, .025, (z0 + z1) / 2 - .06, (z0 + z1) / 2 + .06, '#e6e2d6', look('paint'));
-    if (walks) for (const [a, b] of [[z0 - walks, z0], [z1, z1 + walks]]) slab(x0, x1, 0, .12, a, b, WALK, look('paving'));
+    if (walks) for (const [a, b] of [[z0 - walks, z0], [z1, z1 + walks]]) walkRun('x', x0, x1, a, b);
     kerbX(x0, x1, z0, 1); kerbX(x0, x1, z1, -1);
   }
   function roadZ(x0, x1, z0, z1, walks = 1.5) {
     slab(x0, x1, 0, .02, z0, z1, ASPHALT, look('asphalt'));
     for (let z = z0 + 2; z < z1 - 3; z += 6) slab((x0 + x1) / 2 - .06, (x0 + x1) / 2 + .06, .021, .025, z, z + 3, '#e6e2d6', look('paint'));
-    if (walks) for (const [a, b] of [[x0 - walks, x0], [x1, x1 + walks]]) slab(a, b, 0, .12, z0, z1, WALK, look('paving'));
+    if (walks) for (const [a, b] of [[x0 - walks, x0], [x1, x1 + walks]]) walkRun('z', z0, z1, a, b);
     kerbZ(z0, z1, x0, 1); kerbZ(z0, z1, x1, -1);
   }
 
@@ -156,7 +181,9 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
       slab(-102.4, -85.6, -.8, -.45, a - .3, b + .3, '#a19e94', look('stone'));
       for (const z of [a - .3, b]) { slab(-102.4, -85.6, 0, .95, z, z + .3, '#c4c0b4', solid('stone')); slab(-102.4, -85.6, .95, 1.05, z - .03, z + .33, '#b0ac9f', look('stone')); }
     }
-    api.label?.({x: -94, y: .55, z: -142.32 + .3 + .02, ry: 0, w: 2.2, h: .5, lines: ['中正橋', 'ZHONGZHENG BRIDGE'], bg: '#2f5f9a', fg: '#ffffff', border: '#ffffff'});
+    // The bridge is named on both parapets, each plate facing the road that comes to it.
+    for (const [z, ry] of [[-141.68, 0], [-150.32, Math.PI]])
+      api.label?.({x: -94, y: .55, z, ry, w: 2.2, h: .5, lines: ['中正橋', 'ZHONGZHENG BRIDGE'], bg: '#2f5f9a', fg: '#ffffff', border: '#ffffff'});
   }
   {
     // The branch line comes out of the bank in a second portal and runs north between fences.
@@ -204,7 +231,7 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
   const R0 = [-106, -100], R1 = [-150, -142], R2 = [-196, -190];
   const NS = [[-114, -109.4], [-21.5, -15.5], [11, 16.5], [31, 37], [87, 91.5]];
   roadX(-133.5, 140, ...R0, 0);
-  slab(-133.5, 140, 0, .12, R0[0] - 2, R0[0], WALK, look('paving'));
+  walkRun('x', -133.5, 140, R0[0] - 2, R0[0]);
   roadX(-330, 330, ...R1, 2);
   roadX(-133.5, 140, ...R2, 2);
   for (const [a, b] of NS) roadZ(a, b, -228, BANK.foot, 1.5);
@@ -345,6 +372,31 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
       slab(x0, x1, y0 + 3.2, y0 + 3.42, bz0, bz1, '#c8c1af', look('stone'));
       if (f) { slab(x0, x1, y0, y0 + 1.05, bz1 - .15, bz1, '#e9e2d0', look('stone')); slab(x0, x1, y0 + 1.05, y0 + 1.12, bz1 - .2, bz1 + .05, '#b0503a', look('stone')); }
     }
+    // Inside each room: a blackboard with its chalk rail, the teacher's desk and lectern, a notice
+    // board, a cupboard and a wall clock, with the pupils' desks and chairs in four ranks of four.
+    // One room is modelled and set in place eighteen times, once per room on each of the three floors.
+    model('classroom', lite => {
+      const d = -3.4, w = 4.2;
+      slab(-w, w, 1.0, 2.05, d - .09, d - .02, '#2f4a3c', look('paint'));
+      slab(-w, w, .94, 1.0, d - .14, d - .02, '#b2a98f', look('wood'));
+      for (const [cx, cw] of [[-2.1, .5], [1.2, .34]]) slab(cx - cw, cx + cw, 1.35, 1.75, d - .095, d - .09, '#dcd8cc', look('paint'));
+      slab(-1.1, 1.1, 0, .76, d + 1.0, d + 1.62, '#9c7b4f', look('wood'));
+      slab(-1.1, 1.1, .76, .82, d + .94, d + 1.68, '#b08a58', look('wood'));
+      slab(-2.9, -1.9, .78, 1.16, d + 1.1, d + 1.5, '#a07f52', look('wood'));
+      slab(w - 1.5, w - .1, 0, 1.9, d + .06, d + .52, '#8d9a96', look('metal'));
+      slab(-w + .15, -w + 1.9, 1.3, 2.1, d + .02, d + .07, '#c8c3b2', look('paint'));
+      if (!lite) cone(0, 2.5, d + .04, .17, .17, .05, '#e7e3d6', look('paint', {segments: 14}));
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+        const px = -2.85 + c * 1.9, pz = d + 2.9 + r * 1.35;
+        slab(px - .3, px + .3, .7, .745, pz - .22, pz + .22, '#c6a978', look('wood'));
+        slab(px - .27, px + .27, .42, .7, pz - .2, pz - .16, '#b09764', look('wood'));
+        for (const sx of [-.26, .26]) slab(px + sx - .02, px + sx + .02, 0, .7, pz + .18, pz + .22, '#8d9298', look('metal'));
+        slab(px - .2, px + .2, .42, .46, pz + .42, pz + .74, '#a8814f', look('wood'));
+        slab(px - .2, px + .2, .46, .82, pz + .70, pz + .74, '#a8814f', look('wood'));
+        for (const sx of [-.17, .17]) slab(px + sx - .02, px + sx + .02, 0, .42, pz + .66, pz + .70, '#8d9298', look('metal'));
+      }
+    }, {near: 70, far: 320});
+    for (let f = 0; f < 3; f++) for (let k = 0; k < 6; k++) api.instance?.('classroom', x0 + 5 + k * 10, f * 3.4, bz0 + 3.5, 0);
     for (let x = x0; x <= x1; x += 4) slab(x - .2, x + .2, 0, top, bz1 - .4, bz1, '#e9e2d0', solid('stone'));
     for (const x of [x0, x1]) wall('z', x, bz0, bz1, 0, top, .22, '#e9e2d0');
     api.block((x0 + x1) / 2, bz0 + 3.9, x1 - x0, 7.8, 0, 3);
@@ -370,13 +422,19 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
     for (const [dx, h] of [[-2, Math.PI / 2], [2, -Math.PI / 2]]) HP.place(api, 'bench', x + dx, z, h);
     HP.place(api, 'foldTable', x, z - 2.2, 0, {w: 1.2, d: .6, h: .8, color: '#c7b89c', legs: '#6f6a60'});
     cone(x, 1.0, z - 2.2, .16, .14, .4, '#b8b6ae', look('metal', {segments: 14}));
-    api.label?.({x, y: 3.25, z: z + 3.62, ry: 0, w: 2, h: .4, lines: ['茶園涼亭'], bg: '#8a2a20', fg: '#f3e6c4', serif: true});
+    api.label?.({x, y: 3.25, z: z + 3.62, ry: 0, w: 2, h: .4, lines: ['花園涼亭'], bg: '#8a2a20', fg: '#f3e6c4', serif: true});
     tree('broad', x + 6, z + 1, 3);
   }
   {
-    // Tea fields: clipped rows on flat ground below the hills, with paths between blocks of rows.
-    for (let bx = 62; bx < 136; bx += 12) for (let bz = -226; bz < -204; bz += 11)
-      for (let x = bx; x < bx + 10.5; x += 1.5) HP.place(api, 'teaRow', x, bz + 5, 0, {noFoot: true});
+    // The flower farm: long beds on flat ground below the hills, with paths between the blocks.
+    // Each block grows one kind, so the field reads as bands of color rather than a single green.
+    const BLOOMS = [['#d8657a', '#f0d98a'], ['#e8a33c', '#9c5e23'], ['#b7629f', '#f2e6c0'],
+      ['#e4e0d2', '#e8c24a'], ['#c8422f', '#2f2a24'], ['#8f7ac4', '#efe3b4']];
+    let block = 0;
+    for (let bx = 62; bx < 136; bx += 12) for (let bz = -226; bz < -204; bz += 11) {
+      const [bloom, heart] = BLOOMS[block++ % BLOOMS.length];
+      for (let x = bx; x < bx + 10.5; x += 1.5) HP.place(api, 'flowerBed', x, bz + 5, 0, {noFoot: true, bloom, heart});
+    }
     api.nogo?.(61.4, 144.6, -226.5, -204.5);
     for (let x = 60; x < 138; x += 20) { const z = -202.5; HP.place(api, 'crate', x, z, 0, {color: '#b48f5e'}); }
     // A timber lookout tower at the corner of the tea fields; its ladder climbs to the deck.
@@ -637,15 +695,25 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
     for (const xr of [194.6, 281.4]) poleLine(along(-224, -8, 36, z => [xr, z]), (x, z) => Math.abs(z + 146) < 8 || Math.abs(z + 39) < 4);
     poleLine(along(150, 326, 35.2, x => [x, -36.6]), (x) => nearX([198, 278], 5)(x));
 
-    // Bus stops with their name boards.
-    const stop = (x, z, h, name) => {
+    // Bus stops: the name board on the flag, the route number under it, and the route and its
+    // direction on the shelter's side panel, which is what that blank board is for.
+    const stop = (x, z, h, name, no, route, dest) => {
       HP.place(api, 'busStop', x, z, h, {color: '#2f6a8a'});
-      const c = Math.cos(h), sn = Math.sin(h), lx = 1.75, lz = .62;
-      api.label?.({x: x + lx * c + lz * sn, y: 2.45, z: z - lx * sn + lz * c, ry: h, w: .56, h: .3, lines: [name, 'BUS STOP'], bg: '#2f6a8a', fg: '#ffffff'});
+      const c = Math.cos(h), sn = Math.sin(h);
+      const put = (lx, lz, y, o) => api.label?.({x: x + lx * c + lz * sn, y, z: z - lx * sn + lz * c, ...o});
+      put(1.75, .62, 2.45, {ry: h, w: .56, h: .3, lines: [name, 'BUS STOP'], bg: '#2f6a8a', fg: '#ffffff'});
+      put(1.75, .625, 2.1, {ry: h, w: .5, h: .22, lines: [no], bg: '#efe7d6', fg: '#b4382c'});
+      // The side panel reads downward, the way these route boards are printed.
+      put(1.46, .22, 1.42, {ry: h + Math.PI / 2, w: .6, h: 1.0, lines: [route], bg: '#efe7d6', fg: '#2f4a63', vertical: true});
+      put(1.46, .22, .72, {ry: h + Math.PI / 2, w: .62, h: .26, lines: ['往 ' + dest], bg: '#2f4a63', fg: '#f2efe4'});
       for (let k = 0; k < 3; k++) { const bx = -2.3 - k * .72, bz = .3; HP.place(api, 'bicycle', x + bx * c + bz * sn, z - bx * sn + bz * c, h, {color: pick(['#2f5f8a', '#b33a2e', '#3f8a5a', '#d8d4c8', '#2b2d2c'])}); }
     };
-    stop(-285, -153.3, 0, '中正路西'); stop(230, -153.3, 0, '中正路東'); stop(-215, -138.7, Math.PI, '漁港路口');
-    stop(-280, -63.6, 0, '漁村'); stop(238, 11.6, Math.PI, '海岸'); stop(-170, -153.3, 0, '三合院');
+    stop(-285, -153.3, 0, '中正路西', '1021', '汐尾幹線', '海岸');
+    stop(230, -153.3, 0, '中正路東', '1021', '汐尾幹線', '漁村');
+    stop(-170, -153.3, 0, '三合院', '1021', '汐尾幹線', '海岸');
+    stop(-215, -138.7, Math.PI, '漁港路口', '1035', '漁港線', '汐尾');
+    stop(-280, -63.6, 0, '漁村', '1035', '漁港線', '汐尾');
+    stop(238, 11.6, Math.PI, '海岸', '1038', '海岸線', '汐尾');
 
     // Fire hydrants on the town sidewalks, the quay and the seafood street.
     for (const x of [-120, -70, -25, 30, 66, 115]) HP.place(api, 'hydrant', x, -151.65, 0);
@@ -668,7 +736,7 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
     model('farmShed', farmShed); api.instance?.('farmShed', 241, 0, -7, 0); api.block(241, -7, 3.8, 3.2, 0, 2.6);
     HP.place(api, 'handcart', 236.5, -8, .4, {color: '#3f8a5a'});
     for (let k = 0; k < 5; k++) HP.place(api, 'crate', 238.2 + (k % 3) * .66, -9.6, 0, {y: Math.floor(k / 3) * .3, color: '#c9b98a'});
-    for (let k = 0; k < 8; k++) HP.place(api, 'bicycle', -66 + k * .72, -200.2, 0, {color: pick(['#2f5f8a', '#b33a2e', '#3f8a5a', '#d8d4c8', '#2b2d2c'])});
+    for (let k = 0; k < 8; k++) HP.place(api, 'bicycle', -80 + k * .72, -216.95, 0, {color: pick(['#2f5f8a', '#b33a2e', '#3f8a5a', '#d8d4c8', '#2b2d2c'])});
   }
 
   // ---------- Back lanes, side-street parking, the quay's working clutter ----------
@@ -741,8 +809,8 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
     for (let x = -120; x < 136; x += 24) if (clear(x - 4)) { K.streetLamp(x, R2[0] - 1.6, 1); K.streetLamp(x + 12, R0[1] + .4, -1); }
     for (let x = -312; x < -152; x += 26) if (Math.abs(x + 244) > 6 && Math.abs(x + 280) > 6) K.streetLamp(x, -63.6 + 7.9, -1);
     for (let x = 160; x < 326; x += 26) if (Math.abs(x - 198) > 6 && Math.abs(x - 278) > 6) K.streetLamp(x, 11.2, -1);
-    // Bicycles in rows inside the school gate.
-    for (let r = 0; r < 3; r++) for (let k = 0; k < 12; k++) if (rnd() < .85) HP.place(api, 'bicycle', -48 + k * .72, -200.2 - r * 2.1, 0, {color: pick(['#2f5f8a', '#b33a2e', '#3f8a5a', '#d8d4c8', '#2b2d2c'])});
+    // Bicycles along the yard wall, between the classroom block and the running track.
+    for (let r = 0; r < 3; r++) for (let k = 0; k < 12; k++) if (rnd() < .85) HP.place(api, 'bicycle', -74.2 + (r * 12 + k) * .72, -216.95, 0, {color: pick(['#2f5f8a', '#b33a2e', '#3f8a5a', '#d8d4c8', '#2b2d2c'])});
   }
 
   // ---------- The rim: what stops the investigator at the edge of the map ----------

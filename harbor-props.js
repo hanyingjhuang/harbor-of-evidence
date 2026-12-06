@@ -372,7 +372,7 @@
     for (const W of [Fw, Rw]) {
       K.put(torus(R, .048, s_(40), lite ? 6 : 12, {sx: .8, sy: 1.05}), TIRE, 'fabric', {at: W, m: wheelM});
       K.put(lathe([[0, -.05], [.03, -.05], [.03, -.04], [.15, -.035], [.155, -.04], [.162, -.04], [.162, .04], [.155, .04], [.15, .035], [.03, .04], [.03, .05], [0, .05]], s_(28)), '#9ea2a4', 'metal', {at: W, m: rz(Math.PI / 2)});
-      if (!lite) for (let k = 0; k < 5; k++) K.put(rbox(.028, .11, .03, .01), '#2d2e30', 'metal', {at: add(W, [.051, .09 * Math.cos(k / 5 * TAU), .09 * Math.sin(k / 5 * TAU)]), m: rx(-k / 5 * TAU)});
+      if (!lite) for (let k = 0; k < 5; k++) K.put(rbox(.028, .11, .03, .01), '#2d2e30', 'metal', {at: add(W, [.051, .09 * Math.cos(k / 5 * TAU), .09 * Math.sin(k / 5 * TAU)]), m: rx(k / 5 * TAU)});
     }
     if (!lite) K.put(torus(.11, .008, 32, 4, {sx: 2.5, sy: .4}), '#b9bcbd', 'metal', {at: add(Fw, [-.06, 0, 0]), m: wheelM});
     // Front: fork legs, fender, the leg shield and apron with the headlamp and signals.
@@ -532,11 +532,16 @@
     }
     K.put(loft(crings, p => {
       const [x, y, z] = p, yt = roofY(z), ax = Math.abs(x);
-      if (y < .985 || y > yt - .06) return TINT;
-      if (z > .5) return ax < .5 ? GLASS : TINT;
-      if (z < -1.08) return ax < .48 ? GLASS : TINT;
-      if (ax < .5) return TINT;
-      if (Math.abs(z + .3) < .06 || z < -.98 && z > -1.08) return TINT;
+      if (y < .985) return TINT;
+      // The windshield and the rear window are the raked ends of the cabin, so they lie across the
+      // TOP of their rings, not down the sides: both run up to the roof, bounded only in width by
+      // the A and C pillars. Cutting them at the roof rail, as the side glass is cut, left the car
+      // with no screen at either end.
+      if (z > .52) return ax < .56 ? GLASS : TINT;
+      if (z < -1.12) return ax < .54 ? GLASS : TINT;
+      // Between them: the roof panel, and the rail the side glass stops under.
+      if (ax < .5 || y > yt - .05) return TINT;
+      if (Math.abs(z + .3) < .06 || z < -.98 && z > -1.12) return TINT;
       return GLASS;
     }), null, 'metal');
     // Wheels: tire, five-spoke alloy rim and a center cap.
@@ -545,7 +550,7 @@
       K.put(torus(TR - .055, .055, s_(40), lite ? 5 : 10, {sx: 1, sy: 1.85}), TIRE, 'fabric', {at: W, m: wm});
       K.put(lathe([[0, -.06], [.04, -.06], [.05, -.05], [.19, -.05], [.19, .07], [0, .07]], s_(28)), '#1e1f20', 'fabric', {at: W, m: rz(Math.PI / 2)});
       K.put(torus(.2, .012, s_(32), 5, {sy: 2}), '#c3c6c8', 'metal', {at: add(W, [s * .055, 0, 0]), m: ry(Math.PI / 2)});
-      if (!lite) for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; K.put(rbox(.03, .16, .045, .012), '#b4b8bb', 'metal', {at: add(W, [s * .075, .1 * Math.cos(a), .1 * Math.sin(a)]), m: rx(-a)}); }
+      if (!lite) for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; K.put(rbox(.03, .16, .045, .012), '#b4b8bb', 'metal', {at: add(W, [s * .075, .1 * Math.cos(a), .1 * Math.sin(a)]), m: rx(a)}); }
       K.put(lathe([[0, 0], [.045, 0], [.04, .015], [0, .02]], s_(16)), '#c7cacc', 'metal', {at: add(W, [s * .08, 0, 0]), m: rz(-s * Math.PI / 2)});
     }
     // Lamps, grille, plates, mirrors, handles and seams.
@@ -810,6 +815,24 @@
   }};
 
   // A clipped row of tea bushes, ten meters long: a rounded hedge with an uneven top.
+  // A long flower bed: a low mound of foliage with two staggered rows of blooms along it. The bloom
+  // color is given per bed, so a block of beds reads as several kinds of flower rather than one.
+  models.flowerBed = {color: '#4a6b39', build(K, lite, o) {
+    const n = lite ? 10 : 30, m = lite ? 8 : 14, rings = [];
+    for (let i = 0; i <= n; i++) {
+      const z = -5 + 10 * i / n, bump = .05 * Math.sin(z * 2.7) + .03 * Math.sin(z * 6.1 + 1), end = Math.min(1, (5 - Math.abs(z)) / .6);
+      rings.push(superRing(0, .2, (.46 + bump) * Math.max(.2, end), (.2 + bump) * Math.max(.3, end), z, m, 2.2));
+    }
+    K.put(loft(rings, p => p[1] > .26 ? '#587d3e' : '#46603a'), null, 'leaf');
+    const bloom = o.bloom || '#d8657a', heart = o.heart || '#f0d98a';
+    if (!lite) for (let i = 0; i < 44; i++) {
+      const z = -4.7 + 9.4 * i / 43, sx = (i % 2 ? .19 : -.19) + .04 * Math.sin(i * 2.3), y = .34 + .035 * Math.sin(i * 1.7);
+      K.put(blob(.072, .044, .072, 9, 5), bloom, 'leaf', {at: [sx, y, z]});
+      K.put(blob(.024, .016, .024, 6, 4), heart, 'leaf', {at: [sx, y + .032, z]});
+      K.put(rbox(.012, .14, .012, .005, 1), '#4e6b36', 'leaf', {at: [sx, y - .1, z]});
+    }
+  }};
+
   models.teaRow = {color: '#4f6e3a', build(K, lite) {
     const n = lite ? 12 : 40, m = lite ? 10 : 18, rings = [];
     for (let i = 0; i <= n; i++) {
@@ -949,7 +972,7 @@
     for (const s of [-1, 1]) {
       K.put(torus(.29, .075, s_(28), lite ? 5 : 8, {sy: 1.3}), TIRE, 'fabric', {at: [s * .44, .37, .25 + Z], m: ry(Math.PI / 2)});
       K.put(lathe([[0, -.07], [.22, -.07], [.24, 0], [.22, .07], [0, .07]], s_(18)), TINT, 'metal', {at: [s * .44, .37, .25 + Z], m: rz(Math.PI / 2)});
-      if (!lite) for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; K.put(rbox(.16, .05, .06, .01, 1), TIRE, 'fabric', {at: [s * .44, .37 + Math.sin(a) * .36, .25 + Z + Math.cos(a) * .36], m: rx(-a + (k % 2 ? .4 : -.4))}); }
+      if (!lite) for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; K.put(rbox(.16, .05, .06, .01, 1), TIRE, 'fabric', {at: [s * .44, .37 + Math.sin(a) * .36, .25 + Z + Math.cos(a) * .36], m: rx(Math.PI / 2 - a + (k % 2 ? .4 : -.4))}); }
     }
     K.put(tube([[-.44, .37, .25 + Z], [.44, .37, .25 + Z]], .03, s_(8)), '#6e6a64', 'metal');
     for (const s of [-1, 1]) {

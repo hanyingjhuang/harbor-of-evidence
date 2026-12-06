@@ -801,7 +801,7 @@ window.buildVillage = function buildVillage(api) {
     api.seat(x, z, h, g + .47);
   }
   // Inn breakfast table seat, clinic waiting seats and other places to sit inside.
-  for (const id of ['inn.table', 'clinic.wait1', 'clinic.wait2', 'clinic.desk', 'hall.office', 'hall.read1', 'hall.read2', 'yijun.desk', 'cai.chair', 'temple.keeper', 'sundry.stool', 'noodle.t1', 'noodle.t2', 'noodle.t3', 'noodle.t4', 'noodle.t5']) {
+  for (const id of ['inn.table', 'clinic.wait1', 'clinic.wait2', 'clinic.desk', 'clinic.patient', 'hall.office', 'hall.read1', 'hall.read2', 'yijun.desk', 'cai.chair', 'temple.keeper', 'sundry.stool', 'noodle.t1', 'noodle.t2', 'noodle.t3', 'noodle.t4', 'noodle.t5']) {
     const s = L.spots[id]; api.seat(s.x, s.z, s.heading, .46);
   }
 
@@ -990,7 +990,7 @@ window.buildVillage = function buildVillage(api) {
     }
     for (let k = 0; k + 1 < pins.length; k += 1 + (k % 2)) rod([pins[k][0], pins[k][1], z0 + .145], [pins[k + 1][0], pins[k + 1][1], z0 + .145], .003, .003, '#b3261e', 'fabric', 3);
     api.room(id, x0 + .2, x1 - .2, z0 + .2, z1 - .2);
-    for (const k of ['prof.desk', 'prof.tea', 'prof.porch']) { const sp = L.spots[k]; api.seat(sp.x, sp.z, sp.heading, k === 'prof.porch' ? .32 : .46); }
+    for (const k of ['prof.desk', 'prof.tea', 'prof.porch']) { const sp = L.spots[k]; api.seat(sp.x, sp.z, sp.heading, k === 'prof.porch' ? .43 : .46); }
     // Garden: a stone wall with a gate, stepping stones, a lantern, potted plants, a persimmon tree,
     // washing on a line, and bamboo behind.
     const gw = '#8f8b7f';

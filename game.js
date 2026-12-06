@@ -58,7 +58,7 @@ const placed = V.items.filter(i => !i.noplace && i.at);
 // Passers-by: villagers with no case of their own who walk a loop by day and nod when spoken to.
 const extras = [
   {name:'散步的阿伯', form:'man', years:76, cut:'crop', pace:.72, hours:[6, 18.6], period:44,
-   route:[[.2, -4], [12, 1.2], [24.2, 31.1], [34, 29], [14, 1.2]], lines:['「散步啦，醫生叫我每天走。」', '「少年欸，你不是這裡人喔？」', '「海風吹一吹，比吃藥有效。」']},
+   route:[[.2, -4], [12, 1.2], [24.2, 31.1], [34, 29], [14, 1.2]], lines:['「散步啦，醫生叫我每天走。」', '「小姐，你不是這裡人喔？」', '「海風吹一吹，比吃藥有效。」']},
   {name:'提菜籃的阿桑', form:'woman', years:61, cut:'crop', pace:.85, hours:[6.5, 12], period:38,
    route:[[-25, 18.5], [-38, 9.4], [-10, 9.4], [2, 9.4], [-21, 21]], lines:['「今天的白帶魚很漂亮，你要不要？」', '「我趕著回去煮飯，歹勢。」']},
   {name:'送貨的少年', form:'man', years:24, cut:'swept', pace:1.35, hours:[8, 17.5], period:26,
@@ -80,7 +80,7 @@ const extras = [
   {name:'廟口的志工', form:'woman', years:64, cut:'bob', pace:.8, hours:[7, 11.5], period:40,
    route:[[-1, -12], [5, -12], [8, -9], [-4, -9]], action:'inspect', lines:['「香爐的灰要常常清，不然會燒起來。」', '「你要拜拜嗎？香在那邊，自由樂捐。」']},
   {name:'騎樓下的阿嬤', form:'woman', years:83, cut:'crop', pace:.5, hours:[8, 17], period:600,
-   route:[[48, 11.3]], action:'idle', lines:['阿嬤笑一笑，用台語說了什麼，你只聽懂「吃飽沒」。']},
+   route:[[48, 11.3]], action:'look', lines:['阿嬤笑一笑，用台語說了什麼，你只聽懂「吃飽沒」。']},
   {name:'放學的小學生', form:'man', years:10, cut:'crop', scale:.66, pace:1.25, hours:[15.8, 17.6], period:14,
    route:[[-21.5, -30], [-18, -24], [-14, -12], [-12, 1.2], [-2, 1.2], [6, -6]], lines:['「我要去買飲料！」', '「阿嬤說不可以跟陌生人講話。」']},
   {name:'放學的小女孩', form:'woman', years:9, cut:'tied', scale:.64, pace:1.2, hours:[15.8, 17.6], period:14, lag:2,
@@ -105,11 +105,11 @@ const extras = [
   {name:'下車的高中生', form:'man', years:17, cut:'swept', pace:1.2, hours:[16.4, 18], period:40, alias:true,
    route:[[-20, 9.4], [-70, 9.4], [-94, 9.4], [-112, 5], [-127, 0]], lines:['「補習班在鎮上，要坐火車去。」']},
   {name:'候車的阿婆', form:'woman', years:74, cut:'bob', pace:.6, hours:[6.5, 18], period:600,
-   route:[[-131.6, 3.4]], action:'idle', lines:['「下一班要等四十分鐘，坐著等就好。」', '「我去鎮上看孫子。」']},
+   route:[[-131.6, 3.4]], action:'look', lines:['「下一班要等四十分鐘，坐著等就好。」', '「我去鎮上看孫子。」']},
   {name:'計程車司機', form:'man', years:58, cut:'crop', pace:.7, hours:[6.5, 21], period:70,
-   route:[[-115.6, -.8], [-115.6, 4.8], [-119.4, 5]], action:'idle', lines:['「要坐車嗎？去鎮上跳表的。」', '「火車來了才有客人。」']},
+   route:[[-115.6, -.8], [-115.6, 4.8], [-119.4, 5]], action:'look', lines:['「要坐車嗎？去鎮上跳表的。」', '「火車來了才有客人。」']},
   {name:'檳榔攤的阿美', form:'woman', years:41, cut:'tied', pace:.8, hours:[7, 22], period:600,
-   route:[[-109.9, 12.6]], action:'idle', lines:['「要不要來一包？」', '「不吃也沒關係，坐一下啦。」']},
+   route:[[-109.9, 12.6]], action:'inspect', lines:['「要不要來一包？」', '「不吃也沒關係，坐一下啦。」']},
   {name:'海產店老闆', form:'man', years:52, cut:'crop', pace:.8, hours:[10.5, 21], period:60,
    route:[[-124, 16.6], [-126.6, 16.3]], action:'inspect', lines:['「今天的花枝很新鮮，晚上來吃。」', '「魚是早上港口拍來的。」']},
   {name:'打太極的阿公', form:'man', years:79, cut:'crop', pace:.5, hours:[6, 8.4], period:600,
@@ -147,29 +147,29 @@ const extras = [
   {name:'盪鞦韆的小女孩', form:'woman', years:7, cut:'tied', scale:.6, pace:1.1, hours:[15.5, 17.8], period:12,
    route:[[3.6, -160.6], [4, -163.6], [2.4, -166]], lines:['「你看，我可以盪很高！」', '「阿嬤說再玩一下就要回家了。」']},
   {name:'帶孫的阿嬤', form:'woman', years:68, cut:'crop', pace:.55, hours:[15.5, 17.8], period:40,
-   route:[[1.6, -165], [-2.5, -169.6]], action:'idle', lines:['「慢一點，跌倒我不管你喔。」', '「這孩子一放學就吵著要來公園。」']},
+   route:[[1.6, -165], [-2.5, -169.6]], action:'look', lines:['「慢一點，跌倒我不管你喔。」', '「這孩子一放學就吵著要來公園。」']},
   {name:'等客運的上班族', form:'man', years:39, cut:'parted', pace:.9, hours:[7, 9], period:600,
-   route:[[-69, -155.6]], action:'idle', lines:['「客運都會等一下，不用跑。」', '「在車上還可以睡一下。」']},
+   route:[[-69, -155.6]], action:'phone', lines:['「客運都會等一下，不用跑。」', '「在車上還可以睡一下。」']},
   {name:'客運司機', form:'man', years:55, cut:'crop', pace:.7, hours:[6.5, 19], period:45,
    route:[[-79, -151.2], [-61.5, -151.2]], action:'inspect', lines:['「發車前我都會繞一圈看輪胎。」', '「這條線我開很久了，哪裡有坑都知道。」']},
   {name:'圖書館的志工', form:'woman', years:60, cut:'bob', pace:.6, hours:[9, 17], period:60,
-   route:[[24, -151.2], [20, -151.2]], action:'inspect', lines:['「借書要用借書證，沒有的話可以現場辦。」', '「小聲一點喔，裡面有人在讀書。」']},
+   route:[[24, -151.2], [20, -151.2]], action:'browse', lines:['「借書要用借書證，沒有的話可以現場辦。」', '「小聲一點喔，裡面有人在讀書。」']},
   {name:'鄉公所的職員', form:'man', years:32, cut:'parted', pace:.95, hours:[8, 17.5], period:50,
    route:[[42, -151.2], [61, -151.2], [40, -140.8]], lines:['「辦證件請先抽號碼牌。」', '「中午休息，下午再來喔。」']},
   {name:'消防隊員', form:'man', years:29, cut:'crop', pace:.9, hours:[8, 20], period:45,
    route:[[97, -151.2], [107, -151.2]], action:'inspect', lines:['「車子每天都要檢查，出勤才不會出問題。」', '「消防栓前面不要停車喔。」']},
   {name:'派出所的警員', form:'man', years:36, cut:'crop', pace:.8, hours:[7, 22], period:55,
-   route:[[78, -151.4], [84.6, -151.2]], action:'idle', lines:['「迷路了嗎？你要去哪裡？」', '「騎車記得戴安全帽。」']},
+   route:[[78, -151.4], [84.6, -151.2]], action:'look', lines:['「迷路了嗎？你要去哪裡？」', '「騎車記得戴安全帽。」']},
   {name:'放學的國中女生', form:'woman', years:14, cut:'tied', scale:.9, pace:1.1, hours:[16.2, 18], period:12,
    route:[[-54, -197], [-54, -188.8], [-30, -188.8], [-18.5, -170], [-18.5, -152], [0, -140.8]], lines:['「明天要考試，我要回去讀書了。」', '「我們學校的操場是全鎮最大的。」']},
   {name:'體育老師', form:'man', years:41, cut:'crop', pace:1.15, hours:[8, 16], period:16,
    route:[[-54, -200.6], [-30, -207.5], [-54, -214.4], [-78, -207.5]], lines:['「跑不動可以用走的，就是不要停下來。」', '「同學，拉筋拉好再跑。」']},
-  {name:'採茶的阿姨', form:'woman', years:57, cut:'bob', pace:.6, hours:[6, 11], period:70,
-   route:[[58, -208], [58, -222]], action:'inspect', lines:['「只採嫩芽跟嫩葉，老葉子不要。」', '「早上露水還沒乾的時候最好採。」']},
+  {name:'剪花的阿姨', form:'woman', years:57, cut:'bob', pace:.6, hours:[6, 11], period:70,
+   route:[[58, -208], [58, -222]], action:'inspect', lines:['「花要趁早剪，太陽出來就軟掉了。」', '「剪的時候要斜斜地剪，花才活得久。」']},
   {name:'涼亭泡茶的阿伯', form:'man', years:74, cut:'crop', pace:.6, hours:[9, 17], period:600,
-   route:[[47.3, -212.4]], action:'idle', lines:['「喝茶喝茶，自己種的。」', '「坐這裡看茶園，心就靜下來了。」']},
+   route:[[47.3, -212.4]], action:'drink', lines:['「喝茶喝茶，自己泡的。」', '「坐這裡看花園，心就靜下來了。」']},
   {name:'爬瞭望台的遊客', form:'woman', years:26, cut:'tied', pace:.85, hours:[9.5, 16.5], period:40,
-   route:[[128.6, -197.4], [110, -196.8], [130, -196.8]], lines:['「上面看得到海喔，你要不要上去？」', '「茶園整片綠綠的，好好拍。」']},
+   route:[[128.6, -197.4], [110, -196.8], [130, -196.8]], lines:['「上面看得到海喔，你要不要上去？」', '「花田一塊一塊不同顏色，好好拍。」']},
   // West of the railway: the fishing port and the seafood street.
   {name:'喊價的魚販', form:'man', years:47, cut:'crop', pace:.8, hours:[5.5, 10], period:30,
    route:[[-243.6, 24.6], [-246.4, 23.6]], action:'chat', lines:['「來來來，看貨看貨！」', '「喊價要快，慢了就是別人的。」']},
@@ -188,7 +188,7 @@ const extras = [
   {name:'看燈塔的學生', form:'woman', years:21, cut:'tied', pace:.85, hours:[9, 17], period:45,
    route:[[-208, 58], [-157, 40], [-180, 28.6]], lines:['「紅色那座燈塔好可愛。」', '「從這裡看得到整個港。」']},
   {name:'海巡隊員', form:'man', years:30, cut:'crop', pace:.8, hours:[8, 20], period:45,
-   route:[[-176, 27.6], [-165, 28.6], [-188, 28.6]], action:'idle', lines:['「堤防上走路小心，浪打上來很滑。」', '「颱風天千萬不要來港邊看浪。」']},
+   route:[[-176, 27.6], [-165, 28.6], [-188, 28.6]], action:'look', lines:['「堤防上走路小心，浪打上來很滑。」', '「颱風天千萬不要來港邊看浪。」']},
   {name:'海產店老闆娘', form:'woman', years:50, cut:'bob', pace:.7, hours:[10.5, 21], period:40,
    route:[[-268, -9.2], [-252, -9.2]], action:'inspect', lines:['「今天的魚很新鮮，要不要進來坐？」', '「炒一盤青菜配白飯，最簡單也最好吃。」']},
   {name:'來吃海產的觀光客', form:'man', years:35, cut:'swept', pace:.85, hours:[11, 20], period:30,
@@ -196,9 +196,9 @@ const extras = [
   {name:'一起來吃海產的女生', form:'woman', years:33, cut:'bob', pace:.85, hours:[11, 20], period:30, lag:2,
    route:[[-289, -4.4], [-239, -4.4], [-214, -4.6], [-179, -4.4]], lines:['「下次要帶我媽來。」']},
   {name:'乾貨行老闆', form:'man', years:64, cut:'crop', pace:.6, hours:[8, 19], period:600,
-   route:[[-190, -9]], action:'idle', lines:['「魚乾要曬得夠乾，才放得久。」', '「要送人的話，我幫你包漂亮一點。」']},
+   route:[[-190, -9]], action:'inspect', lines:['「魚乾要曬得夠乾，才放得久。」', '「要送人的話，我幫你包漂亮一點。」']},
   {name:'騎樓下挑菜的阿嬤', form:'woman', years:80, cut:'crop', pace:.5, hours:[8, 17], period:600,
-   route:[[-300, -11.4]], action:'idle', lines:['「坐這邊吹風，比在家裡涼。」', '阿嬤把一把菜遞給你看，笑著點點頭。']},
+   route:[[-300, -11.4]], action:'inspect', lines:['「坐這邊吹風，比在家裡涼。」', '阿嬤把一把菜遞給你看，笑著點點頭。']},
   // North-west: the farm hamlets.
   {name:'巡水的農夫', form:'man', years:63, cut:'crop', pace:.8, hours:[5.5, 10.5], period:60,
    route:[[-244, -130], [-244, -90], [-244, -170]], action:'look', lines:['「早晚都要來看一下田水。」', '「秧苗長得很整齊，今年應該不錯。」']},
@@ -367,7 +367,16 @@ function report(events) {
   for (const e of events) {
     if (e.type === 'slot') toast('用了 ' + e.n + ' 格時間（今天 ' + Math.min(s.slot, V.SLOTS) + '／' + V.SLOTS + '）');
     else if (e.type === 'card') { toast('收下：' + V.cardText(s, V.icase(e.id), e.card)[0]); window.questAudio?.play('paper'); }
-    else if (e.type === 'accept') { banner('接下委託', e.client + '的委託'); window.questAudio?.play('success'); }
+    else if (e.type === 'accept') {
+      // Taking a case on has to be unmistakable: the banner names who asked, the question they asked
+      // goes up beside it, and the tracker switches to the first step straight away.
+      banner('接下委託', e.client + '　委託你查');
+      window.questAudio?.play('success');
+      if (e.ask) setTimeout(() => toast('「' + String(e.ask).replace(/\s+/g, ' ').slice(0, 58) + '」'), 900);
+      setTimeout(() => { const st = leads()[0]?.steps?.[0]; if (st) toast('接下來：' + st.text); }, 2300);
+      document.getElementById('threads')?.classList.add('fresh');
+      setTimeout(() => document.getElementById('threads')?.classList.remove('fresh'), 6000);
+    }
   }
   syncItems();
   persist();
@@ -692,6 +701,13 @@ function threads(list) {
 
 // ---- The map in the corner ----
 const mini = $('minimap'), mapView = 64;
+// The corner map works the same way as the big one: tap a place and the investigator walks there.
+if (mini) mini.onclick = e => {
+  const me = engine?.where?.(); if (!me) return;
+  const r = mini.getBoundingClientRect(), k = r.width / mapView;
+  const x = me.x + (e.clientX - r.left - r.width / 2) / k, z = me.z + (e.clientY - r.top - r.height / 2) / k;
+  if (engine?.walk?.(x, z)) toast('往那裡走'); else toast('那裡過不去');
+};
 let mapArt = null, mapTried = false, marks = [];
 function drawMap() {
   const me = engine?.where?.(); if (!me || !mini) return;
@@ -759,12 +775,22 @@ function openMap() {
     if (b.dataset.z === 'me') { const w = engine?.where?.(); if (w) { atlas.x = w.x; atlas.z = w.z; } drawAtlas(); } else zoom(+b.dataset.z);
   });
   let drag = null;
-  cv.onpointerdown = e => { drag = {x:e.clientX, y:e.clientY}; cv.setPointerCapture(e.pointerId); };
+  cv.onpointerdown = e => { drag = {x:e.clientX, y:e.clientY, x0:e.clientX, y0:e.clientY}; cv.setPointerCapture(e.pointerId); };
   cv.onpointermove = e => {
     if (!drag) return; const dpr = window.devicePixelRatio || 1;
     atlas.x -= (e.clientX - drag.x) * dpr / atlas.k; atlas.z -= (e.clientY - drag.y) * dpr / atlas.k; drag = {x:e.clientX, y:e.clientY}; drawAtlas();
   };
-  cv.onpointerup = cv.onpointercancel = () => { drag = null; };
+  // A tap that did not drag is a destination: close the map and set off walking.
+  cv.onpointerup = e => {
+    const moved = drag && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 6;
+    drag = null;
+    if (moved) return;
+    const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    const x = atlas.x + ((e.clientX - r.left) * dpr - cv.width / 2) / atlas.k;
+    const z = atlas.z + ((e.clientY - r.top) * dpr - cv.height / 2) / atlas.k;
+    if (engine?.walk?.(x, z)) { leave(); toast('往那裡走'); } else toast('那裡過不去');
+  };
+  cv.onpointercancel = () => { drag = null; };
   cv.onwheel = e => { e.preventDefault(); const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1; zoom(e.deltaY < 0 ? 1.18 : 1 / 1.18, (e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr); };
   drawAtlas();
 }
@@ -893,12 +919,16 @@ $('journal').onclick = () => journal();
 // The view button cycles the four camera modes; V does the same from the keyboard.
 const viewNames = {auto:'自動視角', first:'第一人稱', high:'俯視', god:'上帝視角'};
 $('view').onclick = () => engine?.camera?.('mode');
+// A bad landing: the investigator picks herself up and walks it off. It costs no time.
+window.harborFall = drop => toast(drop > 3.2 ? '摔得不輕，腳有點軟。走慢一點。' : '落地沒站穩，踉蹌了一下。');
 window.harborViewMode = m => { $('view').textContent = viewNames[m] || viewNames.auto; toast('視角：' + (viewNames[m] || viewNames.auto)); };
 $('menu').onclick = menu;
 $('jump').onclick = () => engine?.jump?.();
 $('dismiss').onclick = () => $('arrival').hidden = true;
 window.questAudio?.scene('village');
 engine = window.startWorld($('world'), stations, visit, false, 'village');
+// The investigator is sixteen, and drawn at the height the junior-high characters are.
+engine?.stature?.(.94);
 engine?.settle?.();
 if (s.pos) engine?.place?.(s.pos.x, s.pos.z, s.pos.h);
 else {

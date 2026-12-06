@@ -408,9 +408,9 @@ function shapeWriter(getBatch,onSolid=()=>{},onShape=null){
   }
   return {box,cone,ellipsoid,mesh};
 }
-function actorGeometry(index,player,name,caseId,detail='far'){
+function actorGeometry(index,player,name,caseId,detail='far',carry=''){
  const data=[],w=shapeWriter(()=>data);
- if(window.buildHarborFigure){window.buildHarborFigure(w,index,player,name,caseId,detail);return data}
+ if(window.buildHarborFigure){window.buildHarborFigure(w,index,player,name,caseId,detail,carry);return data}
  const outer=player?'#466878':['#8c9c80','#d8e4df','#849ba8','#a39475','#799397','#73818d'][index%6];
  const inner=player?'#dbccac':'#dbe1d4',pants=player?'#44515d':['#536662','#46576a','#525f68','#555963','#445755','#3e4b54'][index%6];
  const skin=['#c99875','#cda381','#b8876b','#d4aa8c'][index%4],hair=index===2?'#5c5750':'#38302c';
@@ -474,12 +474,14 @@ function skeleton(actor,t){
  const rig=actor.rig,root=trs(actor.x,(jump?jump.y:ground(actor.x,actor.z))-hipDrop,actor.z,0,actor.heading||0,0,actor.scale||1),bones=[];
  const child=(i,p,m)=>bones[i]=mul(p,m);
  const w=(actor.working||0)*(1-gait),action=actor.action||'idle',micro=Math.sin(t*1.5+actor.index),cycle=(t+actor.index*2.5)%5.5;
- const scanning=action==='look'||action==='scan',reading=action==='read',inspect=action==='inspect',scope=action==='microscope';
+ const scanning=action==='look'||action==='scan',reading=/^(read|browse|study)$/.test(action),inspect=action==='inspect',scope=action==='microscope';
  const type=action==='type',write=action==='write'||action==='annotate',talk=actor.talking||0;
+ // Eating runs on its own slow beat: the bowl stays up, the chopsticks go to the mouth and back.
+ const eating=action==='eat'||action==='drink',bite=Math.sin(t*1.9+actor.index*1.7),phone=action==='phone';
  const nod=talk*.024*Math.sin(t*3.1),glance=scanning?.16*Math.sin(t*.7+actor.index):.023*Math.sin(t*.7+actor.index);
  child(0,root,trs(0,.862+rise,0,0,step*.045,step*.022));
  child(1,bones[0],trs(0,.020+breath,0,lean+w*(scope?.19:type?.11:.025)+load*.20+tuck*.08+seat*.105+climb*.085,-step*.072,-step*.016));
- const tilt=scope?.28:inspect?.12:write?.23:type?.15:reading?.22:.035;
+ const tilt=scope?.28:inspect?.12:write?.23:type?.15:reading?.22:eating?.19:phone?.06:.035;
  child(2,bones[1],trs(0,rig?rig.neck[1]:.470,rig?rig.neck[2]:0,w*(tilt+micro*.016)+breath*2+nod-climb*.21,glance,-.012*step+w*(inspect?-.055:0)));
  for(let side=0;side<2;side++){
    const sign=side?1:-1,arm=3+side*3,leg=9+side*3,footPhase=Math.sin(phase+side*Math.PI);
@@ -496,10 +498,19 @@ function skeleton(actor,t){
      if(['helix','clock','eco','spectrum','lungs'].includes(actor.kit)){const trace=Math.sin(beat*.84);inward+=side?.09*trace:0;elbow+=side?.13*trace:0}
    }
    if(scope){upper=side?.64:.84;elbow=side?.87:.56;inward=-sign*.12;twist=side?.2*Math.sin(t*2.4):.02;wrist=side?.085*micro:0}
+   // The bowl hand holds steady near the chest; the chopstick hand lifts to the mouth and back.
+   if(eating){upper=side?.52:.46+.30*Math.max(0,bite);elbow=side?1.12:1.04+.42*Math.max(0,bite);
+     inward=side?-.20:.22;wrist=side?.03:.10*Math.max(0,bite)}
+   // A phone to the ear: one arm folded up, the other resting.
+   if(phone){if(side){upper=.10;elbow=.22;inward=-.05}else{upper=1.08;elbow=1.68;inward=.30;wrist=.10}}
    const explain=side?talk*Math.max(0,Math.sin(t*1.5+1))*.3:0;
    const armSwing=jump?.state==='load'?load*.49:-load*.31;
    const airborneArm=air*(.30+.62*Math.sin(Math.PI*(jump?.progress||0)));
-   const reach=(1+sign*Math.sin(rung))*.5,handReach=climb*(1.60+reach*.95);
+   // Climbing is a sequence of holds, not a swing: a hand and the opposite foot move to the next
+   // rung while the other two keep their grip. Flattening the wave at its ends holds the gripping
+   // limb still and makes the moving one travel quickly, which is what a ladder looks like.
+   const wave=Math.sin(rung),hold=Math.sign(wave)*Math.pow(Math.abs(wave),.40);
+   const reach=(1+sign*hold)*.5,handReach=climb*(1.60+reach*.95);
    const climbKnee=climb*(.26+(1-reach)*.73);
    child(arm,bones[1],trs(sign*(rig?rig.shoulder[0]:.186),rig?rig.shoulder[1]:.416,rig?rig.shoulder[2]:0,-step*sign*(.44+.33*run)-w*upper-explain+armSwing-airborneArm-seat*.42-handReach,0,sign*(.085+air*.10)+w*inward));
    child(arm+1,bones[arm],trs(0,-(rig?rig.upper:.270),0,-.13-(1-footPhase)*gait*.09-w*elbow-explain-air*.28-load*.12-run*(.73+.10*sign*step)-seat*.67-climb*(.97-.4*reach),w*twist,w*inward*.54));
@@ -592,7 +603,12 @@ function riderPose(rig){
   }
   const out=new Float32Array(240);bones.forEach((m,i)=>out.set(m,i*16));return out;
 }
-function propAmount(a){return ['read','inspect','write','annotate'].includes(a.action)?a.working||0:0}
+// Work that puts something in the hands, and which object that is. The renderer draws the object
+// only once the figure has settled into the pose, so an idle villager carries nothing.
+const CARRY={read:'book',browse:'book',study:'book',write:'clipboard',annotate:'clipboard',inspect:'tool',
+ eat:'bowl',drink:'bowl',shop:'basket',gather:'basket',phone:'phone'};
+function carryOf(a){return CARRY[a.action]||''}
+function propAmount(a){return CARRY[a.action]?a.working||0:0}
 // Pick the rendered surface in the local coordinates of its bone. The triangle
 // bounds group fingers, clothing and handheld props without a screen-space hitbox.
 function pickGeometry(vertices){
@@ -921,12 +937,14 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  }
  // Only what the figure holds (clipboards, books, tools): drawn on top of an imported body while working.
  function propMesh(key,a){
-   if(!propMeshes.has(key)){
-     const d=a===player?actorGeometry(0,true,'調查員',caseId):actorGeometry(a.index,false,a.name,caseId),keep=[],prop=m=>m>8.5&&m<9.5;
+   const carry=carryOf(a);if(!carry)return null;
+   const id=key+'/'+carry;
+   if(!propMeshes.has(id)){
+     const d=a===player?actorGeometry(0,true,'調查員',caseId,'far',carry):actorGeometry(a.index,false,a.name,caseId,'far',carry),keep=[],prop=m=>m>8.5&&m<9.5;
      for(let t=0;t<d.length;t+=33)if(prop(d[t+9])&&prop(d[t+20])&&prop(d[t+31]))for(let k=0;k<33;k++)keep.push(d[t+k]);
-     propMeshes.set(key,keep.length?buf(keep):null);
+     propMeshes.set(id,keep.length?buf(keep):null);
    }
-   return propMeshes.get(key);
+   return propMeshes.get(id);
  }
  function drawFigure(prog,a,mesh,bones,shadowPass,key){
    const body=people.get(a),work=propAmount(a);
@@ -1111,8 +1129,10 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    if(!shadowPass&&labelMeshes.length&&prog.u.uLabel){
      const loc=prog.a.aUV;gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,atlasTex);gl.uniform1i(prog.u.uAtlas,1);gl.activeTexture(gl.TEXTURE0);
      gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-4);gl.uniform1i(prog.u.uWind,0);
+     // A sign is lettering on one face. Seen from behind it would read mirrored, so the back is cut away.
+     gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);
      for(const L of labelMeshes){if(L.roof&&L.roof===room)continue;gl.uniform1i(prog.u.uLabel,L.glow?2:1);useMesh(prog,L);gl.bindBuffer(gl.ARRAY_BUFFER,L.uv);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,8,0);gl.drawArrays(gl.TRIANGLES,0,L.count)}
-     gl.disableVertexAttribArray(loc);gl.uniform1i(prog.u.uLabel,0);gl.disable(gl.POLYGON_OFFSET_FILL);
+     gl.disableVertexAttribArray(loc);gl.uniform1i(prog.u.uLabel,0);gl.disable(gl.POLYGON_OFFSET_FILL);gl.disable(gl.CULL_FACE);
    }
    if(importMeshes.length){gl.uniform1i(prog.u.uWind,0);
      if(!shadowPass&&prog.u.uLabel){const loc=prog.a.aUV;gl.uniform1i(prog.u.uAtlas,1);gl.uniform1i(prog.u.uLabel,3);gl.activeTexture(gl.TEXTURE1);
@@ -1203,7 +1223,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    actor.clipW=smooth(actor.clipW??want,want,9,dt);
    if(actor.clipW<.01)return proc;
    const g=actor.clipG*(1-seat),action=actor.action||'idle',busy=actor.working||0;
-   const hands=/^(read|write|annotate|type|microscope)$/.test(action)?busy:0,handle=action==='inspect'?busy:0;
+   const hands=/^(read|browse|study|write|annotate|type|microscope|eat|drink|phone)$/.test(action)?busy:0,handle=action==='inspect'?busy:0;
    if(actor.clipV>.4)actor.crouchUntil=0;
    actor.crouchW=smooth(actor.crouchW||0,time<(actor.crouchUntil||0)?1:0,5,dt);
    actor.listenW=smooth(actor.listenW||0,actor===player&&speaker>=0?1:0,4,dt);
@@ -1406,6 +1426,16 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
      const score=reach+.08*Math.cos(yaw-orientation);if(score>best){best=score;bestSign=sign;chooseConversationSide.reach=reach}
    }return bestSign
  }
+ // The nearest person also standing idle, when each is the other's nearest: a pair that can talk.
+ // Someone in conversation with the player, hidden, seated or walking is never a partner.
+ function idleMate(a){
+  const ok=b=>b.type!=='item'&&!b.hidden&&b.arrived&&b.action==='idle'&&!b.seatedPose&&b.index!==speaker;
+  if(!ok(a))return null;
+  const near=o=>{let best=null,bd=2.9;
+    for(const b of actors)if(b!==o&&ok(b)){const d=Math.hypot(b.x-o.x,b.z-o.z);if(d<bd){bd=d;best=b}}
+    return best};
+  const m=near(a);return m&&near(m)===a?m:null;
+ }
  // Villagers follow a plan from the village clock: walk there, then sit, work, chat or step indoors.
  function advanceNPC(a,dt){
    if(a.type==='item')return;
@@ -1453,11 +1483,18 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    a.arrived=true;a.gait=smooth(a.gait,0,7,dt);a.speed=0;
    if(plan.hidden){a.hidden=true;a.seatedPose=0;return}
    a.action=plan.action||'idle';a.chatting=a.action==='chat';
-   const work=['read','write','inspect','type','microscope','annotate'].includes(a.action);
+   // Nobody stands and does nothing: two people idling within a few paces fall into conversation,
+   // and turn to face each other while it lasts. Pairs are mutual, so a third person is left out
+   // rather than talking at someone's back. The pairing is rechecked a few times a second.
+   if(a.action==='idle'&&!plan.seat&&time>(a.mateAt||0)){a.mateAt=time+.6;a.mate=idleMate(a)}
+   if(a.action!=='idle'||plan.seat)a.mate=null;
+   if(a.mate){a.chatting=true}
+   const work=['read','browse','study','write','inspect','type','microscope','annotate','eat','drink','phone'].includes(a.action);
    a.working=smooth(a.working||0,work?1:0,3.4,dt);
    // Someone standing beside their spot (the spot lies inside the counter or stall) faces it.
    const aside=a.stand&&!plan.seat&&Math.hypot(plan.x-a.x,plan.z-a.z)>.25;
-   const look=plan.focus?Math.atan2(plan.focus[0]-a.x,plan.focus[1]-a.z):aside?Math.atan2(plan.x-a.x,plan.z-a.z):plan.heading||0;
+   const look=a.mate?Math.atan2(a.mate.x-a.x,a.mate.z-a.z)
+     :plan.focus?Math.atan2(plan.focus[0]-a.x,plan.focus[1]-a.z):aside?Math.atan2(plan.x-a.x,plan.z-a.z):plan.heading||0;
    if(plan.seat){
      a.seatHeading=plan.heading||0;a.seatDrop=plan.drop??seatDropAt(plan.x,plan.z);
      a.x=smooth(a.x,plan.x,6,dt);a.z=smooth(a.z,plan.z,6,dt);
@@ -1466,11 +1503,28 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    a.heading=turn(a.heading,look+(!work?Math.sin(time*.45+a.index)*.09:0),3.3,dt);
  }
  const gravity=9.81,takeoffSpeed=3.55;
- function jump(){
+ function jump(hop=0){
    if(alternate)return Boolean(alternate.jump?.());
    if(paused()||pose||player.jump.state!=='ground')return false;
-   Object.assign(player.jump,{state:'load',age:0,vy:0,compression:0,progress:0});
+   Object.assign(player.jump,{state:'load',age:0,vy:0,compression:0,progress:0,hop,top:0});
    return true;
+ }
+ // A click on something low and close is read as "get over that": the investigator turns to it and
+ // hops, carrying enough forward speed to land on the far side. Anything taller is left alone.
+ function hopOver(p){
+   if(player.jump.state!=='ground'||pose||paused())return false;
+   const ray=rayAt(p);
+   for(let d=.4;d<5;d+=.1){
+     const x=eye[0]+ray[0]*d,y=eye[1]+ray[1]*d,z=eye[2]+ray[2]*d;
+     if(y<nav.support(x,z,y+.4))break;
+     if(!nav.blocked(x,z,.1,.3))continue;
+     const top=nav.support(x,z,1.9),reach=Math.hypot(x-player.x,z-player.z);
+     if(top<.25||top>1.1||reach>2.8||nav.blocked(x,z,.1,top+.55))return false;
+     player.heading=Math.atan2(x-player.x,z-player.z);
+     path=[];target=-1;pendingUse=null;
+     return jump(3.1);
+   }
+   return false;
  }
  function advanceJump(dt){
    const j=player.jump;
@@ -1485,8 +1539,15 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    }else if(j.state==='air'){
      const y=j.y+j.vy*dt-.5*gravity*dt*dt;
      j.vy-=gravity*dt;j.progress=clamp((takeoffSpeed-j.vy)/(2*takeoffSpeed),0,1);
+     j.top=Math.max(j.top||j.y,j.y);
      if(y<=floor&&j.vy<0){
-       j.y=floor;j.impact=clamp(-j.vy/takeoffSpeed,.35,1.12);j.vy=0;j.age=0;j.state='land';j.progress=1;window.questAudio?.play('land',{intensity:j.impact});
+       const drop=j.top-floor;
+       j.y=floor;j.impact=clamp(-j.vy/takeoffSpeed,.35,1.12);j.vy=0;j.age=0;j.state='land';j.progress=1;j.hop=0;
+       window.questAudio?.play('land',{intensity:j.impact});
+       // A drop of more than about a storey is taken badly: the landing is heavy, the knees fold and
+       // the next few seconds are walked off slowly. It costs no time, only footing.
+       if(drop>1.7){player.hurtUntil=time+(drop>3.2?3.4:2.2);player.crouchUntil=time+.7;
+         window.questAudio?.play('land',{intensity:1.12});window.harborFall?.(drop);}
      }else j.y=y;
    }else if(j.state==='land'){
      j.compression=j.impact*Math.sin(Math.PI*Math.min(1,j.age/.22));
@@ -1706,6 +1767,10 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    if(path.length){
      dx=path[0].x-player.x;dz=path[0].z-player.z;speed=Math.min(wantsRun?5.3:4.2,Math.max(.72,Math.hypot(dx,dz)*(path.length>1?6:3.8)));
    }
+   // A hop keeps its forward speed while airborne, which is what carries it over the obstacle,
+   // and a hard landing is walked off slowly until it wears off.
+   if(player.jump.state==='air'&&player.jump.hop){dx=Math.sin(player.heading);dz=Math.cos(player.heading);speed=player.jump.hop}
+   if(time<(player.hurtUntil||0))speed=Math.min(speed,1.45);
    const len=Math.hypot(dx,dz);
    const response=player.jump.state==='air'?(len?4.2:1.9):(len?8:11);
    motionX=smooth(motionX,len?dx/len*speed:0,response,dt);motionZ=smooth(motionZ,len?dz/len*speed:0,response,dt);
@@ -1744,18 +1809,14 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  const still={x:0,z:0,at:0,easing:false};
  function updateCamera(dt,room){
    const talking=speakerPose&&speaker>=0?actors[speaker]:null;followTravel(dt,talking);
-   // The automatic view comes closer and a little higher indoors and backs off when running, unless the
-   // player has zoomed or tilted in the last ten seconds.
-   if(viewMode==='auto'&&!speakerPose&&time-adjustedAt>10){
-     distGoal=smooth(distGoal,(room?3.6:5.15)+1.2*(player.runWeight||0),1.2,dt);pitchGoal=smooth(pitchGoal,room?.24:.17,1.2,dt);
-   }
+   // The view no longer adjusts itself. It moves only when the player drags, zooms, tilts or
+   // switches mode, and when a wall would come between the camera and the investigator. Indoors
+   // the arm still shortens against the wall below, which is what keeps a room usable.
+   if(viewMode==='auto'&&!speakerPose&&room&&distGoal>4.6)distGoal=smooth(distGoal,4.6,1.2,dt);
    firstBlend=smooth(firstBlend,viewMode==='first'&&!talking?1:0,7,dt);
-   // After two seconds with no camera input and the investigator at rest, the view eases round behind them.
-   // It never turns during a walk, a conversation or a seat change, and any drag, key or click stops it at once.
-   if(Math.abs(player.x-still.x)>.003||Math.abs(player.z-still.z)>.003||speakerPose||paused()||path.length||inputBasis!==null||pose&&pose.stage!=='seated'){still.at=time;still.x=player.x;still.z=player.z}
-   const behind=Math.atan2(Math.sin(player.heading),-Math.cos(player.heading)),off=Math.atan2(Math.sin(behind-yawGoal),Math.cos(behind-yawGoal));
-   still.easing=time-still.at>2&&time-orbitAt>2&&Math.abs(off)>(still.easing?.01:.2);
-   if(still.easing)yawGoal+=off*(1-Math.exp(-1.5*dt));
+   // The camera never turns on its own: where the player leaves it is where it stays. Only a
+   // conversation and the reset control move it, and both are explicit.
+   still.at=time;still.x=player.x;still.z=player.z;still.easing=false;
    yaw=turn(yaw,yawGoal,12,dt);pitch=smooth(pitch,pitchGoal,10,dt);distance=smooth(distance,distGoal,9,dt);
    // In conversation the view centers between the two speakers, a little toward the villager.
    track.x=smooth(track.x,talking?player.x+(talking.x-player.x)*.62:player.x,talking?6:7.6,dt);
@@ -1774,6 +1835,12 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    armLength=available<armLength?(armLength-available>.9?available:smooth(armLength,available,18,dt)):smooth(armLength,available,3,dt);
    showSelf=showSelf?armLength>.55:armLength>.8;
    eye=cameraAt.map((x,i)=>x+dir[i]*armLength);
+   // Even the shortest arm can leave the eye inside a wall in a tight room or an alley, and the
+   // view then fills with one flat surface. Look out from just above the head instead.
+   if(viewMode!=='god'&&nav.view(eye[0],eye[2],.05,eye[1])){
+     const e=[player.x-dir[0]*.1,track.y+1.56*(player.scale||1),player.z-dir[2]*.1];
+     if(!nav.view(e[0],e[2],.05,e[1])){eye=e;showSelf=false}
+   }
    if(firstBlend>.001){
      // First person: the eye sits just in front of the face and looks along the view direction.
      const e1=[player.x-dir[0]*.12,track.y+1.56*(player.scale||1),player.z-dir[2]*.12],a1=e1.map((x,i)=>x-dir[i]);
@@ -1958,6 +2025,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  }
  function tap(p){
    if(use(pickAt(p)))return;
+   if(hopOver(p))return;
    const ray=rayAt(p);if(ray[1]>-.012)return;
    const dist=-eye[1]/ray[1];if(dist<=0||dist>65)return;
    const goal={x:eye[0]+dist*ray[0],z:eye[2]+dist*ray[2]};if(goal.x<bounds.x0||goal.x>bounds.x1||goal.z<bounds.z0||goal.z>bounds.z1)return;
@@ -1991,6 +2059,31 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    seated(){return Boolean(pose?.seat)},
    actor(i){const a=actors[i];return a&&{x:a.x,z:a.z,hidden:Boolean(a.hidden),room:roomAt(a.x,a.z)}},
    holdPose(action){player.action=action||'idle'},
+   // How tall the investigator is drawn, against a grown adult at 1.
+   stature(v){player.scale=Math.max(.5,Math.min(1.2,v||1))},
+   // Walk to a point chosen on the map. If it lands on something solid, the nearest clear ground
+   // within a few meters is used, so a tap on a roof or a hedge still sets off in the right direction.
+   walk(x,z){
+     if(x<bounds.x0||x>bounds.x1||z<bounds.z0||z>bounds.z1)return false;
+     // A point chosen on the map can sit inside a wall, or inside a yard with no way in from here.
+     // Take the nearest point a route actually reaches, so the walk ends where it looks like it
+     // should instead of against the back of a building.
+     const reaches=(px,pz)=>{
+       if(nav.blocked(px,pz,.22,.3))return null;
+       const route=nav.solve(player,{x:px,z:pz});
+       if(!route.length)return null;
+       const end=route[route.length-1];
+       return Math.hypot(end.x-px,end.z-pz)<1.2?route:null;
+     };
+     let route=reaches(x,z);
+     for(let r=1.2;r<=6&&!route;r+=1.2)for(let a=0;a<12&&!route;a++){
+       const q=a/12*Math.PI*2;route=reaches(x+Math.cos(q)*r,z+Math.sin(q)*r);
+     }
+     if(!route)return false;
+     const end=route[route.length-1];
+     if(pose){if(pose.seat){afterStand=()=>walkTo({x:end.x,z:end.z});return stand()}return false}
+     pendingUse=null;target=-1;path=route;return true;
+   },
    labelsSkipped(){return makeLabels.skipped},
    signs(){return labels.filter(l=>l.w>=2.5&&l.lines?.[0]).map(l=>({text:String(l.lines[0]),x:l.x,z:l.z}))},labelScale(){return makeLabels.scale},
    blockedAt(x,z,r=.22){return nav.blocked(x,z,r,.3)},
