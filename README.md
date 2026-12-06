@@ -50,6 +50,7 @@ Walk by clicking the ground or with WASD and the arrow keys. Click a person to t
 | `game.js` | Clock, conversations, notebook, saving |
 | `tools/playthrough.js` | Offline checker for the conversation graph |
 | `models/people/`, `models/motion/`, `tools/people/` | The people who play every character and the motion-capture clips that move them (Microsoft Rocketbox, MIT License), and the scripts that fit both to the game's skeleton |
+| `models/textures/`, `tools/textures/` | Photo detail maps for walls, paving, roads, grass, soil and sand (Poly Haven, CC0; authors in `models/textures/CREDITS.txt`), and the script that builds them |
 | `models/fisherman/`, `models/monobloc-chair/`, `tools/build-villager.py`, `tools/pack-model.py`, `tools/fisherman.json` | Imported test models and the scripts that built them |
 
 ## Checking the stories

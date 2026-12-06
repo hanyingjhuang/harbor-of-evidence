@@ -1,0 +1,12 @@
+Photo textures from Poly Haven (https://polyhaven.com), released under CC0.
+Each channel is the photo's high-passed brightness.
+
+detail0.jpg R: sparse_grass (2.00 m tile), by Amal Kumar
+detail0.jpg G: brown_mud_dry (1.30 m tile), by Rob Tuytel
+detail0.jpg B: asphalt_02 (3.00 m tile), by Rob Tuytel
+detail1.jpg R: concrete_pavers (1.92 m tile), by Amal Kumar
+detail1.jpg G: red_brick (1.40 m tile), by Rob Tuytel
+detail1.jpg B: rectangular_facade_tiles (2.00 m tile), by Charlotte Baglioni
+detail2.jpg R: painted_plaster_wall (2.00 m tile), by Amal Kumar
+detail2.jpg G: concrete_floor_02 (2.00 m tile), by Rob Tuytel
+detail2.jpg B: sand_01 (1.50 m tile), by Rob Tuytel

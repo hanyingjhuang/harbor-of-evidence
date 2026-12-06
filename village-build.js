@@ -137,30 +137,30 @@ window.buildVillage = function buildVillage(api) {
   const B = {x0: -82, x1: 82, z0: -76, z1: L.bounds.z1};
   // The sea runs on past the far plane in every direction the bounds leave open.
   slab(-1000, 1000, -1.05, -1.0, 30, 1000, '#4f7d84', look('water'));
-  slab(B.x0 - 260, B.x1 + 260, -1.05, -1.0, -520, B.z0, '#55733f', look('ground'));
+  slab(B.x0 - 260, 348.5, -1.05, -1.0, -520, B.z0, '#55733f', look('grass'));
   slab(B.x0, -80.3, -.06, 0, B.z0, 30, '#8d8a6b', look('grass'));
   slab(-61.7, 4, -.06, 0, B.z0, 30, '#8d8a6b', look('grass'));
   slab(-80.3, -61.7, -.06, 0, B.z0, -30.3, '#8d8a6b', look('grass'));
   slab(-80.3, -61.7, -.06, 0, -9.7, 30, '#8d8a6b', look('grass'));
   slab(8, B.x1, -.06, 0, B.z0, 26, '#8d8a6b', look('grass'));
   slab(4, 8, -.06, 0, B.z0, 30, '#8d8a6b', look('grass'));
-  slab(-342, -142.5, -.4, 0, B.z0, 30, '#6f7a4c', look('ground'));
-  slab(142.5, 342, -.4, 0, B.z0, 26, '#6f7a4c', look('ground'));
+  slab(-342, -142.5, -.4, 0, B.z0, 30, '#6f7a4c', look('grass'));
+  slab(142.5, 342, -.4, 0, B.z0, 26, '#6f7a4c', look('grass'));
   // Beach falls gently to the waterline.
   quad([[8, .0, 26], [B.x1 + 260, 0, 26], [B.x1 + 260, -1.0, 46], [8, -1.0, 46]], '#cdbb92', look('sand'));
-  quad([[8, -.98, 46], [B.x1 + 260, -.98, 46], [B.x1 + 260, -1.0, 52], [8, -1.0, 52]], '#a69a7c', look('ground'));
+  quad([[8, -.98, 46], [B.x1 + 260, -.98, 46], [B.x1 + 260, -1.0, 52], [8, -1.0, 52]], '#a69a7c', look('sand'));
   api.block(45, 41.5, 74, 1);
   api.block(-39, 30.4, 86, .8);
   // Main street with worn paint and gutters, and the lanes that lead north.
   slab(-66, 66, 0, .02, 2, 10, '#5b5e5b', look('asphalt'));
-  for (let x = -64; x < 64; x += 6) slab(x, x + 3, .021, .025, 5.94, 6.06, '#d7b445', look('ground'));
-  for (const z of [2.25, 9.75]) slab(-66, 66, .021, .025, z - .05, z + .05, '#d9d6cc', look('ground'));
+  for (let x = -64; x < 64; x += 6) slab(x, x + 3, .021, .025, 5.94, 6.06, '#d7b445', look('paint'));
+  for (const z of [2.25, 9.75]) slab(-66, 66, .021, .025, z - .05, z + .05, '#d9d6cc', look('paint'));
   for (const z of [1.9, 10.1]) for (let x = -64; x < 64; x += 1.2) slab(x, x + 1.1, .015, .03, z - .15, z + .15, '#4a4c49', look('metal'));
   slab(-66, 66, 0, .018, -52, -44, '#575a58', look('asphalt'));
-  for (let x = -64; x < 64; x += 6) slab(x, x + 3, .019, .023, -48.06, -47.94, '#e6e2d6', look('ground'));
+  for (let x = -64; x < 64; x += 6) slab(x, x + 3, .019, .023, -48.06, -47.94, '#e6e2d6', look('paint'));
   for (const [x0, x1, z0, z1] of [[-34, -30, -44, 2], [14, 18, -44, 2], [34, 36, -22, 2], [-14, -12, -44, 2], [52, 56, -44, 2], [-64, -60, -30, 2]])
-    slab(x0, x1, .001, .016, z0, z1, '#9f9c90', look('ground'));
-  slab(-12, 14, .001, .015, -44, -30, '#9f9c90', look('ground'));
+    slab(x0, x1, .001, .016, z0, z1, '#9f9c90', look('stone'));
+  slab(-12, 14, .001, .015, -44, -30, '#9f9c90', look('stone'));
   // Harbor apron, quay face and the jetty.
   slab(-46, 4, 0, .02, 20, 30, '#a6a49b', look('stone'));
   slab(-34, -4, 0, .019, 10, 20, '#9e9c93', look('stone'));
@@ -683,7 +683,7 @@ window.buildVillage = function buildVillage(api) {
     rod([-16, 0, -30], [-16, 8, -30], .05, .03, '#c7c5bd');
     slab(-15.95, -14.9, 7.0, 7.7, -30.02, -29.98, '#d6584a', look('fabric', {wind: true}));
     slab(-28, -15, .001, .015, -32.4, -22, '#b98a67', look('ground'));
-    for (let k = 0; k < 28; k++) { const a = k * TAU / 28; slab(-21.5 + Math.cos(a) * 5 - .3, -21.5 + Math.cos(a) * 5 + .3, .016, .022, -27 + Math.sin(a) * 3.2 - .3, -27 + Math.sin(a) * 3.2 + .3, '#e6e1d4', look('ground')); }
+    for (let k = 0; k < 28; k++) { const a = k * TAU / 28; slab(-21.5 + Math.cos(a) * 5 - .3, -21.5 + Math.cos(a) * 5 + .3, .016, .022, -27 + Math.sin(a) * 3.2 - .3, -27 + Math.sin(a) * 3.2 + .3, '#e6e1d4', look('paint')); }
     for (let x = -28; x <= -15; x += 1.6) if (x < -23 || x > -20) box(x, .6, -22, .05, 1.2, .05, '#55706c', look('metal'));
     slab(-28, -23, 1.15, 1.2, -22.03, -21.97, '#55706c', look('metal')); slab(-20, -15, 1.15, 1.2, -22.03, -21.97, '#55706c', look('metal'));
     api.block(-25.5, -22, 5, .3); api.block(-17.5, -22, 5, .3);
@@ -1203,7 +1203,7 @@ window.buildVillage = function buildVillage(api) {
     for (const [a, b] of outsideCuts(xa, xb)) {
       slab(a, b, 0, h, zf - .8, zf, '#a7a497', look('stone'));
       for (let y = .65; y < h; y += .65) slab(a, b, y - .015, y + .015, zf + .004, zf + .012, '#8f8c80', look('stone'));
-      slab(a, b, h - .1, h, back, zf - .8, top, look('ground'));
+      slab(a, b, h - .1, h, back, zf - .8, top, look('grass'));
       mesh([a, h, back, b, h, back, b, 0, foot, a, 0, foot], [0, 1, 2, 0, 2, 3], '#6c7a4b', look('grass'));
       api.block((a + b) / 2, (zf + foot) / 2, b - a, zf - foot, 0, h);
     }
@@ -1512,10 +1512,10 @@ window.buildVillage = function buildVillage(api) {
   {
     slab(-128, -108.8, .001, .02, -12, 18, '#a8a397', look('paving'));
     slab(-112, -108.8, .021, .03, 2, 10, '#5b5e5b', look('asphalt'));
-    for (let x = -111; x < -104; x += 6) slab(x, x + 3, .031, .035, 5.94, 6.06, '#d7b445', look('ground'));
+    for (let x = -111; x < -104; x += 6) slab(x, x + 3, .031, .035, 5.94, 6.06, '#d7b445', look('paint'));
     // A taxi rank, scooters, a bus shelter and flower beds with palms.
     car(-117.5, -3.4, Math.PI, '#e8b923', 'TAXI'); car(-117.5, 1.8, Math.PI, '#e8b923', 'TAXI');
-    slab(-119.6, -115.4, .021, .024, -6.4, 4.4, '#d9d6cc', look('ground'));
+    slab(-119.6, -115.4, .021, .024, -6.4, 4.4, '#d9d6cc', look('paint'));
     api.label?.({x: -115.3, y: 2.3, z: -6.6, ry: Math.PI / 2, w: .9, h: .5, lines: ['計程車', 'TAXI  タクシー'], bg: '#e8b923', fg: '#1d1d1d'});
     rod([-115.3, 0, -6.6], [-115.3, 2.6, -6.6], .04, .04, '#8d918d', 'metal', 6); api.block(-115.3, -6.6, .2, .2);
     for (let k = 0; k < 9; k++) scooter(-120.5 + k * .85, 13.6, Math.PI, pick(['#8f1f24', '#d8d4c8', '#2d4a68', '#3f8a5a', '#e2b33c', '#1d1d1d']));
@@ -1644,8 +1644,8 @@ window.buildVillage = function buildVillage(api) {
     for (const [x0, x1, z0, z1] of [[82, 142.5, WB.z0, 12.7], [82, 87.7, 12.7, 26], [109.3, 110.7, 12.7, 26], [132.3, 142.5, 12.7, 26], [87.7, 109.3, 24.8, 26], [110.7, 132.3, 24.8, 26]])
       slab(x0, x1, -.06, 0, z0, z1, '#8d8a6b', look('grass'));
     slab(79.6, 140, 0, .02, 2, 10, '#5b5e5b', look('asphalt'));
-    for (let x = 80; x < 138; x += 6) slab(x, x + 3, .021, .025, 5.94, 6.06, '#d7b445', look('ground'));
-    for (const z of [2.25, 9.75]) slab(79.6, 140, .021, .025, z - .05, z + .05, '#d9d6cc', look('ground'));
+    for (let x = 80; x < 138; x += 6) slab(x, x + 3, .021, .025, 5.94, 6.06, '#d7b445', look('paint'));
+    for (const z of [2.25, 9.75]) slab(79.6, 140, .021, .025, z - .05, z + .05, '#d9d6cc', look('paint'));
     // A culvert where the road crosses the irrigation ditch.
     for (const z of [1.7, 10.1]) slab(79.9, 81.8, 0, .7, z, z + .2, '#a7a498', solid('stone'));
     api.block(112, 41.5, 60, 1);

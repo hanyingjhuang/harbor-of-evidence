@@ -33,9 +33,9 @@ function boxInView(planes,b){if(!b)return true;
 function ortho(r,near,far){return new Float32Array([1/r,0,0,0,0,1/r,0,0,0,0,-2/(far-near),0,0,0,-(far+near)/(far-near),1])}
 function clip(m,x,y,z){const w=m[3]*x+m[7]*y+m[11]*z+m[15];return [(m[0]*x+m[4]*y+m[8]*z+m[12])/w,(m[1]*x+m[5]*y+m[9]*z+m[13])/w,w]}
 // A fraction after a material's code picks a surface pattern from harbor-patterns.js while keeping
-// that material's shading: brick, wall tile, roof tile and paving are kinds of stone, asphalt, grass and
-// sand kinds of ground, and so on.
-const materials={stone:0,brick:.1,walltile:.2,rooftile:.3,paving:.4,ground:1,asphalt:1.1,grass:1.2,sand:1.3,wood:2,plank:2.1,grain:2.2,glass:3,metal:4,corrugated:4.1,
+// that material's shading: brick, wall tile, roof tile and paving are kinds of stone, asphalt, grass, sand
+// and road paint kinds of ground, and so on.
+const materials={stone:0,brick:.1,walltile:.2,rooftile:.3,paving:.4,ground:1,asphalt:1.1,grass:1.2,sand:1.3,paint:1.4,wood:2,plank:2.1,grain:2.2,glass:3,metal:4,corrugated:4.1,
  leaf:5,water:6,fabric:7,fur:7.2,feather:7.3,hair:7.4,skin:8,prop:9,lamp:10};
 const colors=new Map();
 function rgb(value){
@@ -80,12 +80,16 @@ const shadowVert=common+`void main(){gl_Position=uVP*position();}`;
 const shadowFrag=`precision highp float;void main(){float z=gl_FragCoord.z;gl_FragColor=vec4(floor(z*255.)/255.,fract(z*255.),0.,1.);}`;
 const frag=`
 precision highp float;
-varying vec3 vP,vN,vC,vLocal;varying float vM;varying vec4 vShadow;varying vec2 vUV;uniform sampler2D uAtlas,uPat0,uPat1,uPat2;uniform int uLabel;uniform float uPatOn;uniform bool uActor;
+varying vec3 vP,vN,vC,vLocal;varying float vM;varying vec4 vShadow;varying vec2 vUV;uniform sampler2D uAtlas,uPat0,uPat1,uPat2,uDet0,uDet1,uDet2;uniform int uLabel;uniform float uPatOn,uDetOn;uniform bool uActor;
 uniform vec3 uEye,uSun,uAir,uSunColor,uAmbUp,uAmbDown,uSkyTop,uSkyHor;uniform float uTime,uShadowSize,uFog,uFogStart,uNight,uWet;uniform sampler2D uMap;uniform vec4 uRooms[ROOM_SLOTS],uLamps[12];
 float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 // A pattern value and its change over one texel in each direction, for relief.
 vec3 tap(sampler2D s,vec4 ch,vec2 q){float e=1./512.,h=dot(texture2D(s,q),ch);return vec3(h,dot(texture2D(s,q+vec2(e,0.)),ch)-h,dot(texture2D(s,q+vec2(0.,e)),ch)-h);}
+// Photo detail maps hold one material per color channel, 1024 texels to a tile. The second value is the same
+// grain nine times larger and turned, which keeps wide surfaces from flattening to one color at a distance.
+vec4 dtap(sampler2D s,vec3 ch,vec2 q){float e=1./1024.,h=dot(texture2D(s,q).rgb,ch);
+ return vec4(h,dot(texture2D(s,q+vec2(e,0.)).rgb,ch)-h,dot(texture2D(s,q+vec2(0.,e)).rgb,ch)-h,dot(texture2D(s,mat2(.083,.069,-.069,.083)*q+vec2(.31,.17)).rgb,ch));}
 float lit(vec2 uv,float z){vec2 v=texture2D(uMap,uv).rg;return step(z,v.x+v.y/255.);}
 // Bilinear comparison between the four nearest texels, so shadow edges are smooth rather than stepped.
 float lit4(vec2 uv,float z){vec2 t=uv*uShadowSize-.5,f=fract(t),b=(floor(t)+.5)/uShadowSize;float d=1./uShadowSize;
@@ -179,7 +183,26 @@ void main(){
    vec3 RU=zs?vec3(1.,0.,0.):vec3(0.,0.,1.),RV=up?(zs?vec3(0.,0.,1.):vec3(1.,0.,0.)):vec3(0.,1.,0.);
    vec2 body=vLocal.xy+vLocal.z*vec2(.31,.61);
    float dEye=length(uEye-vP),near=1.-smoothstep(4.,36.,dEye);vec2 g=vec2(0.);vec3 k;
-   if(m<.05&&!uActor){k=tap(uPat0,vec4(0.,0.,0.,1.),st/2.6);base*=.86+.3*k.x;g=k.yz*.7;}
+   if(uDetOn>.5&&!uActor&&(m<.25||(m>.35&&m<.45)||(m>.95&&m<1.35))){
+     // Photographed grain at the photo's real size: plaster walls, concrete floors, brick, wall tile, paving,
+     // soil, asphalt, grass and sand. The surface keeps its own color; the grain only brightens and darkens it.
+     // Roof tiles keep their drawn pattern, whose courses read more clearly from above.
+     vec4 p;float amp,bump,wide=.22;
+     if(m<.05&&an.y<.35){p=dtap(uDet2,vec3(1.,0.,0.),st/2.);amp=.3;bump=.8;}
+     else if(m<.05){p=dtap(uDet2,vec3(0.,1.,0.),st/2.);amp=.32;bump=1.1;}
+     else if(m<.15){p=dtap(uDet1,vec3(0.,1.,0.),st/1.4);amp=.42;bump=-2.6;}
+     else if(m<.25){p=dtap(uDet1,vec3(0.,0.,1.),st/2.);amp=.3;bump=2.2;}
+     else if(m<.45){p=dtap(uDet1,vec3(1.,0.,0.),st/1.92);amp=.4;bump=2.8;}
+     else if(m<1.05){p=dtap(uDet0,vec3(0.,1.,0.),st/1.3);amp=.45;bump=1.8;}
+     else if(m<1.15){p=dtap(uDet0,vec3(0.,0.,1.),st/3.);amp=.3;bump=1.2;}
+     else if(m<1.25){p=dtap(uDet0,vec3(1.,0.,0.),st/2.);amp=.45;bump=1.6;wide=.3;}
+     else{p=dtap(uDet2,vec3(0.,0.,1.),st/1.5);amp=.22;bump=1.;}
+     base*=max(.05,1.+amp*2.*(p.x-.5))*(1.+wide*2.*(p.w-.5));g=p.yz*bump;
+     // Grass dries to straw on the bright blades and in wide patches.
+     if(m>1.15&&m<1.25){float w=noise(vP.xz*.045)*.6+noise(vP.xz*.19)*.4;
+       base*=mix(vec3(.86,.97,.84),vec3(1.12,1.02,.8),smoothstep(.3,.72,w)*.85+smoothstep(.55,.85,p.x)*.3)*(.9+.2*noise(vP.xz*.8+5.));}
+   }
+   else if(m<.05&&!uActor){k=tap(uPat0,vec4(0.,0.,0.,1.),st/2.6);base*=.86+.3*k.x;g=k.yz*.7;}
    else if(m>.05&&m<.15){k=tap(uPat0,vec4(1.,0.,0.,0.),st/vec2(.96,.56));float mortar=1.-smoothstep(.13,.24,k.x);
      base=mix(base*(.66+.5*k.x),vec3(.40,.385,.36),mortar*.85);rough=mix(rough,.92,mortar);g=k.yz*2.6;}
    else if(m>.15&&m<.25){k=tap(uPat0,vec4(1.,0.,0.,0.),st/vec2(.96,.56));float grout=1.-smoothstep(.13,.24,k.x);
@@ -353,7 +376,7 @@ function shapeWriter(getBatch,onSolid=()=>{},onShape=null){
   }
   function mesh(vertices,indices,color,opt={}){
     const base=make(color,opt),colored=Boolean(opt.colors),given=opt.normals;
-    const smoothNormals=!given&&['leaf','wood','skin','fabric'].includes(opt.material);
+    const smoothNormals=!given&&(opt.smooth||['leaf','wood','skin','fabric'].includes(opt.material));
     const average=smoothNormals?new Float32Array(vertices.length):null;
     const p=j=>[vertices[j*3],vertices[j*3+1],vertices[j*3+2]];
     // A surface drawn on both faces lists each triangle twice, once per winding. Culling is off, so the two
@@ -1015,13 +1038,19 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  // rasterizer skips them, since each one costs three texture reads per pixel.
  const patternData=!softwareGPU&&window.harborPatterns?.(512);
  gl.useProgram(main.p);['uPat0','uPat1','uPat2'].forEach((name,k)=>gl.uniform1i(main.u[name],2+k));gl.uniform1f(main.u.uPatOn,patternData?1:0);
+ ['uDet0','uDet1','uDet2'].forEach((name,k)=>gl.uniform1i(main.u[name],5+k));gl.uniform1f(main.u.uDetOn,0);
  if(patternData){const an=gl.getExtension('EXT_texture_filter_anisotropic');
    patternData.forEach((data,k)=>{const t=gl.createTexture();resources.textures.push(t);gl.activeTexture(gl.TEXTURE2+k);gl.bindTexture(gl.TEXTURE_2D,t);
      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,512,512,0,gl.RGBA,gl.UNSIGNED_BYTE,data);gl.generateMipmap(gl.TEXTURE_2D);
      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
      for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.REPEAT);
      if(an)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));});
-   gl.activeTexture(gl.TEXTURE0);}
+   gl.activeTexture(gl.TEXTURE0);
+   // Photo detail maps (Poly Haven, CC0) arrive after the first frames and take over from the drawn
+   // patterns on nine materials; texture units 5 to 7 keep them for the life of the page.
+   Promise.all([0,1,2].map(k=>imageTexture('models/textures/detail'+k+'.jpg'))).then(maps=>{
+     maps.forEach((t,k)=>{gl.activeTexture(gl.TEXTURE5+k);gl.bindTexture(gl.TEXTURE_2D,t)});gl.activeTexture(gl.TEXTURE0);
+     gl.useProgram(main.p);gl.uniform1f(main.u.uDetOn,1)}).catch(e=>console.warn('Detail maps unavailable',e));}
  }
  let cloudCover=setup.cloudCover??.49;
  let air=rgb(setup.sky||'#b3cbd1').map(c=>.18+.81*c);

@@ -89,12 +89,12 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
   // ---------- Roads ----------
   function roadX(x0, x1, z0, z1, walks = 2) {
     slab(x0, x1, 0, .02, z0, z1, ASPHALT, look('asphalt'));
-    for (let x = x0 + 2; x < x1 - 3; x += 6) slab(x, x + 3, .021, .025, (z0 + z1) / 2 - .06, (z0 + z1) / 2 + .06, '#e6e2d6', look('ground'));
+    for (let x = x0 + 2; x < x1 - 3; x += 6) slab(x, x + 3, .021, .025, (z0 + z1) / 2 - .06, (z0 + z1) / 2 + .06, '#e6e2d6', look('paint'));
     if (walks) for (const [a, b] of [[z0 - walks, z0], [z1, z1 + walks]]) slab(x0, x1, 0, .12, a, b, WALK, look('paving'));
   }
   function roadZ(x0, x1, z0, z1, walks = 1.5) {
     slab(x0, x1, 0, .02, z0, z1, ASPHALT, look('asphalt'));
-    for (let z = z0 + 2; z < z1 - 3; z += 6) slab((x0 + x1) / 2 - .06, (x0 + x1) / 2 + .06, .021, .025, z, z + 3, '#e6e2d6', look('ground'));
+    for (let z = z0 + 2; z < z1 - 3; z += 6) slab((x0 + x1) / 2 - .06, (x0 + x1) / 2 + .06, .021, .025, z, z + 3, '#e6e2d6', look('paint'));
     if (walks) for (const [a, b] of [[x0 - walks, x0], [x1, x1 + walks]]) slab(a, b, 0, .12, z0, z1, WALK, look('paving'));
   }
 
@@ -562,7 +562,7 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
     for (const [a, b] of [[196, 200], [276, 280]]) roadZ(a, b, -228, 20, 0);
     // A red cycle path along the coast between the windbreak and the beach.
     slab(146, 330, .001, .03, 17, 20, '#a5493b', look('paving'));
-    for (const z of [17.1, 19.9]) slab(146, 330, .031, .035, z - .05, z + .05, '#eeeae0', look('ground'));
+    for (const z of [17.1, 19.9]) slab(146, 330, .031, .035, z - .05, z + .05, '#eeeae0', look('paint'));
     for (let x = 150; x < 330; x += 3.6) if (Math.abs(x - 198) > 4 && Math.abs(x - 278) > 4) { tree('casuarina', x + rnd(), 12 + rnd() * 2); if (rnd() < .6) tree('casuarina', x + 1.8 + rnd(), 15 + rnd()); }
     for (let x = 160; x < 330; x += 40) HP.place(api, 'bench', x, 21.2, Math.PI);
     // Wind turbines on the beach; the waterline is kept by a barrier.
@@ -680,7 +680,7 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
     const SC = ['#8f1f24', '#d8d4c8', '#2d4a68', '#3f8a5a', '#e8e2cf', '#1f1f1f', '#b8b49a', '#c9a23a', '#6f7478'];
     // A marked bay of scooters nosed in to the curb, the way they park along every town street.
     const bay = (x, zc, side, n) => {
-      slab(x - .45, x + n * .82 - .35, .021, .025, zc - .02, zc + .02, '#e6e2d6', look('ground'));
+      slab(x - .45, x + n * .82 - .35, .021, .025, zc - .02, zc + .02, '#e6e2d6', look('paint'));
       for (let k = 0; k < n; k++) if (rnd() < .82) HP.place(api, 'scooter', x + k * .82 + (rnd() - .5) * .1, zc + side * .85, side > 0 ? 0 : Math.PI, {color: pick(SC)});
     };
     const clear = x => (x < -106 || x > -82) && NS.every(([a, b]) => x + 9 < a - 2 || x > b + 2);
@@ -742,7 +742,7 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
         if (skip((xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2)) continue;
         const a = j * nx + i, b = a + 1, c = a + nx, e = c + 1; idx.push(a, c, b, b, c, e);
       }
-      mesh(v, idx, '#4f6b47', look('leaf', {colors: col}));
+      mesh(v, idx, '#4f6b47', look('grass', {colors: col, smooth: true}));
     }
     terrain(axis([[-1000, -480, 32], [-480, -360, 8], [-360, WW, 5], [WW, 352, 8]]), axis([[-1000, -480, 32], [-480, -260, 8], [-260, WN, 5], [WN, 34, 4]]),
       hill, (x, z) => Math.max(WN - z, WW - x), (x, z) => x > WW && z > WN);
