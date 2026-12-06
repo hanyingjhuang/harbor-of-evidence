@@ -58,19 +58,19 @@ const placed = V.items.filter(i => !i.noplace && i.at);
 // Passers-by: villagers with no case of their own who walk a loop by day and nod when spoken to.
 const extras = [
   {name:'散步的阿伯', form:'man', years:76, cut:'crop', pace:.72, hours:[6, 18.6], period:44,
-   route:[[-.1, -4], [12, 1.2], [24, 30.5], [34, 29], [14, 1.2]], lines:['「散步啦，醫生叫我每天走。」', '「少年欸，你不是這裡人喔？」', '「海風吹一吹，比吃藥有效。」']},
+   route:[[.2, -4], [12, 1.2], [24.2, 31.1], [34, 29], [14, 1.2]], lines:['「散步啦，醫生叫我每天走。」', '「少年欸，你不是這裡人喔？」', '「海風吹一吹，比吃藥有效。」']},
   {name:'提菜籃的阿桑', form:'woman', years:61, cut:'crop', pace:.85, hours:[6.5, 12], period:38,
    route:[[-25, 18.5], [-38, 9.4], [-10, 9.4], [2, 9.4], [-21, 21]], lines:['「今天的白帶魚很漂亮，你要不要？」', '「我趕著回去煮飯，歹勢。」']},
   {name:'送貨的少年', form:'man', years:24, cut:'swept', pace:1.35, hours:[8, 17.5], period:26,
    route:[[-38, 9.4], [8, 9.4], [40, 9.4], [12, 1.2], [-30, 1.2]], lines:['「借過借過，這箱很重。」', '「阿珠姐的貨，下午還有一趟。」']},
   {name:'拍照的遊客', form:'woman', years:28, cut:'tied', pace:.8, hours:[9, 16.5], period:52,
-   route:[[2, -12.5], [-3, -1.5], [10, -8], [6, 40], [24, 31]], lines:['「請問，媽祖廟可以拍照嗎？」', '「這裡好安靜喔，跟台北差好多。」']},
+   route:[[2, -12.5], [-2.7, -1], [10, -8], [6, 40], [24.3, 31.1]], lines:['「請問，媽祖廟可以拍照嗎？」', '「這裡好安靜喔，跟台北差好多。」']},
   {name:'陪拍照的男友', form:'man', years:30, cut:'parted', pace:.8, hours:[9, 16.5], period:52, lag:3,
    route:[[3.2, -12.2], [-2, -1], [11, -7.4], [7, 40.5], [25, 31.4]], lines:['「她拍，我負責拿東西。」']},
   {name:'健走的阿姨', form:'woman', years:55, cut:'bob', pace:1.3, hours:[6, 8.5], period:30,
-   route:[[24, 30.5], [50, 34], [34, 29], [12, 1.2], [-20, 1.2], [12, 1.2]], lines:['「早！一天一萬步喔。」']},
+   route:[[24.2, 31.1], [50, 34], [34, 29], [12, 1.2], [-20, 1.2], [12, 1.2]], lines:['「早！一天一萬步喔。」']},
   {name:'健走的阿姨', form:'woman', years:55, cut:'bob', pace:1.3, hours:[16.8, 18.5], period:30, alias:true,
-   route:[[24, 30.5], [50, 34], [34, 29], [12, 1.2]], lines:['「傍晚走比較涼。」']},
+   route:[[24.2, 31.1], [50, 34], [34, 29], [12, 1.2]], lines:['「傍晚走比較涼。」']},
   {name:'補網的阿叔', form:'man', years:66, cut:'crop', pace:.8, hours:[7, 16], period:90,
    route:[[-33, 28.2], [-35, 27.6]], action:'inspect', lines:['「網破了就補，補到不能補再換。」', '「你踩到我的網了……沒關係啦。」']},
   {name:'釣魚的阿伯', form:'man', years:70, cut:'crop', pace:.7, hours:[6.2, 17], period:600,
@@ -80,7 +80,7 @@ const extras = [
   {name:'廟口的志工', form:'woman', years:64, cut:'bob', pace:.8, hours:[7, 11.5], period:40,
    route:[[-1, -12], [5, -12], [8, -9], [-4, -9]], action:'inspect', lines:['「香爐的灰要常常清，不然會燒起來。」', '「你要拜拜嗎？香在那邊，自由樂捐。」']},
   {name:'騎樓下的阿嬤', form:'woman', years:83, cut:'crop', pace:.5, hours:[8, 17], period:600,
-   route:[[48.5, 11.3]], action:'idle', lines:['阿嬤笑一笑，用台語說了什麼，你只聽懂「吃飽沒」。']},
+   route:[[48, 11.3]], action:'idle', lines:['阿嬤笑一笑，用台語說了什麼，你只聽懂「吃飽沒」。']},
   {name:'放學的小學生', form:'man', years:10, cut:'crop', scale:.66, pace:1.25, hours:[15.8, 17.6], period:14,
    route:[[-21.5, -30], [-18, -24], [-14, -12], [-12, 1.2], [-2, 1.2], [6, -6]], lines:['「我要去買飲料！」', '「阿嬤說不可以跟陌生人講話。」']},
   {name:'放學的小女孩', form:'woman', years:9, cut:'tied', scale:.64, pace:1.2, hours:[15.8, 17.6], period:14, lag:2,
@@ -92,7 +92,7 @@ const extras = [
   {name:'騎樓下聊天的阿姨', form:'woman', years:63, cut:'bob', pace:.6, hours:[9, 11.5], period:90,
    route:[[49.4, 10.9], [49.4, 10.9]], action:'chat', lines:['「我們在講隔壁那家的孫子要結婚了。」']},
   {name:'騎樓下聊天的阿嬸', form:'woman', years:66, cut:'crop', pace:.6, hours:[9, 11.5], period:90, lag:1,
-   route:[[51, 11.7], [51, 11.7]], action:'chat', lines:['「你是記者嗎？不是喔，那就好。」']},
+   route:[[51.3, 11.7], [51.3, 11.7]], action:'chat', lines:['「你是記者嗎？不是喔，那就好。」']},
   {name:'廟口泡茶的阿伯', form:'man', years:72, cut:'crop', pace:.6, hours:[13, 17], period:120,
    route:[[6.4, -9.6], [6.8, -9.4]], action:'chat', lines:['「坐啦，喝一杯茶再走。」', '「這間廟比我阿公的年紀還大。」']},
   {name:'釣魚的年輕人', form:'man', years:33, cut:'swept', pace:.75, hours:[6, 10.5], period:150,
@@ -137,9 +137,9 @@ const extras = [
   {name:'提著菜的阿伯', form:'man', years:70, cut:'crop', pace:.7, hours:[6.5, 11], period:40,
    route:[[-55, -178.8], [-30, -172.2], [-50, -159], [-35, -151.2]], lines:['「市場要早點來，晚了好的都被挑走。」', '「我太太交代的，買錯會被念。」']},
   {name:'公園散步的阿姨', form:'woman', years:47, cut:'tied', pace:.75, hours:[6, 9.5], period:36,
-   route:[[-2.5, -158], [-9, -168], [-2.5, -179], [5, -168]], lines:['「早上的公園空氣最好。」', '「走個幾圈，流點汗就舒服了。」']},
+   route:[[-2.5, -158], [-9.2, -168.4], [-2.5, -179], [5.2, -167.6]], lines:['「早上的公園空氣最好。」', '「走個幾圈，流點汗就舒服了。」']},
   {name:'公園散步的阿姨', form:'woman', years:47, cut:'tied', pace:.75, hours:[17, 19], period:36, alias:true,
-   route:[[-2.5, -158], [-9, -168], [-2.5, -179], [5, -168]], lines:['「傍晚出來走走，吃飯比較香。」']},
+   route:[[-2.5, -158], [-9.2, -168.4], [-2.5, -179], [5.2, -167.6]], lines:['「傍晚出來走走，吃飯比較香。」']},
   {name:'打籃球的國中生', form:'man', years:14, cut:'swept', scale:.9, pace:1.3, hours:[16, 18.3], period:6,
    route:[[-11, -181], [-8, -183], [-12.4, -183.2], [-7, -180.6]], lines:['「要不要一起打？少一個人。」', '「投不進啦，籃框歪的。」']},
   {name:'搶籃板的國中生', form:'man', years:15, cut:'crop', scale:.92, pace:1.3, hours:[16, 18.3], period:6, lag:3,
@@ -229,13 +229,22 @@ const extras = [
    route:[[250, 28.6], [256, 29.4], [262, 28.4]], action:'inspect', lines:['「你看，這個貝殼有條紋！」', '「媽媽說不可以走到水裡。」']}
 ];
 for (const e of extras) if (!e.alias) window.harborFigureCast?.set(e.name, {form:e.form, years:e.years, cut:e.cut});
-// A passer-by's target changes every `period` game minutes along their route; outside their hours they are indoors.
+// Passers-by keep moving between slots. The village clock moves only when a slot is spent, so their walk runs on
+// real seconds: each leg of the route lasts at least `period` seconds, and long enough to walk it with detours.
+// Outside their hours (village clock) they are indoors.
 function extraPlan(e, k) {
+  const n = e.route.length, legs = e.route.map((p, i) => {
+    const q = e.route[(i + 1) % n];
+    return Math.max(e.period, Math.hypot(q[0] - p[0], q[1] - p[1]) / (e.pace || 1.1) * 1.6 + 3);
+  });
+  const cycle = legs.reduce((a, b) => a + b, 0);
   return () => {
     const h = s.min / 60;
     if (h < e.hours[0] || h >= e.hours[1]) return {key:'off', x:e.route[0][0], z:e.route[0][1], hidden:true};
-    const step = Math.floor((s.min + (e.lag || 0) + k * 7) / e.period), [x, z] = e.route[step % e.route.length];
-    return {key:s.day + ':' + step, x, z, action:e.action || 'idle', from:{x:e.route[0][0], z:e.route[0][1]}};
+    let t = (real + (e.lag || 0) + k * 7) % cycle, i = 0;
+    while (t >= legs[i]) t -= legs[i++];
+    const lap = Math.floor((real + (e.lag || 0) + k * 7) / cycle), [x, z] = e.route[(i + 1) % n];
+    return {key:lap + ':' + i, x, z, action:e.action || 'idle', from:{x:e.route[0][0], z:e.route[0][1]}};
   };
 }
 function passerby(k) {
@@ -307,7 +316,7 @@ V.nodes.push({id:'gen.chief.meeting', npc:'chief', ask:'村長，大家想開的
   ]});
 const meetingEndings = {
   honest:'說明會開到快十點。有人不滿意，說講了半天還是不知道。阿娥站起來說：「至少他沒有騙我們。」村長隔天把衛生局的電話抄在公告欄上，說要請他們來好好算一次。記者寫的那篇，後來沒有人再提起。',
-  blame:'消息隔天就上了地方新聞。魚價跌了兩成，阿忠在拍賣場一句話也沒說。怡君在說明會後找到你：「你看過的那幾家，沒有一家的證據指向水或土。」宋小姐也搖搖頭。村子吵了好一陣子，誰也說服不了誰。',
+  blame:'消息隔天就上了地方新聞。魚價跌了兩成，阿忠在拍賣場一句話也沒說。怡君在說明會後找到你：「你看過的那幾家，沒有一家的證據指向水或土。」村子吵了好一陣子，誰也說服不了誰。',
   dismiss:'村長鬆了一口氣，大家也是。只有阿水伯在散會的時候嘟囔了一句：「我抽了五十年的菸，也是遺傳的喔？」幾個人笑了，笑完又安靜下來。怡君後來跟你說，不是每一家都跟遺傳有關，這樣講太快了。'
 };
 
@@ -373,7 +382,7 @@ function head(p) { return '<small>' + esc(V.ok(s, 'met:' + p.id) ? p.title : '')
 function converse(i) {
   const p = people[i]; talker = i; $('arrival').hidden = true;
   const forced = V.forced(s, p.id), came = arrived.get(i); arrived.delete(i);
-  if (approach?.i === i) { approach = null; approachEnd = real; }
+  if (approach?.i === i) { (s.came = s.came || {})[approach.id] = s.day + ':' + Math.floor(s.min / 120); approach = null; approachEnd = real; }
   const held = s.waiting?.[p.id];
   if (held) { delete s.waiting[p.id]; const n = V.node(held); if (n) { s.pending = held; return node(i, n, null, true); } }
   if (forced) return node(i, forced);
@@ -527,7 +536,8 @@ function closing(rec) {
     '<h3>改過想法的地方</h3>' + (rec.fixes.length ? '<ul>' + rec.fixes.map(k => '<li>' + esc(fixText(c, k)) + '</li>').join('') + '</ul>' : '<p>沒有需要收回的判讀。</p>') +
     '<h3>這一局</h3><p>' + V.kindName[rec.kind] + '，' + (rec.side ? '走過選修的支線' : '沒有走選修的支線') + '，資料是' + (rec.ver === 'A' ? '甲' : '乙') + '版。共用 ' + rec.slots +
     ' 格。這件的參考：基準 ' + t.base + ' 格，同步 ' + t.sync + ' 格，加支線 ' + t.side + ' 格，乙版複核加一次退件 ' + t.worst + ' 格。</p>' +
-    (rec.slots > t.base + (rec.ver === 'B' ? c.s15.Bcost : 0) ? '<p>' + esc(c.mentor) + '：「' + esc(V.iintro.shortcut) + '」</p>' : '') +
+    // The mentor's line is for the player who took the shortest path and never went back, which is what it answers.
+    (!rec.fixes.length && rec.slots <= t.base ? '<p>' + esc(c.mentor) + '：「' + esc(V.iintro.shortcut) + '」</p>' : '') +
     '<h3>背後的研究</h3><p><a target="_blank" rel="noopener" href="https://pubmed.ncbi.nlm.nih.gov/' + c.paper.pmid + '/">' + esc(c.paper.cite) + '</a></p>' +
     '<h3>課後另發</h3><p>個人報告：' + esc(c.homework) + '</p>' +
     '<p class="lead">文獻支持研究問題。所有數字、分支、姓名及角色台詞皆為模擬，未引用真實病人的說話。</p>');
@@ -811,7 +821,10 @@ window.addEventListener('keydown', e => {
 // Someone with news or with a question the investigator should hear walks up and starts talking.
 const callouts = ['實習生！', '欸，研究所的，等一下！', '實習生，你有空嗎？'];
 const openers = ['我正想找你。', '你在忙嗎？有件事想跟你說。', '找你好一陣子了，你現在方便嗎？'];
+// A visit counts against its two-hour window only once the villager has arrived. Someone who set off and gave
+// up on the way (the investigator walked off, or no way through) waits two minutes before trying again.
 let approach = null, approachEnd = -20, approachN = 0;
+const gaveUp = new Map();
 const arrived = new Map();
 function visitor() {
   if (approach || real - approachEnd < 35 || engine?.seated?.()) return null;
@@ -821,7 +834,7 @@ function visitor() {
   people.forEach((p, i) => {
     const a = engine.actor(i); if (!a || a.hidden) return;
     const d = Math.hypot(a.x - me.x, a.z - me.z);
-    if (d > 38 || d < 2.4 || s.came?.[p.id] === tag) return;
+    if (d > 38 || d < 2.4 || s.came?.[p.id] === tag || real - (gaveUp.get(p.id) ?? -1e9) < 120) return;
     const list = V.topics(s, p.id), open = n => n.case && ['unknown', 'rumor'].includes(V.quest(s, n.case).state);
     const f0 = V.forced(s, p.id), forced = f0 && !/\.01w$/.test(f0.id) ? f0 : null;
     const lead = list.find(n => !n.smalltalk && n.case && V.quest(s, n.case).state !== 'closed' && V.quest(s, n.case).state !== 'unknown');
@@ -838,7 +851,6 @@ function visitors() {
   if (!approach) {
     const v = visitor(); if (!v) return;
     approach = {...v, n:++approachN, at:real, called:false};
-    (s.came = s.came || {})[v.id] = s.day + ':' + Math.floor(s.min / 120);
     return;
   }
   const a = engine.actor(approach.i), p = people[approach.i];
@@ -847,13 +859,14 @@ function visitors() {
   // or presses E. They give up once the investigator walks off or after a while; what they came to say
   // stays with them for the next meeting.
   if (approach.waiting) { if (!a || a.hidden || d > 7 || real - approach.waiting > 30) { approach = null; approachEnd = real; } return; }
-  if (!a || a.hidden || d > 40 || real - approach.at > 40) { approach = null; approachEnd = real; return; }
+  if (!a || a.hidden || d > 40 || real - approach.at > 40) { gaveUp.set(approach.id, real); approach = null; approachEnd = real; return; }
   if (!approach.called && d < 16) {
     approach.called = true; speak(approach.i, V.pick(callouts, p.id + s.min, s.seed));
     toast(who(p) + '朝你走過來，好像有話要說。');
   }
   if (d < 1.7 && (a.room || '') === (me.room || '') && !engine.seated?.()) {
     approach.waiting = real; approach.spot = {x:a.x, z:a.z, heading:Math.atan2(me.x - a.x, me.z - a.z)}; arrived.set(approach.i, approach);
+    (s.came = s.came || {})[approach.id] = s.day + ':' + Math.floor(s.min / 120);
     toast(who(p) + '站在你旁邊，想跟你說話。');
   }
 }

@@ -1880,9 +1880,10 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    if(hit.type==='stand')return stand();
    if(['seat','climb','descend','animal','secret'].includes(hit.type))return requestExtra(hit);
    if(hit.type==='door'){
-     const d=doors[hit.index],inside=roomAt(player.x,player.z)===d.id;
-     const sign=inside?1:-1;
-     walkTo({x:d.x+Math.sin(d.heading)*sign*1.56,z:d.z+Math.cos(d.heading)*sign*1.56});
+     // Through the doorway to whichever side the player is not on, whichever way the door was drawn.
+     const d=doors[hit.index],inside=roomAt(player.x,player.z)===d.id,end=s=>({x:d.x+Math.sin(d.heading)*s*1.56,z:d.z+Math.cos(d.heading)*s*1.56});
+     const ahead=end(1),behind=end(-1),aheadIn=roomAt(ahead.x,ahead.z)===d.id;
+     walkTo(inside===aheadIn?behind:ahead);
    }else go(hit.index);
    return true;
  }
