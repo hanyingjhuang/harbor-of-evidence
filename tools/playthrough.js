@@ -181,12 +181,13 @@ if (md && fs.existsSync(md)) {
   for (const c of V.icases) {
     const a = text.indexOf('\n# ' + c.id + '　'), b = text.indexOf('\n# ', a + 3);
     const part = text.slice(a, b < 0 || b > end ? end : b).split('\n')
-      // Lines only teachers and writers read. The answer key at 04 and the kind of error named at 16 are grading notes.
+      // Lines only teachers and writers read.
       .filter(l => !/^\*\*(教師與編劇用|導演提示|館員備註|教師解說|課後另發|原始研究)\*\*/.test(l) && !/^(學生若|若能指出|保留 |否則)/.test(l)).join('\n');
-    const quotes = [...part.matchAll(/「((?:[^「」]|「[^「」]*」)+)」/g)].map(m => m[1]);
+    // The answer key at 04 (判讀要點為「…」) and the kind of error at 16 (犯下「…」) are notes for the teacher.
+    const quotes = [...part.replace(/(判讀要點為|犯下)「[^「」]*」/g, '').matchAll(/「((?:[^「」]|「[^「」]*」)+)」/g)].map(m => m[1]);
     // 「甲版的X，或乙版的Y」 names one option per data version; each half is what that version shows.
     const said = q => { const v = q.match(/^甲版的(.+)，或乙版的(.+)$/); return v ? corpus.includes(v[1].trim()) && corpus.includes(v[2].trim()) : corpus.includes(q); };
-    const missing = [...new Set(quotes)].filter(q => !said(q) && q !== c.s04.key && q !== c.s16.fallacy && (V.minor[c.id] || q !== c.s02.guardian));
+    const missing = [...new Set(quotes)].filter(q => !said(q) && (V.minor[c.id] || q !== c.s02.guardian));
     for (const q of missing) fail(c.id + ' never says 「' + q.slice(0, 50) + '」');
   }
   if (V.icases.some(c => JSON.stringify(c).includes('跨案回訪'))) fail('text from section 六 is in the case data');

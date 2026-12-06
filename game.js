@@ -524,7 +524,7 @@ function visit(i) {
 
 // ---- Closing a case ----
 // Shown once, when the closing meeting ends a case. Only here do the case's number, title and paper appear.
-const fixText = (c, k) => ({w05:'收回「' + c.s05.wrong + '」，改用有紀錄的數字', m06:'重讀了醫院原件', '9b':'回去核對後，重答了現場追問',
+const fixText = (c, k) => ({w05:'收回「' + c.s05.wrong + '」，改用有紀錄的資料', m06:'重讀了醫院原件', '9b':'回去核對後，重答了現場追問',
   16:'教授退回了第一個說法', 17:'下一步的做法改過一次'})[k] || k;
 function closing(rec) {
   const c = V.icase(rec.id), t = c.s19.totals;
@@ -593,7 +593,7 @@ function journal(tab = 'case') {
 // Hints, one step at a time: the side trip's question, then the two items still missing, then two cards side by side.
 function hintText(c, n) {
   const ic = s.ic, f = t => s.flags.includes(c.id + '.' + t);
-  const names = (c.s03.missing.match(/說出(.+?)各自/) || [, ''])[1].split('、');
+  const names = (c.s03.missing.match(/說出(.+)各自從/) || [, ''])[1].split('、');
   const need = [[!f('c04'), names[0]], [!f('c06'), names[1]], [!f('c08'), names[2]], [!f('e12'), '研究所的結果圖'], [!f('r15'), '醫院的獨立紀錄']].filter(x => x[0] && x[1]).map(x => x[1]).slice(0, 2);
   const two = ic.cards.slice(-2).map(k => V.cardText(s, c, k));
   return '<p>' + esc(c.s09.local.who + '問：「' + c.s09.local.say + '」') + '</p>' +

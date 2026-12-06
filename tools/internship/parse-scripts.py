@@ -171,7 +171,8 @@ def parse_case(src):
     rev = take("04", 2)
     q = quotes(rev)
     need(rev.startswith("揭示 04 證詞與圖。") and len(q) == 4, cid + " 04 reveal", rev)
-    c["s04"] = {"local": a, "say": b["say"], "ask": q[0], "key": q[1], "after": q[2], "card": q[3]}
+    # q[1] is the answer key for the teacher; it is not shipped.
+    c["s04"] = {"local": a, "say": b["say"], "ask": q[0], "after": q[2], "card": q[3]}
 
     # 05: the misleading reading.
     a, b = (lines_of(take("05", i))[0] for i in (0, 1))
@@ -321,7 +322,7 @@ def parse_case(src):
     oc = re.search(r"首次退件加 (\d) 格", over)
     need(oc, cid + " 16 rejection cost", over)
     c["s16"] = {"who": l["who"], "say": l["say"], "overCost": int(oc.group(1)), "A": quotes(s16)[0], "Aask": quotes(s16)[2], "B": quotes(s17)[0], "Bask": quotes(s17)[2],
-                "overreach": oq[0], "fallacy": oq[1], "overReply": oq[2], "hold": quotes(hold)[0],
+                "overreach": oq[0], "overReply": oq[2], "hold": quotes(hold)[0],
                 "nextWrong": nq[0], "nextWrongReply": nq[1], "nextRight": nq[2], "nextRightReply": nq[3]}
 
     # 18: back with the client.
