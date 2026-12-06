@@ -1,10 +1,10 @@
 # Turn the internship script (汐尾村研究實習計畫, a Markdown document kept outside this repository) into
-# internship-data.js, the data the game builds its twenty cases from.
-#   python3 tools/internship/parse-scripts.py <script.md> internship-data.js
+# village-intern-data.js, the data the game builds its twenty cases from.
+#   python3 -I tools/internship/parse-scripts.py <script.md> village-intern-data.js
 # Every case follows one seventeen-section template. Each section is read into named fields, keeping the
 # script's lines verbatim, and the parser stops with an error on any paragraph it cannot place or any
 # section whose quotes do not match the template, so a changed script cannot slip through half-read.
-# Notes for the teacher (教師與編劇用, 導演提示, 館員備註, 教師解說) are kept under `teacher` and never shown.
+# Notes for the teacher (教師與編劇用, 導演提示, 館員備註, 教師解說) are read to place lines, then left out of the output.
 import json, re, sys
 
 SRC, OUT = sys.argv[1], sys.argv[2]

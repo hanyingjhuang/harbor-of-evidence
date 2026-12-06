@@ -280,7 +280,7 @@ V.nodes.push(
 V.placeNames={
   noodle:'麵店',plaza:'廟口',temple:'廟裡',cai:'蔡家古厝',photo:'照相館',sundry:'雜貨店',pharmacy:'藥局',clinic:'衛生所',
   hall:'活動中心',quay:'港邊',market:'拍賣場',netshed:'漁具間',beach:'海邊',brew:'酒坊',yijun:'怡君家',paddy:'田裡',farm:'工寮',
-  shrine:'土地公廟',prof:'朱教授家',yang:'羊教授家',pond:'魚塭',school:'學校',busstop:'公車站',inn:'民宿',salon:'美髮院',street:'街上',jetty:'堤防',home:'家裡',inst:'研究所',hosp:'市區醫院'
+  shrine:'土地公廟',prof:'朱教授家',yang:'羊教授家',pond:'魚塭',school:'學校',busstop:'公車站',inn:'民宿',salon:'美髮院',street:'街上',jetty:'堤防',home:'家裡',inst:'研究所',hosp:'市區醫院',field:'操場',station:'汐尾車站',bridge:'汐尾橋'
 };
 V.placeOf=spot=>V.placeNames[String(spot).split('.')[0]]||'村子裡';
 })(typeof window!=='undefined'?window:globalThis);

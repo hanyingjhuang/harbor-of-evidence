@@ -14,11 +14,10 @@ const has=(l,x)=>l.includes(x),add=(l,x)=>{if(!l.includes(x))l.push(x)};
 V.SLOTS=24;V.DAY0=8*60;
 V.iintro=D.intro;
 // Cases playable in this build.
-const READY=['M01'];
-V.icases=D.cases.filter(c=>READY.includes(c.id));
+V.icases=D.cases;
 V.icase=id=>D.cases.find(c=>c.id===id);
 // Clients under eighteen come with a carer, who gives consent at 02.
-V.minor={};
+V.minor={M10:'何芳琪',T01:'鄭家銘',T10:'邱彥霖'};
 
 // ---------- People ----------
 // Staff of the institute, the hospital and the library, and the townspeople the script names.
@@ -41,12 +40,42 @@ person('minyue','蘇敏月','市場自治會幹事',{form:'woman',years:47,cut:'
   [[0,'school.gate','idle']],['哈囉！上次活動你有來嗎？','你好啊。']);
 person('driver','高志遠','公車司機兼站務員',{form:'man',years:50,cut:'crop',palette:['#2f5f8a','#5a85aa','#e6e2d6','#2f3640','#3a332c'],pace:1},
   [[0,'busstop.post','idle']],['下一班準時開。','要搭車嗎？']);
-// Where each case's own people wait: the client at the place where the case starts, the informant at the field visit.
-const POSTS={M01:{client:['陳柏松','早餐店老闆','man',46,'noodle.t2','read'],informant:['戴欣怡','印刷廠排版員','woman',33,'market.boxes','inspect']}};
-const LOOKS={陳柏松:{cut:'crop',palette:['#8a6a4a','#b0906a','#ece4d4','#3f3f3a','#3a322b']},戴欣怡:{cut:'tied',palette:['#4f6a8a','#7891ad','#efece4','#353b45','#3a302a']}};
-for(const c of V.icases)for(const [role,[name,title,form,years,at,act]] of Object.entries(POSTS[c.id]||{}))
-  if(!V.idOf(name))person(c.id.toLowerCase()+role[0],name,title,{form,years,pace:1,...LOOKS[name]},[[0,at,act]],[role==='client'?'你來啦。':'你好。']);
-
+person('jiang','江宥庭','細胞免疫研究員',{form:'man',years:44,cut:'parted',role:'science',pace:1},
+  [[0,'inst.desk','write']],['先說你想比較什麼。','嗯，坐。']);
+person('ye','葉承恩','腫瘤科醫師',{form:'man',years:48,cut:'parted',role:'clinic',pace:1.1},
+  [[0,'hosp.desk','write']],['長話短說，下一位病人在等。','你好。']);
+person('xu','許晴雯','病理醫師',{form:'woman',years:45,cut:'bob',role:'clinic',pace:1},
+  [[0,'hosp.path','inspect']],['描圖紙先拿去，位置要對齊。','你好。']);
+person('zhao','趙佩珊','個案管理師',{form:'woman',years:39,cut:'tied',role:'clinic',pace:1},
+  [[0,'hosp.counter','write']],['單據我排成時間線了，你看。','你好，要辦什麼？']);
+person('qian','郭其安','實證醫學館員',{form:'man',years:50,cut:'crop',pace:.95},
+  [[0,'hall.qian','read']],['這些人從哪一天算起？','你好。']);
+// Each case's own people: the client where the case starts and the informant at the field visit.
+// [name, title, form, years, post, what they do there]
+const POSTS={
+  M01:[['陳柏松','早餐店老闆','man',46,'noodle.t2','read'],['戴欣怡','印刷廠排版員','woman',33,'market.boxes','inspect']],
+  M02:[['黃若萍','照相館修片師','woman',34,'photo.a','inspect'],['黃子謙','游泳教練','man',29,'jetty.a','idle']],
+  M03:[['徐景佑','錄音師','man',41,'inn.a','read'],['游品蓁','飲料店調飲師','woman',27,'sundry.a','idle']],
+  M04:[['吳建和','修傘師傅','man',68,'busstop.a','idle'],['吳琬婷','書店裝幀師','woman',38,'hall.a','read']],
+  M05:[['施慧君','鎖店技師','woman',46,'plaza.a','idle'],['施映如','花攤攤主','woman',42,'market.a','inspect']],
+  M06:[['林添福','溫室管理員','man',57,'farm.a','inspect'],['曾美惠','機電行老闆','woman',51,'pond.a','idle']],
+  M07:[['鄧明德','鐘錶師','man',63,'pharmacy.a','idle'],['連秀美','郵務員','woman',58,'busstop.b','idle']],
+  M08:[['方予安','陶藝老師','woman',44,'school.a','idle'],['馬奕辰','窯場學徒','man',22,'cai.a','idle']],
+  M09:[['蘇嘉宏','霓虹招牌師傅','man',52,'station.a','idle'],['夏玉玲','五金行老闆娘','woman',54,'photo.b','idle']],
+  M10:[['何語柔','高中生，校刊攝影','woman',16,'hall.b','read'],['何芳琪','文具店店主','woman',45,'school.b','idle']],
+  T01:[['鄭宇翔','國中生，棒球隊記錄員','man',14,'field.a','idle'],['鄭家銘','球具店店員','man',44,'plaza.b','idle']],
+  T02:[['江麗芬','客運售票員','woman',49,'busstop.c','idle'],['戴明仁','退休調度員','man',70,'station.b','idle']],
+  T03:[['梁秀琴','雜糧行老闆','woman',60,'market.b','inspect'],['沈柏維','市場送貨員','man',24,'sundry.b','idle']],
+  T04:[['柯志宏','路跑活動攝影師','man',40,'jetty.b','idle'],['孟欣儀','運動用品店店長','woman',35,'field.b','idle']],
+  T05:[['蔡秋霞','漁港理貨員','woman',50,'quay.a','inspect'],['洪瑞麟','製冰廠技師','man',53,'netshed.a','inspect']],
+  T06:[['羅美芳','戲院售票主管','woman',52,'hall.c','idle'],['陸以文','戲院放映師','man',39,'photo.c','idle']],
+  T07:[['張文岳','地政測量員','man',46,'bridge.a','inspect'],['簡郁青','登山嚮導','woman',43,'busstop.d','idle']],
+  T08:[['林婉真','裁縫店打版師','woman',37,'salon.a','idle'],['葉怡伶','布行採購','woman',34,'sundry.c','inspect']],
+  T09:[['魏佳蓉','麵包坊師傅','woman',32,'noodle.a','idle'],['姚珮瑜','烘焙採購','woman',36,'hall.d','read']],
+  T10:[['邱小禾','國小學生，模型社社員','woman',9,'plaza.c','idle'],['邱彥霖','遊樂設施維修員','man',41,'school.c','inspect']]};
+for(const c of V.icases)(POSTS[c.id]||[]).forEach(([name,title,form,years,at,act],k)=>{
+  if(!V.idOf(name))person(c.id.toLowerCase()+(k?'i':'c'),name,title,{form,years,pace:1},[[0,at,act]],[k?'你好。':'你來啦。']);
+});
 // ---------- Rules: slots, version, cards, prediction, closing ----------
 V.played=V.played||{};
 const baseApply=V.apply;

@@ -1,233 +1,196 @@
-// Checks the village's conversations without a browser.
-//   node tools/playthrough.js [runs] [--case id[,id...]]
-// Static checks: every link, condition and effect parses; every fact a case needs exists and can
-// be earned; every planted mistake has a reachable correction. Then many random playthroughs:
-// after any random prefix a determined player must still be able to close each case, and at least
-// two different sets of evidence must reach a clear resolution. Cases worked with a professor must need
-// her (no clear resolution without her, or without asking her to look into anything), and every
-// named ending must be reached in some run.
+// Checks the internship cases without a browser.
+//   node tools/playthrough.js [the course script .md]
+// Given the course script, it also checks that every line a player may hear is spoken in the game.
+// For every playable case and both data versions, plays the routes the script prices and compares the
+// slots spent with the totals the script states: base, synchronized, with the side trip, and 乙 with its
+// review and one rejection. Then checks that every quoted line of the script a player may hear appears
+// in some conversation, that nothing past the last case leaked in, that no title, case number or paper
+// shows before the closing meeting, and that a case saved halfway resumes with the same version.
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const root = path.join(__dirname, '..');
 const ctx = {console}; ctx.window = ctx; ctx.globalThis = ctx; vm.createContext(ctx);
 const run = f => vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, {filename:f});
-// --case limits the run to some case files, so stories can be checked while others are unfinished.
-const only = (process.argv.find((a, i) => process.argv[i - 1] === '--case') || '').split(',').filter(Boolean);
-['cases.js', ...fs.readdirSync(root).filter(f => /^cases-.*\.js$/.test(f)).sort(), 'village-map.js', 'village-talk.js', 'village-people.js',
- ...fs.readdirSync(root).filter(f => /^village-case-.*\.js$/.test(f) && (!only.length || only.includes(f.slice(13, -3)))).sort()].forEach(run);
-const V = ctx.Village, L = ctx.villageLayout, cases = vm.runInContext('cases', ctx);
-V.linkFacts(cases);
-const base = V.nodes.slice(), RUNS = +(process.argv[2] > 0 ? process.argv[2] : 400);
+['village-map.js', 'village-talk.js', 'village-intern-data.js', 'village-people.js', 'village-intern.js'].forEach(run);
+const V = ctx.Village;
 let failures = 0;
 const fail = m => { failures++; console.log('FAIL', m); };
+const heard = new Set();
+const note = t => { if (t) heard.add(String(t)); };
 
-// ---- Static checks ----
-const tokens = e => String(e || '').trim().split(/\s+/).filter(Boolean);
-const produced = new Set();
-const all = [...base, ...V.rumorNodes(1), ...V.items];
-for (const n of all) {
-  for (const t of [...tokens(n.do), ...(n.opts || []).flatMap(o => tokens(o.do))]) if (/^(clue|tool|flag):/.test(t)) produced.add(t);
-  for (const o of n.opts || []) if (o.go && !V.node(o.go)) fail(n.id + ' links to missing ' + o.go);
-  const probe = V.fresh(1);
+// ---- Playing one route ----
+function fresh(id, ver) {
+  V.played = {[id]: [ver === 'A' ? 'B' : 'A']};
+  const s = V.fresh(7); s.flags.push('intern.opened');
+  return s;
+}
+// Opens what this person says first, or the topic with this id, and answers in order; each answer is a
+// function of the options shown (so a route can say "the one that is not the misreading").
+function talk(s, npc, topic, ...answers) {
+  const speaker = V.role(s, npc);
+  let n = V.forced(s, speaker);
+  if (topic) n = n && n.id.endsWith(topic) ? n : V.topics(s, speaker).find(x => x.id.endsWith(topic));
+  if (!n) throw Error('nothing to say with ' + npc + (topic ? ' about ' + topic : '') + ' (flags ' + s.flags.filter(f => f.includes('.')).join(' ') + ')');
+  note(n.ask); V.open(s, n); note(V.say(s, n));
+  for (const pickOne of answers) {
+    const opts = V.options(s, n); opts.forEach(o => note(o.t));
+    const o = pickOne(opts, n);
+    if (!o) throw Error(n.id + ': no such answer among ' + opts.map(x => x.t.slice(0, 12)).join(' | '));
+    const next = V.choose(s, n, o);
+    if (!next) return n;
+    n = next; V.open(s, n); note(V.say(s, n));
+  }
+  V.options(s, n).forEach(o => note(o.t));
+  return n;
+}
+const by = text => opts => opts.find(o => o.t === text);
+const go = id => opts => opts.find(o => o.go && o.go.endsWith(id));
+
+// The route the script calls base; `opt` adds the synchronized request, the side trip, or a rejection.
+function route(c, ver, opt = {}, s = fresh(c.id, ver)) {
+  const X = c.id, who = n => V.idOf(n);
+  talk(s, who(c.client), '.01', go('.01a'), by(c.s02.say));
+  if (s.ic?.ver !== ver) throw Error(X + ' drew ' + s.ic?.ver + ' instead of ' + ver);
+  talk(s, who(c.mentor), '.03', go(opt.sync ? '.03r2' : '.03r1'));
+  talk(s, who(c.informant), '.04', go('.04p'), go('.04ok'));
+  talk(s, 'nurse', '.06', go('.06f'));
+  talk(s, who(c.hospital), '.06r', go('.06ok'));
+  talk(s, who(c.librarian), opt.sync ? '.08y' : '.08', go('.08a'));
+  if (opt.side) talk(s, who(c.s09.local.who), '.09', go('.09a'));
+  talk(s, who(c.s09b.who), '.9b', go('.9br'));
+  talk(s, 'xiaoman', '.10', go('.10r' + (ver === 'B' ? 1 : 0)));
+  talk(s, 'xiaoman', '.12', by(c.s14.next[0]));
+  if (ver === 'B') talk(s, who(c.hospital), '.15b');
+  if (opt.reject) talk(s, who(c.s16.who), '.16', by(c.s16.overreach));
+  talk(s, who(c.s16.who), '.16', go('.16' + ver), go('.16ok'));
+  talk(s, who(c.mentor), '.17', go('.17r'));
+  if (opt.side) talk(s, who(c.client), '.18' + ver + 's', go('.18e'));
+  else talk(s, who(c.client), '.18' + ver);
+  if (opt.stop) return s;
+  const closed = talk(s, who(c.mentor), '.19', opts => opts[0]);
+  // The closing panel (game.js) shows what is handed in and the take-home report.
+  note(c.s19.deliver); note(c.homework);
+  const rec = s.done[s.done.length - 1];
+  if (!rec || rec.id !== X) throw Error(X + ' did not close at ' + closed.id);
+  return s;
+}
+
+for (const c of V.icases) {
+  const t = c.s19.totals;
+  const plans = [
+    ['甲 base', 'A', {}, t.base], ['甲 synchronized', 'A', {sync:true}, t.sync], ['甲 with the side trip', 'A', {side:true}, t.side],
+    ['乙 base with its review', 'B', {}, t.base + c.s15.Bcost], ['乙 with its review and one rejection', 'B', {reject:true}, t.worst]];
+  for (const [name, ver, opt, want] of plans) {
+    try {
+      const s = route(c, ver, opt), rec = s.done.at(-1);
+      if (rec.slots !== want) fail(c.id + ' ' + name + ': ' + rec.slots + ' slots, the script says ' + want);
+      const kind = opt.reject ? 'corrected' : 'plain';
+      if (rec.kind !== kind) fail(c.id + ' ' + name + ': closed as ' + rec.kind + ', expected ' + kind);
+      if (s.ic || s.flags.includes('case.on')) fail(c.id + ' ' + name + ': still open after the meeting');
+    } catch (e) { fail(c.id + ' ' + name + ': ' + e.message); }
+  }
+  // The other paths the script names: deferring, the misleading reading, misreading the original twice,
+  // the side trip's other answers, a wrong turn at 09b, holding back, and the wrong next step.
   try {
-    for (const e of [n.if, ...(n.opts || []).map(o => o.if)]) tokens(e).flatMap(x => x.split('|')).forEach(x => V.test(probe, x));
-    V.apply(probe, n.do); (n.opts || []).forEach(o => V.apply(probe, o.do));
-  } catch (e) { fail(n.id + ': ' + e.message); }
-  for (const t of [n.if, ...(n.opts || []).map(o => o.if)].flatMap(tokens).flatMap(t => t.split('|')).map(t => t.replace(/^!/, ''))) {
-    if (/^(clue|tool):/.test(t) && !all.some(m => [m.do, ...(m.opts || []).map(o => o.do)].some(d => tokens(d).includes(t)))) fail(n.id + ' waits on ' + t + ', which nothing gives');
-    if (/^clue:/.test(t)) { const id = t.slice(5); if (!V.factText(id)) fail(n.id + ' tests unknown clue ' + id); }
+    const X = c.id, s = fresh(X, 'A'), who = n => V.idOf(n);
+    talk(s, who(c.client), '.01', go('.01c'));
+    talk(s, 'nurse', '.01n');
+    talk(s, who(c.client), '.01', go('.01b'), by(c.s02.say));
+    talk(s, who(c.mentor), '.03', go('.03r3'));
+    talk(s, who(c.librarian), '.08', go('.08c'));
+    talk(s, who(c.librarian), '.08', go('.08b'));
+    talk(s, who(c.librarian), '.08', go('.08a'));
+    talk(s, 'xiaoman', '.03m');
+    talk(s, who(c.informant), '.04', go('.04p'), go('.05'), by(c.s05.opts[1]));
+    talk(s, who(c.s09.local.who), '.09', go('.09c'));
+    talk(s, who(c.s09.local.who), '.09', go('.09b'));
+    talk(s, 'nurse', '.06', go('.06s'));
+    talk(s, who(c.hospital), '.07');
+    talk(s, who(c.hospital), '.06r', go('.06m0'));
+    talk(s, who(c.hospital), '.06r', go('.06m1'));
+    talk(s, who(c.hospital), '.06r', go('.06ok'));
+    talk(s, who(c.s09.ask), '.09q');
+    talk(s, who(c.informant), '.04q', go('.04ok'));
+    talk(s, who(c.s09b.who), '.9b', go('.9bw'));
+    const back = {field:c.informant, side:c.s09.local.who, entry:c.s01.bystander?.who || c.client}[c.s09b.back];
+    talk(s, who(back), '.9bf');
+    talk(s, who(c.s09b.who), '.9b', go('.9bs'));
+    talk(s, 'xiaoman', '.10', go('.10r2'));
+    talk(s, 'xiaoman', '.11'); talk(s, 'xiaoman', '.13s');
+    talk(s, 'xiaoman', '.12', by(c.s14.next[1]));
+    talk(s, who(c.hospital), '.15a'); talk(s, who(c.hospital), '.15x');
+    talk(s, who(c.s16.who), '.16', go('.16h'));
+    talk(s, who(c.mentor), '.17', go('.17w'));
+    talk(s, who(c.librarian), '.17v' + who(c.librarian), opts => opts[1]);
+    talk(s, who(c.mentor), '.17', go('.17r'));
+    talk(s, who(c.client), '.18x');
+    talk(s, who(c.client), '.18l', go('.18e'));
+    talk(s, who(c.mentor), '.19', opts => opts[0]);
+    const rec = s.done.at(-1);
+    if (rec.kind !== 'limited') fail(c.id + ' the long way closed as ' + rec.kind + ', expected limited');
+    // The misleading reading, two misreadings and the wrong turn: none of them costs past its first time.
+    const t = c.s19.totals, want = t.base + 1 + 1 + 1 + c.s09.cost + 1 + 1;
+    if (rec.slots !== want) fail(c.id + ' the long way: ' + rec.slots + ' slots, expected ' + want);
+  } catch (e) { fail(c.id + ' the long way: ' + e.message); }
+  // A save taken halfway resumes in the same version, with the same slots.
+  for (const ver of ['A', 'B']) {
+    try {
+      const s = fresh(c.id, ver), who = n => V.idOf(n);
+      talk(s, who(c.client), '.01', go('.01a'), by(c.s02.say));
+      talk(s, who(c.mentor), '.03', go('.03r1'));
+      const back = JSON.parse(JSON.stringify(s));
+      V.played = {};
+      talk(back, who(c.informant), '.04', go('.04p'), go('.04ok'));
+      if (back.ic.ver !== ver || back.ic.slots !== 4) fail(c.id + ' resumed as ' + back.ic.ver + ' with ' + back.ic.slots + ' slots');
+    } catch (e) { fail(c.id + ' resume ' + ver + ': ' + e.message); }
   }
-  for (const t of [...tokens(n.do), ...(n.opts || []).flatMap(o => tokens(o.do))]) if (t.startsWith('clue:') && !V.factText(t.slice(5))) fail(n.id + ' gives unknown clue ' + t.slice(5));
-}
-// The map: every place a schedule, door or item names must exist, and two people never stand on
-// the same spot at the same hour.
-const occupied = {};
-for (const p of V.people) {
-  if (!L.doors[p.id]) fail(p.id + ' has no front door');
-  p.day.forEach((e, k) => {
-    const sp = e[1] === 'hide' ? e[2] : e[1];
-    if (sp !== 'home' && !L.spots[sp]) fail(p.id + ' walks to missing spot ' + sp);
-    if (e[1] === 'home' || e[1] === 'hide') return;
-    const end = p.day[k + 1]?.[0] ?? 24;
-    for (const [other, a, b] of occupied[sp] || []) if (e[0] < b && a < end) fail(p.id + ' and ' + other + ' both stand at ' + sp + ' around ' + Math.max(e[0], a) + 'h');
-    (occupied[sp] ||= []).push([p.id, e[0], end]);
-  });
-}
-for (const it of V.items) for (const at of [].concat(it.at || [])) if (!L.spots[at]) fail(it.id + ' rests on missing spot ' + at);
-const tested = new Set(all.flatMap(n => [n.if, ...(n.opts || []).map(o => o.if)]).flatMap(tokens).flatMap(t => t.split('|')).map(t => t.replace(/^!/, '')));
-if (!only.length) for (const id of Object.keys(V.tools)) if (![...tested].some(t => t === 'tool:' + id)) fail('tool ' + id + ' is never needed for anything');
-// Numbers a villager says while handing over a fact must come from that case's records, or be a
-// publication year listed in the case (checked against PubMed).
-for (const c of V.cases) {
-  const record = JSON.stringify([c.original.rows, c.original.decisions, c.original.intro, c.original.hook]) + (c.years || []).join(' ');
-  for (const n of all.filter(n => n.case === c.id)) {
-    const gives = [n.do, ...(n.opts || []).map(o => o.do)].flatMap(tokens).some(t => t.startsWith('clue:' + c.id + '/'));
-    if (!gives) continue;
-    for (const d of (Array.isArray(n.say) ? n.say.join(' ') : String(n.say || '')).match(/\d+/g) || []) if (!record.includes(d)) fail(n.id + ' says the number ' + d + ', which is not in the case records');
-  }
-}
-for (const c of V.cases) {
-  for (const id of c.needs) if (!produced.has('clue:' + id)) fail(c.id + ' needs ' + id + ', which nothing gives');
-  const finals = base.filter(n => n.case === c.id && n.opts?.some(o => o.verdict));
-  if (!finals.length) fail(c.id + ' has no closing conversation');
-  for (const f of finals) {
-    const decs = f.opts.map(o => o.dec).sort().join();
-    if (decs !== c.decisions.map((d, i) => i).join()) fail(f.id + ' does not offer every original decision');
-    f.opts.forEach(o => { if ((o.verdict === 'right') !== Boolean(c.decisions[o.dec][2])) fail(f.id + ' marks decision ' + o.dec + ' wrongly'); });
-  }
-  for (const [err, fix] of Object.entries(c.errors || {})) {
-    if (!all.some(n => n.err === err)) fail(c.id + ' lists mistake ' + err + ' that nobody says');
-    if (!produced.has('clue:' + fix)) fail(c.id + ' mistake ' + err + ' is corrected by ' + fix + ', which nothing gives');
-  }
-  for (const n of all.filter(n => n.err)) if (!(c.errors || {})[n.err] && n.case === c.id) fail(n.id + ' says an unlisted mistake ' + n.err);
+  // Replays draw the version not yet played.
+  V.played = {[c.id]: ['A']}; let s = V.fresh(3); s.flags.push('intern.opened');
+  talk(s, V.idOf(c.client), '.01', go('.01a'), by(c.s02.say));
+  if (s.ic.ver !== 'B') fail(c.id + ' replay drew ' + s.ic.ver + ' after 甲');
 }
 
-// ---- Playthroughs ----
-function rng(seed) { let x = seed >>> 0 || 1; return () => ((x = Math.imul(x ^ x >>> 15, 2246822507) ^ Math.imul(x ^ x >>> 13, 3266489909), x ^= x >>> 16) >>> 0) / 2 ** 32; }
-// The browser knows who is standing nearby; here each check is a coin toss per playthrough step.
-let nearby = () => false;
-V.presence = npc => nearby(npc);
-// An hour passes while the investigator walks around; after dark they sleep until the next morning.
-const DAY_START = 6 * 60 + 50, NIGHT = 19 * 60 + 30;
-function pass(s) { s.min += 60; if (s.min >= NIGHT) { s.day++; s.min = DAY_START; } }
-const waiting = (s, caseId) => Object.keys(s.runs).some(k => k.startsWith(caseId + '.') && !V.test(s, 'ready:' + k) && !s.flags.includes(caseId + '.res.' + k.slice(caseId.length + 1)));
-function actions(s) {
-  if (s.pending) return [{n:V.node(s.pending), resume:true}];
-  const out = [];
-  for (const p of V.people) for (const n of V.topics(s, p.id)) out.push({n});
-  for (const p of V.people) { const f = V.forced(s, p.id); if (f) out.push({n:f}); }
-  for (const it of V.items_here(s)) if (!it.noplace) out.push({n:it});
-  return out;
-}
-function play(n, s, choose, resume, abandon) {
-  let guard = 0;
-  while (n && guard++ < 20) {
-    if (!resume) V.open(s, n);
-    resume = false;
-    if (abandon && abandon()) return;
-    const opts = V.options(s, n);
-    if (!opts.length) return;
-    const o = choose(opts, n);
-    if (!o) return;
-    n = V.choose(s, n, o);
+// ---- All twenty on one save, one after another ----
+{
+  const s = V.fresh(11); s.flags.push('intern.opened'); V.played = {};
+  for (const c of V.icases) {
+    try {
+      const before = s.done.length;
+      V.played = {[c.id]: ['B']}; route(c, 'A', {}, s);
+      if (s.done.length !== before + 1) fail(c.id + ' did not close on the shared save');
+    } catch (e) { fail(c.id + ' on the shared save: ' + e.message); }
   }
 }
-const isClosing = n => n.opts?.some(o => o.verdict);
-// A determined player: tries every unspent conversation and item, keeps choices polite, and closes
-// the case with the right answer once every topic has run dry.
-const careful = (opts, n) => {
-  if (/\.lab\.mech$/.test(n.id)) {
-    const ok = opts.find(o => /clue:\w+\.mech/.test(o.do || ''));
-    return ok || (careful.giveUp ? opts.find(o => /mech\.thin/.test(o.do || '')) : opts.find(o => o.keep));
-  }
-  if (/\.lab\.design$/.test(n.id)) { const d = opts.filter(o => !o.keep); return d.length ? d[Math.floor(careful.r() * d.length)] : opts[0]; }
-  return opts.find(o => /trust:\w+\+/.test(o.do || '')) || opts.find(o => !/trust:\w+-/.test(o.do || '') && !o.verdict && !o.keep) || opts.find(o => !o.keep) || opts[0];
-};
-function finish(s, caseId, r) {
-  careful.giveUp = false; careful.r = r;
-  for (let round = 0; round < 90; round++) {
-    const q = V.quest(s, caseId); if (q.state === 'closed') return true;
-    if (s.pending) { const a = actions(s)[0]; play(a.n, s, (opts, n) => opts.find(o => o.verdict === 'right') || careful(opts, n), true); continue; }
-    const acts = actions(s).filter(a => !isClosing(a.n));
-    const fresh = acts.filter(a => !(a.n.model && V.options(s, a.n).length === 0 && s.spent.includes(a.n.id)));
-    if (!fresh.length) {
-      const fin = actions(s).find(a => isClosing(a.n) && a.n.case === caseId);
-      if (!fin) return false;
-      play(fin.n, s, opts => opts.find(o => o.verdict === 'right') || opts[0]);
-      continue;
-    }
-    const before = JSON.stringify([s.clues, s.flags, s.spent, s.tools]);
-    for (const a of fresh) play(a.n, s, careful);
-    if (before === JSON.stringify([s.clues, s.flags, s.spent, s.tools])) {
-      if (waiting(s, caseId)) { pass(s); continue; }
-      if (!careful.giveUp && V.nodes.some(n => n.id === caseId + '.lab.mech') && !s.flags.includes(caseId + '.mech.done')) { careful.giveUp = true; continue; }
-      const fin = actions(s).find(a => isClosing(a.n) && a.n.case === caseId);
-      if (!fin) return false;
-      play(fin.n, s, opts => opts.find(o => o.verdict === 'right') || opts[0]);
-    }
-  }
-  return V.quest(s, caseId).state === 'closed';
-}
-const tally = {};
-for (const c of V.cases) tally[c.id] = {clear:0, shaky:0, wrong:0, stuck:0, routes:new Set(), fixed:new Set(), random:{clear:0, shaky:0, wrong:0, open:0}, endings:new Set(), partners:new Set()};
-for (let k = 1; k <= RUNS; k++) {
-  const r = rng(k * 7919), s = V.fresh(k);
-  V.nodes = base.concat(V.rumorNodes(k));
-  nearby = () => r() < .35;
-  // Random play wanders across every loaded case, so it gets more steps when more cases share the village.
-  const steps = Math.floor(r() * 40 * Math.max(2, V.cases.length));
-  for (let i = 0; i < steps; i++) {
-    if (!s.pending && r() < .08) { pass(s); continue; }
-    const acts = actions(s); if (!acts.length) break;
-    const a = acts[Math.floor(r() * acts.length)];
-    play(a.n, s, opts => opts[Math.floor(r() * opts.length)], a.resume, () => r() < .1);
-  }
-  for (const c of V.cases) {
-    const t = tally[c.id], q = V.quest(s, c.id);
-    t.random[q.state === 'closed' ? q.outcome : 'open']++;
-    if (q.state === 'closed') t.endings.add(V.ending(s, c.id));
-    for (const [err, fix] of Object.entries(c.errors || {})) if (s.clues.includes(fix)) t.fixed.add(err);
-    if (q.state !== 'closed' && !finish(s, c.id, r)) { t.stuck++; if (t.stuck <= 3) console.log('STUCK', c.id, 'seed', k, 'state', q.state, 'flags', s.flags.filter(f => f.startsWith(c.id)).join(' '), 'trust', JSON.stringify(s.trust)); }
-    if (q.state === 'closed') {
-      t[q.outcome]++;t.endings.add(V.ending(s, c.id));
-      for (const [err, fix] of Object.entries(c.errors || {})) if (s.clues.includes(fix)) t.fixed.add(err);
-      if (q.outcome === 'clear') t.partners.add(V.partner(s));
-      if (q.outcome === 'clear') t.routes.add(s.spent.filter(id => id.startsWith(c.id + '.') && V.node(id)?.npc).map(id => V.node(id).npc).filter((v, i, a) => a.indexOf(v) === i).sort().join('+'));
-    }
+
+// ---- Nothing names the case before its closing meeting ----
+const before = [...heard].filter(t => !t.includes(V.icases[0]?.s19.say));
+for (const c of V.icases) {
+  for (const t of before) {
+    if (t.includes(c.title)) fail('the title of ' + c.id + ' shows in: ' + t.slice(0, 40));
+    if (new RegExp('\\b' + c.id + '\\b').test(t)) fail(c.id + ' is named in: ' + t.slice(0, 40));
+    if (t.includes(c.paper.pmid)) fail('the paper of ' + c.id + ' shows in: ' + t.slice(0, 40));
   }
 }
-// Knock out one source at a time (a person's lines in this case, or one item) and check that a
-// clear resolution is still reachable. The person who opens the case and the one who closes it
-// are excluded: without them there is no case.
-const knockouts = {};
-for (const c of V.cases) {
-  const mine = base.filter(n => n.case === c.id);
-  const essential = new Set(mine.filter(n => n.opts?.some(o => o.verdict || /quest:\w+=active/.test(o.do || '')) || /quest:\w+=active/.test(n.do || '')).map(n => n.npc));
-  essential.add('prof');
-  const sources = [...new Set(mine.map(n => n.npc))].filter(p => !essential.has(p)).map(p => ['npc', p]).concat(V.items.filter(i => i.case === c.id && !i.noplace).map(i => ['item', i.id]));
-  const itemsAll = V.items.slice();
-  for (const [kind, id] of sources) {
-    let ok = false;
-    for (let k = 1; k <= 300 && !ok; k++) {
-      const r = rng(k * 104729), s = V.fresh(k);
-      V.nodes = base.filter(n => !(kind === 'npc' && n.case === c.id && n.npc === id)).concat(V.rumorNodes(k));
-      V.items = kind === 'item' ? itemsAll.filter(i => i.id !== id) : itemsAll;
-      nearby = () => r() < .35;
-      finish(s, c.id, r);
-      ok = V.quest(s, c.id).outcome === 'clear';
-    }
-    V.items = itemsAll;
-    (knockouts[c.id] ||= []).push(id + (ok ? '' : ' (BLOCKS)'));
-    if (!ok) fail(c.id + ': without ' + id + ' no clear resolution is reachable');
+
+// ---- Every line a player may hear is spoken somewhere ----
+const md = process.argv[2];
+if (md && fs.existsSync(md)) {
+  const text = fs.readFileSync(md, 'utf8'), corpus = [...heard].join('\n');
+  const end = text.indexOf('\n## 六、');
+  if (end < 0) fail('the script has no section 六 to stop before');
+  for (const c of V.icases) {
+    const a = text.indexOf('\n# ' + c.id + '　'), b = text.indexOf('\n# ', a + 3);
+    const part = text.slice(a, b < 0 || b > end ? end : b).split('\n')
+      // Lines only teachers and writers read. The answer key at 04 and the kind of error named at 16 are grading notes.
+      .filter(l => !/^\*\*(教師與編劇用|導演提示|館員備註|教師解說|課後另發|原始研究)\*\*/.test(l) && !/^(學生若|若能指出|保留 |否則)/.test(l)).join('\n');
+    const quotes = [...part.matchAll(/「((?:[^「」]|「[^「」]*」)+)」/g)].map(m => m[1]);
+    // 「甲版的X，或乙版的Y」 names one option per data version; each half is what that version shows.
+    const said = q => { const v = q.match(/^甲版的(.+)，或乙版的(.+)$/); return v ? corpus.includes(v[1].trim()) && corpus.includes(v[2].trim()) : corpus.includes(q); };
+    const missing = [...new Set(quotes)].filter(q => !said(q) && q !== c.s04.key && q !== c.s16.fallacy && (V.minor[c.id] || q !== c.s02.guardian));
+    for (const q of missing) fail(c.id + ' never says 「' + q.slice(0, 50) + '」');
   }
-}
-// Without the partner professor, or without asking them to look into anything, no clear resolution.
-const blockedWithout = (c, drop) => {
-  for (let k = 1; k <= 200; k++) {
-    const r = rng(k * 15485863), s = V.fresh(k);
-    V.nodes = base.filter(n => !drop(n)).concat(V.rumorNodes(k));
-    nearby = () => r() < .35;
-    finish(s, c.id, r);
-    if (V.quest(s, c.id).outcome === 'clear') return false;
-  }
-  return true;
-};
-for (const c of V.cases.filter(c => c.lab)) {
-  if (!blockedWithout(c, n => n.case === c.id && n.npc === 'prof')) fail(c.id + ': a clear resolution is reachable without the professor');
-  if (!blockedWithout(c, n => n.id === c.id + '.lab.design')) fail(c.id + ': a clear resolution is reachable without any experiment');
-  const expect = ['clear', 'shaky.thin', 'shaky.alone', ...c.decisions.map((d, i) => d[2] ? null : 'wrong.' + i).filter(Boolean)];
-  if (c.lab.mechanism.opts.some(o => !o.right)) expect.push('shaky.misled');
-  for (const e of expect) if (!tally[c.id].endings.has(e)) fail(c.id + ': ending ' + e + ' was never reached');
-}
-for (const c of V.cases) {
-  const t = tally[c.id];
-  console.log(c.id.padEnd(8), 'random play:', JSON.stringify(t.random), '| determined:', 'clear', t.clear, 'shaky', t.shaky, 'wrong', t.wrong, 'stuck', t.stuck, '| clear routes', t.routes.size);
-  if (t.stuck) fail(c.id + ' soft-locked in ' + t.stuck + ' of ' + RUNS + ' runs');
-  console.log('         knocked out one at a time, clear still reachable without:', knockouts[c.id].join(', '));
-  console.log('         endings reached:', [...t.endings].sort().join(', '), '| clear with:', [...t.partners].map(p => V.profs[p] || p).join(', '));
-  // Either professor must be able to see every case through.
-  if (c.lab) for (const p of Object.keys(V.profs)) if (!t.partners.has(p)) fail(c.id + ': no clear resolution with ' + V.profs[p]);
-  for (const err of Object.keys(c.errors || {})) if (!t.fixed.has(err)) fail(c.id + ' mistake ' + err + ' was never corrected in any run');
-}
-console.log(failures ? failures + ' problem(s)' : 'All checks passed (' + V.cases.length + ' case(s), ' + RUNS + ' runs).');
+  if (V.icases.some(c => JSON.stringify(c).includes('跨案回訪'))) fail('text from section 六 is in the case data');
+} else console.log('(no course script given; quote check skipped)');
+
+console.log(failures ? failures + ' failures' : 'All checks passed: ' + V.icases.length + ' cases, ' + heard.size + ' lines heard');
 process.exit(failures ? 1 : 0);

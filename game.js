@@ -533,7 +533,7 @@ function closing(rec) {
     '<h3>改過想法的地方</h3>' + (rec.fixes.length ? '<ul>' + rec.fixes.map(k => '<li>' + esc(fixText(c, k)) + '</li>').join('') + '</ul>' : '<p>沒有需要收回的判讀。</p>') +
     '<h3>這一局</h3><p>' + V.kindName[rec.kind] + '，' + (rec.side ? '走過選修的支線' : '沒有走選修的支線') + '，資料是' + (rec.ver === 'A' ? '甲' : '乙') + '版。共用 ' + rec.slots +
     ' 格。這件的參考：基準 ' + t.base + ' 格，同步 ' + t.sync + ' 格，加支線 ' + t.side + ' 格，乙版複核加一次退件 ' + t.worst + ' 格。</p>' +
-    (rec.slots > t.base ? '<p>' + esc(c.mentor) + '：「' + esc(V.iintro.shortcut) + '」</p>' : '') +
+    (rec.slots > t.base + (rec.ver === 'B' ? c.s15.Bcost : 0) ? '<p>' + esc(c.mentor) + '：「' + esc(V.iintro.shortcut) + '」</p>' : '') +
     '<h3>背後的研究</h3><p><a target="_blank" rel="noopener" href="https://pubmed.ncbi.nlm.nih.gov/' + c.paper.pmid + '/">' + esc(c.paper.cite) + '</a></p>' +
     '<h3>課後另發</h3><p>個人報告：' + esc(c.homework) + '</p>' +
     '<p class="lead">文獻支持研究問題。所有數字、分支、姓名及角色台詞皆為模擬，未引用真實病人的說話。</p>');
