@@ -128,12 +128,13 @@ const animals=[
   {species:'gull',x:-118,z:25.6},{species:'gull',x:-120,z:30,flying:true},
   {species:'butterfly',x:-122,z:-38},{species:'butterfly',x:130,z:-43}
 ];
-// Vehicles on the main street: eastbound in the south lane, westbound in the north lane.
+// Vehicles on the main street: eastbound in the south lane, westbound in the north lane. A scooter's rider
+// is one of the village's people (models/people).
 root.villageTraffic=[
   // They come in from the station square in the west and leave at the farm road's end in the east.
-  {kind:'scooter',color:'#8f1f24',z:4.1,dir:1,speed:7.5,from:-111,to:138},{kind:'scooter',color:'#d8d4c8',z:7.9,dir:-1,speed:6.8,from:-111,to:138},
-  {kind:'truck',color:'#2f5f9e',z:4.3,dir:1,speed:5.6,from:-111,to:138},{kind:'scooter',color:'#2d4a68',z:7.8,dir:-1,speed:8.2,from:-111,to:138},
-  {kind:'truck',color:'#d9d6cc',z:7.7,dir:-1,speed:6.2,from:-111,to:138},{kind:'scooter',color:'#3f8a5a',z:4.1,dir:1,speed:7,from:-111,to:138},
+  {kind:'scooter',color:'#8f1f24',z:4.1,dir:1,speed:7.5,from:-111,to:138,rider:'Male_Adult_05'},{kind:'scooter',color:'#d8d4c8',z:7.9,dir:-1,speed:6.8,from:-111,to:138,rider:'Female_Adult_07_gray'},
+  {kind:'car',color:'#2f5f9e',z:4.3,dir:1,speed:5.6,from:-111,to:138},{kind:'scooter',color:'#2d4a68',z:7.8,dir:-1,speed:8.2,from:-111,to:138,rider:'Wood_Male_01'},
+  {kind:'car',color:'#d9d6cc',z:7.7,dir:-1,speed:6.2,from:-111,to:138},{kind:'scooter',color:'#3f8a5a',z:4.1,dir:1,speed:7,from:-111,to:138,rider:'Female_Adult_14_gray'},
   // A fishing boat working along the coast, well offshore.
   {kind:'boat',z:78,dir:-1,speed:2.4,y:-1,turn:-Math.PI/2,range:170,sea:true,start:40}
 ];

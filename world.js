@@ -539,6 +539,35 @@ function invertRigid(m){
   const o=new Float32Array(16);for(let c=0;c<3;c++)for(let r=0;r<3;r++)o[c*4+r]=m[r*4+c];
   for(let r=0;r<3;r++)o[12+r]=-(o[r]*m[12]+o[4+r]*m[13]+o[8+r]*m[14]);o[15]=1;return o;
 }
+// A scooter rider sits on the saddle with the feet on the floorboard and both hands on the grips. The pose is
+// fixed to the scooter (built facing +z), so it is solved once for the body's own arm lengths and then
+// carried by the scooter's matrix.
+function riderPose(rig){
+  const bones=[],child=(i,p,m)=>bones[i]=mul(p,m),hip=[1.01,-.21],L1=.418,L2=.386,ankle=[.40,.14];
+  child(0,trs(0,hip[0]-.862,hip[1]),trs(0,.862,0));
+  child(1,bones[0],trs(0,.02,0,.4));
+  child(2,bones[1],trs(0,rig?rig.neck[1]:.470,rig?rig.neck[2]:0,-.3));
+  // Legs, in the side plane: thigh forward from the hip, calf down to the ankle, foot flat on the board.
+  const d=Math.hypot(hip[0]-ankle[0],ankle[1]-hip[1]),toward=Math.atan2(ankle[1]-hip[1],hip[0]-ankle[0]);
+  const thigh=toward+Math.acos(clamp((L1*L1+d*d-L2*L2)/(2*L1*d),-1,1)),knee=[hip[0]-L1*Math.cos(thigh),hip[1]+L1*Math.sin(thigh)];
+  const calf=Math.atan2(ankle[1]-knee[1],knee[0]-ankle[0]);
+  for(const sign of [-1,1]){const leg=sign<0?9:12;
+    child(leg,bones[0],trs(sign*.084,0,0,-thigh));child(leg+1,bones[leg],trs(0,-L1,0,thigh-calf));child(leg+2,bones[leg+1],trs(0,-L2,0,calf))}
+  // Arms: two-bone reach from the shoulder to the grip, elbows out and down, palms turned onto the grips.
+  const B=bones[1],I=invertRigid(B),at=(m,p,w=1)=>[0,1,2].map(r=>m[r]*p[0]+m[4+r]*p[1]+m[8+r]*p[2]+w*m[12+r]);
+  for(const sign of [-1,1]){const arm=sign<0?3:6,up=rig?rig.upper:.270,fo=rig?rig.fore:.234;
+    const S=[sign*(rig?rig.shoulder[0]:.186),rig?rig.shoulder[1]:.416,rig?rig.shoulder[2]:0];
+    const T=at(I,[sign*.35,1.14,.30]),pole=at(I,[sign*.55,-.8,-.25],0),D=sub(T,S),u=norm(D),reach=Math.min(Math.hypot(...D),up+fo-.002);
+    const ca=clamp((up*up+reach*reach-fo*fo)/(2*up*reach),-1,1),sa=Math.sqrt(1-ca*ca),v=norm(sub(pole,u.map(c=>c*dot(pole,u))));
+    const E=S.map((c,k)=>c+up*(ca*u[k]+sa*v[k])),W=S.map((c,k)=>c+reach*u[k]),du=norm(sub(E,S));
+    const rx=Math.atan2(-du[2],-du[1]),rz=Math.asin(clamp(du[0],-1,1)),R=trs(0,0,0,rx,0,rz),f=norm(sub(W,E));
+    const fl=[0,4,8].map(c=>R[c]*f[0]+R[c+1]*f[1]+R[c+2]*f[2]);
+    child(arm,B,trs(S[0],S[1],S[2],rx,0,rz));
+    child(arm+1,bones[arm],mul(trs(0,-up,0,Math.atan2(-fl[2],-fl[1]),0,Math.asin(clamp(fl[0],-1,1))),trs(0,0,0,0,sign,0)));
+    child(arm+2,bones[arm+1],trs(0,-fo,0));
+  }
+  const out=new Float32Array(240);bones.forEach((m,i)=>out.set(m,i*16));return out;
+}
 function propAmount(a){return ['read','inspect','write','annotate'].includes(a.action)?a.working||0:0}
 // Pick the rendered surface in the local coordinates of its bone. The triangle
 // bounds group fingers, clothing and handheld props without a screen-space hitbox.
@@ -817,6 +846,8 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
        // The drawn figure's GPU copy is no longer needed; its CPU copy still answers clicks.
        const m=a===player?playerMesh:actorMeshes[a.index];if(m&&m.id){gl.deleteBuffer(m.id);const k=resources.buffers.indexOf(m.id);if(k>=0)resources.buffers.splice(k,1);freed+=m.count*24;m.id=null}}).catch(()=>{}));
    }
+   for(const v of traffic)if(v.rider){if(!bodies.has(v.rider))bodies.set(v.rider,loadBody(v.rider));
+     v.motionSet=/Female/.test(v.rider)?'f':'m';jobs.push(bodies.get(v.rider).then(body=>{v.riderLocal=riderPose(body.rig);v.riderBody=body}).catch(()=>{}))}
    await Promise.all(jobs);window.harborPeople={bodies:bodies.size,people:people.size,freedMB:+(freed/1e6).toFixed(1)};
  }
  async function loadMotion(){
@@ -911,22 +942,30 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  const actorMeshes=actors.map(a=>a.type==='item'?null:buf(actorGeometry(a.index,false,a.name,caseId),true)),playerMesh=buf(actorGeometry(0,true,'調查員',caseId),true);
  const wildlife=window.createHarborWildlife?.(build=>{const geo=[];build(shapeWriter(()=>geo));return buf(geo)},trs,mul,setup);
  let animalsNow=[];
- // Traffic on the main street: scooters and a small truck, each driving one lane end to end, then
- // gone for a while. A vehicle waits while the investigator stands in its lane just ahead.
+ // Traffic on the main street: scooters and cars, each driving one lane end to end, then gone for a while.
+ // A vehicle waits while the investigator stands in its lane just ahead. A scooter carries a seated rider in
+ // a helmet: one of the village's people once the bodies load, a drawn figure until then.
  const traffic=(window.villageTraffic||[]).map((v,k)=>{const geo=[];window.villageVehicleModel?.(shapeWriter(()=>geo),v.kind,v.color);
-   return {...v,mesh:buf(geo,true),x:0,on:false,next:v.sea?0:4+k*9}});
+   const far=[];if(!v.sea)window.villageVehicleModel?.(shapeWriter(()=>far),v.kind,v.color,true);
+   const out={...v,mesh:buf(geo,true),lite:far.length?buf(far,true):null,x:0,on:false,next:v.sea?0:4+k*9};
+   if(v.rider){const hat=[],w=shapeWriter(()=>hat),c=['#e8e4da','#c23b2e','#2f4f7a','#f0c23a'][k%4];
+     w.ellipsoid(0,.215,.005,.142,.135,.158,c,{material:'metal',bone:2,segments:14});
+     w.box(0,.2,.135,.2,.07,.05,'#2a3238',{material:'glass',bone:2});
+     out.helmet=buf(hat);out.standIn=buf(actorGeometry(40+k,false,'騎士'+k,caseId).concat(hat),true);out.riderLocal=riderPose(null)}
+   return out});
+ const halfLength=v=>v.kind==='car'?2.35:1.05;
  let trafficNow=[];
  // Villagers and road vehicles are solid to the investigator (not to each other, which keeps crowds flowing).
- function vehicleAt(x,z,pad=0){for(const v of traffic){if(!v.on||v.sea)continue;const half=v.kind==='truck'?2.7:1.05;if(Math.abs(x-v.x)<half+pad&&Math.abs(z-v.z)<.85+pad)return v}return null}
+ function vehicleAt(x,z,pad=0){for(const v of traffic){if(!v.on||v.sea)continue;const half=halfLength(v);if(Math.abs(x-v.x)<half+pad&&Math.abs(z-v.z)<.85+pad)return v}return null}
  function bodyAt(x,z){
    for(const a of actors){if(a.type==='item'||a.hidden||!Number.isFinite(a.x))continue;if(Math.abs(a.x-x)<.5&&Math.abs(a.z-z)<.5&&Math.hypot(a.x-x,a.z-z)<.46)return true}
-   for(const v of traffic){if(!v.on||v.sea)continue;const half=v.kind==='truck'?2.7:1.05;if(Math.abs(x-v.x)<half+.3&&Math.abs(z-v.z)<.85)return true}
+   for(const v of traffic){if(!v.on||v.sea)continue;const half=halfLength(v);if(Math.abs(x-v.x)<half+.3&&Math.abs(z-v.z)<.85)return true}
    return false;
  }
  function drive(dt){
    const hour=(window.villageClockMinutes?.()??600)/60,busy=hour>6.4&&hour<21;
    trafficNow=[];
-   const half=v=>v.kind==='truck'?2.7:1.05,lane=(u,v)=>u!==v&&u.on&&!u.sea&&u.dir===v.dir&&Math.abs(u.z-v.z)<1.2;
+   const half=halfLength,lane=(u,v)=>u!==v&&u.on&&!u.sea&&u.dir===v.dir&&Math.abs(u.z-v.z)<1.2;
    for(const v of traffic){
      const range=v.range||72,lo=v.from??-range,hi=v.to??range;
      if(!v.on){
@@ -942,7 +981,12 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
      v.x+=v.dir*Math.max(0,Math.min(v.vel*dt,room));
      if(v.dir>0?v.x>hi:v.x<lo){v.on=false;v.next=time+15+((v.x*977+time*31)%1)*(v.sea?120:50);continue}
      const rock=v.sea?.035:0,bob=v.sea?Math.sin(time*1.1+v.x*.2)*.12:Math.sin(time*9+v.x)*.008;
-     trafficNow.push({mesh:v.mesh,bones:trs(v.x,(v.y||0)+bob,v.z,Math.sin(time*.9)*rock,(v.dir>0?Math.PI/2:-Math.PI/2)+(v.turn||0),Math.sin(time*1.3+1)*rock)});
+     const bones=trs(v.x,(v.y||0)+bob,v.z,Math.sin(time*.9)*rock,(v.dir>0?Math.PI/2:-Math.PI/2)+(v.turn||0),Math.sin(time*1.3+1)*rock);
+     let rider=null;if(v.riderLocal){rider=new Float32Array(240);for(let j=0;j<15;j++)rider.set(mul(bones,v.riderLocal.subarray(j*16,j*16+16)),j*16);
+       // The drawn stand-in's face joints follow its head.
+       if(!v.riderBody&&window.harborFacePalette){const f=v.face||(v.face={index:40});f.x=v.x;f.z=v.z;rider=window.harborFacePalette(rider,f,time,false,'騎士')}}
+     // The light copy serves the software renderer and anything over 30 m from the investigator.
+     trafficNow.push({mesh:v.lite&&(softwareRenderer||Math.hypot(v.x-player.x,v.z-player.z)>30)?v.lite:v.mesh,bones,rider,src:v});
    }
  }
  // A shared two-panel door uses the same GPU matrix palette as the articulated characters.
@@ -1058,7 +1102,8 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
      for(const l of [li,lt])if(l!==undefined){instancing.vertexAttribDivisorANGLE(l,0);gl.disableVertexAttribArray(l);enabled.delete(l)}gl.uniform1i(prog.u.uInst,0)}
    for(let i=0;i<actors.length;i++)if(actorsNow[i])drawFigure(prog,actors[i],!shadowPass&&nearMeshes.get(i)||actorMeshes[i],actorsNow[i],shadowPass,i);
    for(const animal of animalsNow)sendActor(prog,animal.geometry,animal.bones);
-   for(const v of trafficNow)sendActor(prog,v.mesh,v.bones);
+   for(const v of trafficNow){sendActor(prog,v.mesh,v.bones);
+     if(v.rider){if(v.src.riderBody){drawPerson(prog,v.src.riderBody,v.rider,shadowPass);sendActor(prog,v.src.helmet,v.rider)}else sendActor(prog,v.src.standIn,v.rider)}}
    if(shadowPass||showSelf)drawFigure(prog,player,playerMesh,playerNow,shadowPass,-1);
    if(!shadowPass){
      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
@@ -1669,6 +1714,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
      mode:()=>setView(VIEW_ORDER[(VIEW_ORDER.indexOf(viewMode)+1)%VIEW_ORDER.length])};
    if(options[action]){const before=yawGoal;options[action]();manualCamera(yawGoal-before)}
  }
+ const still={x:0,z:0,at:0,easing:false};
  function updateCamera(dt,room){
    const talking=speakerPose&&speaker>=0?actors[speaker]:null;followTravel(dt,talking);
    // The automatic view comes closer and a little higher indoors and backs off when running, unless the
@@ -1677,6 +1723,12 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
      distGoal=smooth(distGoal,(room?3.6:5.15)+1.2*(player.runWeight||0),1.2,dt);pitchGoal=smooth(pitchGoal,room?.24:.17,1.2,dt);
    }
    firstBlend=smooth(firstBlend,viewMode==='first'&&!talking?1:0,7,dt);
+   // After two seconds with no camera input and the investigator at rest, the view eases round behind them.
+   // It never turns during a walk, a conversation or a seat change, and any drag, key or click stops it at once.
+   if(Math.abs(player.x-still.x)>.003||Math.abs(player.z-still.z)>.003||speakerPose||paused()||path.length||inputBasis!==null||pose&&pose.stage!=='seated'){still.at=time;still.x=player.x;still.z=player.z}
+   const behind=Math.atan2(Math.sin(player.heading),-Math.cos(player.heading)),off=Math.atan2(Math.sin(behind-yawGoal),Math.cos(behind-yawGoal));
+   still.easing=time-still.at>2&&time-orbitAt>2&&Math.abs(off)>(still.easing?.01:.2);
+   if(still.easing)yawGoal+=off*(1-Math.exp(-1.5*dt));
    yaw=turn(yaw,yawGoal,12,dt);pitch=smooth(pitch,pitchGoal,10,dt);distance=smooth(distance,distGoal,9,dt);
    // In conversation the view centers between the two speakers, a little toward the villager.
    track.x=smooth(track.x,talking?player.x+(talking.x-player.x)*.62:player.x,talking?6:7.6,dt);
@@ -1845,7 +1897,7 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
    if(softwareRenderer){
      const figures=actorsNow.flatMap((bones,i)=>bones?[{mesh:actorMeshes[i].mesh,bones,work:propAmount(actors[i])}]:[]);
      if(showSelf)figures.push({mesh:playerMesh.mesh,bones:playerNow,work:propAmount(player)});
-     for(const v of trafficNow)figures.push({mesh:v.mesh.mesh,bones:v.bones,work:0});
+     for(const v of trafficNow){figures.push({mesh:v.mesh.mesh,bones:v.bones,work:0});if(v.rider)figures.push({mesh:v.src.standIn.mesh,bones:v.rider,work:0})}
      softwareRenderer.draw({vp,eye,forward,right,up,lens,air,cloudCover,room:cutaway,time,width:W,height:H,staticMeshes:meshes,actors:figures,animals:animalsNow.map(a=>({mesh:a.geometry.mesh,bones:a.bones})),
        doors:doorMeshes.map((m,i)=>({mesh:m.mesh,bones:doorsNow[i],work:0})),sun:sunDir});
    }else frameGL(cutaway);inform();raf=requestAnimationFrame(loop);

@@ -1184,9 +1184,9 @@ window.buildVillage = function buildVillage(api) {
     slab(66, 79.6, 0, .02, 2, 10, '#5b5e5b', look('asphalt'));
     slab(66, 79.6, 0, .018, -52, -44, '#575a58', look('asphalt'));
     roadEnd(79.2, -52, -44, -1);
-    // Tetrapods (消波塊) piled where the beach ends.
+    // Tetrapods (消波塊) piled at the waterline (z 46), the seaward rows standing in the surf.
     for (let k = 0; k < 16; k++) {
-      const cx = 76 + (k % 4) * 2 + (rnd() - .5), cz = 34 + Math.floor(k / 4) * 3.2 + (rnd() - .5), y = -.2 + (k % 3) * .25, s = .85 + rnd() * .2;
+      const cx = 76 + (k % 4) * 2 + (rnd() - .5), cz = 45 + Math.floor(k / 4) * 3 + (rnd() - .5), y = -.25 + (k % 3) * .25, s = .85 + rnd() * .2;
       onSand(cx, cz, () => { for (const [dx, dy, dz] of [[0, 1, 0], [.94, -.33, 0], [-.47, -.33, .82], [-.47, -.33, -.82]])
         rod([cx, y + .5, cz], [cx + dx * s, y + .5 + dy * s, cz + dz * s], .38, .2, pick(['#b9b6ad', '#aeaba2', '#c2bfb6']), 'stone', 7); });
       api.block(cx, cz, 2, 2, 0, 1.4);
@@ -1405,7 +1405,7 @@ window.buildVillage = function buildVillage(api) {
     slab(-142.5, -108.8, -.06, 0, WB.z0, 26, '#8d8a6b', look('grass'));
     quad([[-142.5, 0, 26], [-104, 0, 26], [-104, -1.0, 31], [-142.5, -1.0, 31]], '#8c887e', look('stone'));
     for (let k = 0; k < 18; k++) {
-      const cx = -140 + k * 2 + (rnd() - .5), cz = 28.6 + (rnd() - .5) * 1.4, y = -.6 + rnd() * .3, s = .8 + rnd() * .2;
+      const cx = -140 + k * 2 + (rnd() - .5), cz = 30.6 + (rnd() - .5) * 1.4, y = -1.1 + rnd() * .3, s = .8 + rnd() * .2;
       for (const [dx, dy, dz] of [[0, 1, 0], [.94, -.33, 0], [-.47, -.33, .82], [-.47, -.33, -.82]])
         rod([cx, y + .5, cz], [cx + dx * s, y + .5 + dy * s, cz + dz * s], .38, .2, pick(['#b9b6ad', '#aeaba2', '#c2bfb6']), 'stone', 7);
     }
@@ -1661,7 +1661,7 @@ window.buildVillage = function buildVillage(api) {
       const a = poles[k], b = poles[k + 1], n = 6;
       for (let j = 0; j < n; j++) { const f0 = j / n, f1 = (j + 1) / n; rod([a + (b - a) * f0, 7.72 - .45 * Math.sin(Math.PI * f0), 1.4 + dx * .05], [a + (b - a) * f1, 7.72 - .45 * Math.sin(Math.PI * f1), 1.4 + dx * .05], .012, .012, '#262626', 'metal', 4); }
     }
-    // The east edge: another raised ditch, a windbreak and silvergrass, and a groin of tetrapods on the beach.
+    // The east edge: another raised ditch, a windbreak and silvergrass, and a groin of tetrapods at the waterline.
     // The ditch is bridged where the main street and the farm path carry on east (village-districts.js).
     const ex0 = 140.4, ex1 = 141.7, EB = [[-40.5, -37.5], [1.5, 10.5]], nearBridge = z => EB.some(([c, d]) => z > c - 2.4 && z < d + 2.4);
     const runs = []; let za = WB.z0 - 2; for (const [c, d] of EB) { runs.push([za, c]); za = d; } runs.push([za, 25.6]);
@@ -1674,7 +1674,7 @@ window.buildVillage = function buildVillage(api) {
     for (let z = WB.z0; z < 46; z += 2.4) { mute = nearBridge(z); casuarina(143.5 + (rnd() - .5), z, 9 + rnd() * 4); mute = nearBridge(z + 1.2); if (rnd() < .85) casuarina(146.5 + (rnd() - .5), z + 1.2, 9 + rnd() * 4); mute = false; }
     for (let z = WB.z0 + 1; z < 45; z += 1.5) { mute = z < 25.6 && nearBridge(z); silvergrass(z < 25.6 ? 142.3 + rnd() * .5 : 140 + rnd() * 1.5, z + (rnd() - .5) * .5, 1.3 + rnd() * .7); mute = false; }
     for (let k = 0; k < 16; k++) {
-      const cx = 136 + (k % 4) * 2 + (rnd() - .5), cz = 34 + Math.floor(k / 4) * 3.2 + (rnd() - .5), y = -.2 + (k % 3) * .25, s = .85 + rnd() * .2;
+      const cx = 136 + (k % 4) * 2 + (rnd() - .5), cz = 45 + Math.floor(k / 4) * 3 + (rnd() - .5), y = -.25 + (k % 3) * .25, s = .85 + rnd() * .2;
       onSand(cx, cz, () => { for (const [dx, dy, dz] of [[0, 1, 0], [.94, -.33, 0], [-.47, -.33, .82], [-.47, -.33, -.82]])
         rod([cx, y + .5, cz], [cx + dx * s, y + .5 + dy * s, cz + dz * s], .38, .2, pick(['#b9b6ad', '#aeaba2', '#c2bfb6']), 'stone', 7); });
       api.block(cx, cz, 2, 2, 0, 1.4);
@@ -1885,10 +1885,10 @@ window.buildVillage = function buildVillage(api) {
     roundTable, chair, shelf, car, streetLamp, waterTank, lamps, setMute: v => { mute = v; }, seed: v => v === undefined ? seed : (seed = v)});
 };
 
-// Vehicles that drive through, built at the origin facing +Z: a scooter with its rider, and the
-// small blue truck every Taiwanese village has.
-window.villageVehicleModel = function (api, kind, col) {
-  const {box, cone, ellipsoid} = api, m = (material, extra = {}) => ({material, ...extra});
+// Vehicles that drive through, built at the origin facing +Z: the same sedan and scooter that stand parked
+// around the village. A scooter's rider is a seated person drawn by world.js, not part of the model.
+window.villageVehicleModel = function (api, kind, col, lite = false) {
+  const {box, cone, ellipsoid} = api;
   if (kind === 'boat') {
     // Reuse the moored workboat, shifted from its quay position to the origin.
     const dx = -6.4, dy = .95, dz = -21.2, at = (x, y, z) => [x + dx, y + dy, z + dz];
@@ -1897,28 +1897,8 @@ window.villageVehicleModel = function (api, kind, col) {
       mesh: (v, idx, ...r) => api.mesh(v.map((c, i) => c + [dx, dy, dz][i % 3]), idx, ...r)});
     return;
   }
-  if (kind === 'scooter') {
-    for (const z of [.62, -.55]) box(0, .24, z, .1, .46, .46, '#222', m('fabric'));
-    box(0, .5, -.2, .36, .3, 1.05, col, m('metal')); box(0, .74, -.32, .3, .12, .66, '#2b2a28', m('fabric'));
-    box(0, .82, .52, .32, .62, .14, col, m('metal')); box(0, 1.12, .55, .62, .05, .05, '#333', m('metal'));
-    box(0, 1.0, .6, .14, .08, .04, '#fff4d8', m('lamp')); box(0, .62, -.74, .16, .06, .03, '#c22', m('lamp'));
-    // Rider: legs on the floorboard, a jacket, arms to the bars, a helmet.
-    for (const x of [-.12, .12]) { box(x, .62, .05, .13, .14, .5, '#3b4250', m('fabric')); box(x, .45, .28, .11, .34, .12, '#3b4250', m('fabric')); }
-    box(0, 1.08, -.18, .4, .58, .26, '#5a6b4e', m('fabric'));
-    for (const x of [-.22, .22]) box(x, 1.12, .2, .09, .09, .62, '#5a6b4e', m('fabric'));
-    ellipsoid(0, 1.52, -.14, .16, .18, .17, '#d3a185', m('skin', {segments: 10}));
-    ellipsoid(0, 1.58, -.15, .2, .16, .21, '#e8e4da', m('metal', {segments: 12}));
-  } else {
-    for (const x of [-.72, .72]) for (const z of [1.05, -1.15]) cone(x, .3, z, .3, .3, .2, '#1f1f1f', m('fabric', {segments: 12}));
-    box(0, .62, .05, 1.55, .3, 3.6, '#3b3d3f', m('metal'));
-    box(0, 1.25, 1.15, 1.5, 1.05, 1.25, col, m('metal')); box(0, 1.5, 1.79, 1.36, .5, .03, '#9fb3bb', m('glass'));
-    for (const x of [-.76, .76]) box(x, 1.5, 1.15, .02, .42, .9, '#9fb3bb', m('glass'));
-    box(0, .9, -.75, 1.55, .3, 2.0, col, m('metal')); for (const x of [-.75, .75]) box(x, 1.15, -.75, .05, .32, 2.0, col, m('metal'));
-    box(0, 1.15, -1.73, 1.5, .32, .05, col, m('metal'));
-    for (let k = 0; k < 4; k++) box(-.4 + (k % 2) * .8, 1.25, -.4 - Math.floor(k / 2) * .7, .5, .4, .5, ['#3f78a8', '#c24b3a', '#e8e2cf', '#3f8a5a'][k], m('fabric'));
-    for (const x of [-.55, .55]) box(x, .95, 1.8, .2, .1, .03, '#fff4d8', m('lamp'));
-    box(0, .62, 1.84, 1.5, .14, .06, '#9aa0a2', m('metal'));
-  }
+  const HP = window.harborProps;
+  HP.models[kind === 'scooter' ? 'scooter' : 'car'].build(HP.parts.kit(api, {color: col}), lite, {});
 };
 
 // Small examinable things, modelled at true size and resting on whatever surface y gives.

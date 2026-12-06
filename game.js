@@ -364,6 +364,7 @@ function head(p) { return '<small>' + esc(V.ok(s, 'met:' + p.id) ? p.title : '')
 function converse(i) {
   const p = people[i]; talker = i; $('arrival').hidden = true;
   const forced = V.forced(s, p.id), came = arrived.get(i); arrived.delete(i);
+  if (approach?.i === i) { approach = null; approachEnd = real; }
   const held = s.waiting?.[p.id];
   if (held) { delete s.waiting[p.id]; const n = V.node(held); if (n) { s.pending = held; return node(i, n, null, true); } }
   if (forced) return node(i, forced);
@@ -816,18 +817,24 @@ function visitors() {
   }
   const a = engine.actor(approach.i), p = people[approach.i];
   const d = a ? Math.hypot(a.x - me.x, a.z - me.z) : Infinity;
+  // Arrived: they wait beside the investigator, and the conversation starts only when the player clicks them
+  // or presses E. They give up once the investigator walks off or after a while; what they came to say
+  // stays with them for the next meeting.
+  if (approach.waiting) { if (!a || a.hidden || d > 7 || real - approach.waiting > 30) { approach = null; approachEnd = real; } return; }
   if (!a || a.hidden || d > 40 || real - approach.at > 40) { approach = null; approachEnd = real; return; }
   if (!approach.called && d < 16) {
     approach.called = true; speak(approach.i, V.pick(callouts, p.id + s.min, s.seed));
     toast(who(p) + '朝你走過來，好像有話要說。');
   }
   if (d < 1.7 && (a.room || '') === (me.room || '') && !engine.seated?.()) {
-    const v = approach; approach = null; approachEnd = real; arrived.set(v.i, v); engine.go(v.i);
+    approach.waiting = real; approach.spot = {x:a.x, z:a.z, heading:Math.atan2(me.x - a.x, me.z - a.z)}; arrived.set(approach.i, approach);
+    toast(who(p) + '站在你旁邊，想跟你說話。');
   }
 }
 // While someone is coming over, their timetable waits: they walk to a spot just in front of the investigator.
 function comingOver(p) {
   if (approach?.id !== p.id) return null;
+  if (approach.spot) { const w = approach.spot; return {key:'come:' + approach.n + ':wait', x:w.x, z:w.z, heading:w.heading, action:'idle'}; }
   const me = engine?.where?.(), a = engine?.actor?.(approach.i); if (!me || !a) return null;
   const d = Math.hypot(a.x - me.x, a.z - me.z) || 1, ux = (a.x - me.x) / d, uz = (a.z - me.z) / d, x = me.x + ux * 1.2, z = me.z + uz * 1.2;
   return {key:'come:' + approach.n + ':' + Math.round(x / 1.5) + ':' + Math.round(z / 1.5), x, z, heading:Math.atan2(-ux, -uz), action:'idle', hurry:1.8};

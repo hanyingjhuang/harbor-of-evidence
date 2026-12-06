@@ -648,25 +648,90 @@
   }};
 
   // A city bus: a rounded body with a window band, doors, wheels in arches and a lit route sign.
+  // A heavy vehicle's wheel at `at` on side s: tire, steel rim with a raised hub and eight wheel nuts.
+  function heavyWheel(K, lite, at, s, r = .52) {
+    const s_ = lod(lite);
+    K.put(torus(r - .1, .1, s_(32), lite ? 5 : 9, {sy: 1.6}), TIRE, 'fabric', {at, m: ry(Math.PI / 2)});
+    K.put(lathe([[0, -.13], [r - .2, -.13], [r - .16, -.11], [r - .16, .11], [r - .2, .13], [0, .13]], s_(24)), '#1d1e1f', 'fabric', {at, m: rz(Math.PI / 2)});
+    K.put(lathe([[0, 0], [r - .2, 0], [r - .22, .025], [.15, .035], [.13, .07], [0, .075]], s_(24)), '#b9bcbd', 'metal', {at: add(at, [s * .1, 0, 0]), m: rz(-s * Math.PI / 2)});
+    if (!lite) for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; K.put(rbox(.03, .03, .03, .008, 1), '#8d9092', 'metal', {at: add(at, [s * .18, .1 * Math.cos(a), .1 * Math.sin(a)])}); }
+  }
+
+  // A rounded-rectangle loop of fixed point count, from the bottom center toward +x like superRing, with
+  // side points at the heights ys (clamped into the side), so paint lines and wheel arches fall on vertices.
+  function roundRing(cy, a, b, r, z, ys, nc = 5, ne = 3) {
+    const half = [], lo = cy - b + r, hi = cy + b - r;
+    for (let i = 0; i < ne; i++) half.push([(a - r) * i / ne, cy - b]);
+    for (let i = 0; i < nc; i++) { const q = -Math.PI / 2 + Math.PI / 2 * i / nc; half.push([a - r + r * Math.cos(q), lo + r * Math.sin(q)]); }
+    for (const y of ys) half.push([a, Math.max(lo, Math.min(hi, y))]);
+    for (let i = 0; i < nc; i++) { const q = Math.PI / 2 * i / nc; half.push([a - r + r * Math.cos(q), hi + r * Math.sin(q)]); }
+    for (let i = 0; i < ne; i++) half.push([(a - r) * (1 - i / ne), cy + b]);
+    return half.concat(half.slice(1).reverse().map(([x, y]) => [-x, y])).map(([x, y]) => [x, y, z]);
+  }
+
+  // A Taiwanese city bus: a low-floor body with rounded corners, a two-tone livery, a deep window band,
+  // the doors on the curb (right, -x) side, a roof air-conditioner and a destination sign.
   models.bus = {color: '#2f7a5e', foot: [2.5, 11, 3.2], block: true, build(K, lite) {
-    const s_ = lod(lite), L = 11, W = 2.48;
-    K.put(rbox(W, 1.25, L, .12, lite ? 2 : 4), TINT, 'metal', {at: [0, .95, 0]});
-    K.put(rbox(W, 1.45, L, .16, lite ? 2 : 4), '#eef0ec', 'metal', {at: [0, 2.3, 0]});
-    for (const s of [-1, 1]) {
-      K.put(rbox(.02, 1.05, L - 1.4, .01, 1), '#1f2a30', 'metal', {at: [s * (W / 2 + .004), 2.25, -.3]});
-      if (!lite) for (let z = -4.6; z < 4.5; z += 1.3) K.put(rbox(.03, 1.08, .06, .01, 1), '#e9ebe7', 'metal', {at: [s * (W / 2 + .008), 2.25, z]});
-      for (const z of [3.4, -3.2]) {
-        K.put(torus(.42, .1, s_(28), lite ? 5 : 8, {sy: 1.6}), TIRE, 'fabric', {at: [s * 1.08, .5, z], m: ry(Math.PI / 2)});
-        K.put(lathe([[0, -.13], [.3, -.13], [.3, .13], [0, .13]], s_(20)), '#b9bcbd', 'metal', {at: [s * 1.08, .5, z], m: rz(Math.PI / 2)});
+    const s_ = lod(lite), Z = 5.5, HW = 1.24, WALL = HW - .13, AX = [3.4, -2.65], AR = .6, GLASS = '#1d2830', WHITE = '#eef0ec', LINER = '#1a1b1c';
+    const e = z => Math.pow(smoothstep(Z - .45, Z, Math.abs(z)), 1.3);
+    const halfW = z => HW - .1 * e(z), bottom = z => .3 + .12 * e(z), top = z => 3.1 - (z > 0 ? .16 : .08) * e(z);
+    const rings = [], nz = lite ? 22 : 72;
+    const SIDE = [.47, .49, .6, .7, .8, .9, .98, 1.05, 1.12, 1.18, 1.31, 1.33, 1.8, 2.3, 2.8];
+    for (let i = 0; i <= nz; i++) {
+      const z = -Z + 2 * Z * i / nz, y0 = bottom(z), y1 = top(z), ring = roundRing((y0 + y1) / 2, halfW(z), (y1 - y0) / 2, .16, z, SIDE, lite ? 3 : 5, lite ? 2 : 4);
+      for (const wz of AX) {
+        const dz = z - wz; if (Math.abs(dz) >= AR) continue;
+        const archY = .52 + Math.sqrt(AR * AR - dz * dz);
+        for (const sg of [-1, 1]) {
+          const side = ring.map((p, j) => j).filter(j => sg * ring[j][0] > WALL), inside = side.filter(j => ring[j][1] < archY), outside = side.filter(j => ring[j][1] >= archY);
+          for (const j of inside) ring[j][0] = sg * WALL;
+          if (inside.length && outside.length) { const a = inside.reduce((u, j) => ring[j][1] > ring[u][1] ? j : u), b = outside.reduce((u, j) => ring[j][1] < ring[u][1] ? j : u); ring[a][1] = archY; ring[b][1] = archY; }
+        }
       }
+      rings.push(ring);
     }
-    K.put(rbox(.03, 2.2, 1.1, .01, 1), '#26343b', 'metal', {at: [W / 2 + .006, 1.45, 4.3]});
-    K.put(rbox(.03, 2.2, 1.1, .01, 1), '#26343b', 'metal', {at: [W / 2 + .006, 1.45, -.4]});
-    K.put(rbox(W - .2, 1.3, .03, .02, lite ? 1 : 2), '#22303a', 'metal', {at: [0, 2.15, L / 2 + .004]});
-    K.put(rbox(1.7, .3, .04, .01, 1), '#ffb43a', 'lamp', {at: [0, 3.05, L / 2 + .01]});
-    for (const s of [-1, 1]) { K.put(blob(.16, .09, .03, s_(12), 6), '#f3f2e8', 'lamp', {at: [s * .9, .75, L / 2 + .01]}); K.put(blob(.12, .14, .03, s_(12), 6), '#b51d1d', 'lamp', {at: [s * .95, .9, -L / 2 - .01]}); }
-    K.put(rbox(W - .4, .9, .03, .02, 1), '#22303a', 'metal', {at: [0, 2.3, -L / 2 - .004]});
-    if (!lite) for (const s of [-1, 1]) K.put(tube(curve([[s * 1.2, 2.6, 5.4], [s * 1.45, 2.55, 5.55], [s * 1.5, 2.1, 5.6]], 4), .02, 6), '#2a2c2d', 'metal');
+    K.put(loft(rings, p => Math.abs(Math.abs(p[0]) - WALL) < .002 && p[1] < 1.15 ? LINER : p[1] < .48 ? '#333536' : p[1] < 1.32 ? TINT : WHITE), null, 'metal');
+    // A chrome line hides the livery's blend; a colored band runs under the roof.
+    for (const s of [-1, 1]) {
+      K.put(rbox(.03, .06, 2 * Z - .95, .01, 1), '#c9ccce', 'metal', {at: [s * (HW + .006), 1.32, 0]});
+      K.put(rbox(.03, .16, 2 * Z - .95, .01, 1), TINT, 'metal', {at: [s * (HW + .005), 2.93, 0]});
+    }
+    // Side glass with white pillars; on the curb side, a front door ahead of the front wheels and a middle door.
+    const pane = (s, z0, z1, y0, y1, c = GLASS) => K.put(rbox(.03, y1 - y0, z1 - z0, .04, lite ? 1 : 2), c, 'metal', {at: [s * (HW + .004), (y0 + y1) / 2, (z0 + z1) / 2]});
+    const pillar = (s, z, y0 = 1.55, y1 = 2.82) => K.put(rbox(.035, y1 - y0, .09, .01, 1), WHITE, 'metal', {at: [s * (HW + .01), (y0 + y1) / 2, z]});
+    pane(1, -4.95, 4.95, 1.55, 2.82);
+    for (let z = -4.95; z <= 4.96; z += 1.65) pillar(1, z);
+    for (const [z0, z1] of [[-4.95, -1.0], [.25, 4.25]]) { pane(-1, z0, z1, 1.55, 2.82); for (let z = z0; z <= z1 + .01; z += (z1 - z0) / Math.round((z1 - z0) / 1.6)) pillar(-1, z); }
+    for (const [z0, z1] of [[4.35, 5.3], [-.95, .2]]) {
+      pane(-1, z0, z1, .45, 2.82, '#3b3e40');
+      for (const zz of [z0 + .04, (z0 + z1) / 2 + .015]) pane(-1.004, zz, zz + (z1 - z0) / 2 - .06, .6, 2.72, GLASS);
+      if (!lite) K.put(rbox(.04, 2.3, .02, .005, 1), '#202224', 'metal', {at: [-(HW + .012), 1.6, (z0 + z1) / 2]});
+    }
+    // Front: raked windscreen, destination sign, lamps, bumper, plate, wipers and mirrors on stalks.
+    K.put(rbox(2.16, 1.6, .05, .08, lite ? 1 : 3), GLASS, 'metal', {at: [0, 2.12, Z + .004], m: rx(-.05)});
+    K.put(rbox(1.9, .3, .04, .03, 1), '#141516', 'metal', {at: [0, 2.98, Z - .02]});
+    K.put(rbox(1.55, .1, .02, .01, 1), '#ffb43a', 'lamp', {at: [0, 2.98, Z + .005]});
+    K.put(rbox(2.2, 1.0, .05, .08, lite ? 1 : 3), TINT, 'metal', {at: [0, .86, Z + .004]});
+    K.put(rbox(2.36, .26, .16, .06, lite ? 1 : 2), '#2a2c2d', 'metal', {at: [0, .42, Z]});
+    K.put(rbox(.34, .12, .01, .004, 1), '#f2f1ea', 'metal', {at: [0, .62, Z + .03]});
+    for (const s of [-1, 1]) {
+      K.put(rbox(.34, .14, .04, .05, lite ? 1 : 2), '#f3f2e8', 'lamp', {at: [s * .82, .78, Z + .01]});
+      K.put(rbox(.12, .1, .04, .03, 1), '#f0a03a', 'lamp', {at: [s * 1.04, .78, Z + .005]});
+      if (!lite) K.put(rbox(.7, .025, .025, .008, 1), '#151617', 'metal', {at: [s * .5, 1.36, Z + .05], m: rz(s * .25)});
+      K.put(tube(curve([[s * 1.1, 2.75, Z - .1], [s * 1.42, 2.8, Z + .2], [s * 1.48, 2.3, Z + .32]], 4), .025, 6), '#2a2c2d', 'metal');
+      K.put(rbox(.06, .42, .2, .03, 1), '#1c1d1e', 'metal', {at: [s * 1.48, 2.1, Z + .32]});
+    }
+    // Rear: window, engine grille, tall tail lamps, bumper and plate.
+    K.put(rbox(2.0, .95, .05, .08, lite ? 1 : 2), GLASS, 'metal', {at: [0, 2.3, -Z - .002]});
+    K.put(rbox(2.2, 1.6, .05, .08, lite ? 1 : 3), TINT, 'metal', {at: [0, 1.05, -Z - .004]});
+    if (!lite) for (let k = 0; k < 7; k++) K.put(rbox(1.3, .03, .03, .01, 1), '#2b2d2e', 'metal', {at: [0, 1.1 + k * .07, -Z - .02]});
+    K.put(rbox(2.36, .26, .16, .06, lite ? 1 : 2), '#2a2c2d', 'metal', {at: [0, .42, -Z]});
+    K.put(rbox(.34, .12, .01, .004, 1), '#f2f1ea', 'metal', {at: [0, .72, -Z - .04]});
+    for (const s of [-1, 1]) K.put(rbox(.14, .62, .04, .04, 1), '#b51d1d', 'lamp', {at: [s * 1.02, 1.12, -Z - .01]});
+    // Roof air-conditioner with its grilles.
+    K.put(rbox(1.7, .24, 2.8, .1, lite ? 1 : 3), WHITE, 'metal', {at: [0, 3.2, .8]});
+    if (!lite) for (const z of [-.2, 1.8]) K.put(rbox(1.2, .02, .8, .01, 1), '#9ea2a4', 'metal', {at: [0, 3.33, z]});
+    for (const wz of AX) for (const s of [-1, 1]) heavyWheel(K, lite, [s * 1.0, .52, wz], s);
   }};
 
   // Taiwan's post boxes: green for ordinary mail, red for express, side by side on one plinth.
@@ -681,23 +746,67 @@
     K.put(rbox(1.04, .1, .48, .02, 1), '#8e8b82', 'stone', {at: [0, .05, 0]});
   }};
 
-  // A fire engine: a red cab with a windscreen and lights, a body with shutter lockers, a ladder on top.
+  // A Taiwanese fire engine: a crew cab over the front axle, a white stripe, a body of shuttered lockers,
+  // a ladder and roof rails, a light bar, fenders over tandem rear wheels.
   models.fireTruck = {color: '#c42a22', foot: [2.4, 8, 3.1], block: true, build(K, lite) {
-    const s_ = lod(lite);
-    K.put(rbox(2.36, 2.0, 2.2, .14, lite ? 2 : 4), TINT, 'metal', {at: [0, 1.55, 2.8]});
-    K.put(rbox(2.3, .9, .03, .04, 1), '#22303a', 'metal', {at: [0, 2.05, 3.905]});
-    K.put(rbox(2.36, 2.2, 5.6, .08, lite ? 2 : 3), TINT, 'metal', {at: [0, 1.65, -1.2]});
+    const s_ = lod(lite), HW = 1.18, GLASS = '#1d2830', WHITE = '#f1efe8', AX = [2.75, -1.75, -2.95], ZF = 3.95, ZC = 1.3;
+    K.put(rbox(1.0, .28, 7.4, .04, 1), '#232526', 'metal', {at: [0, .72, -.35]});
+    // Cab: a rounded box from z 1.3 to the front, its roof and front corners eased.
+    const cr = [], nz = lite ? 10 : 30, m = lite ? 18 : 44;
+    for (let i = 0; i <= nz; i++) {
+      const z = ZC + (ZF - ZC) * i / nz, f = Math.pow(smoothstep(ZF - .35, ZF, z), 1.3), b = smoothstep(ZC + .12, ZC, z);
+      const y0 = 1.02, y1 = 2.98 - .12 * f - .05 * b, hw = HW - .1 * f - .04 * b;
+      cr.push(superRing(0, (y0 + y1) / 2, hw, (y1 - y0) / 2, z, m, 8));
+    }
+    K.put(loft(cr, p => p[1] < 1.12 ? '#2b2c2d' : TINT), null, 'metal');
+    K.put(rbox(2.12, 1.0, .05, .08, lite ? 1 : 3), GLASS, 'metal', {at: [0, 2.32, ZF + .004], m: rx(-.06)});
     for (const s of [-1, 1]) {
-      for (let k = 0; k < 3; k++) K.put(rbox(.02, 1.5, 1.6, .02, 1), '#d9d8d2', 'corrugated', {at: [s * 1.185, 1.55, -3.2 + k * 1.75]});
-      for (const z of [2.6, -1.2, -2.8]) {
-        K.put(torus(.42, .1, s_(28), lite ? 5 : 8, {sy: 1.6}), TIRE, 'fabric', {at: [s * 1.02, .5, z], m: ry(Math.PI / 2)});
-        K.put(lathe([[0, -.13], [.28, -.13], [.28, .13], [0, .13]], s_(20)), '#c9cbcc', 'metal', {at: [s * 1.02, .5, z], m: rz(Math.PI / 2)});
+      // Cab doors: front door window, crew door window, handles; a step below each.
+      for (const [z0, z1] of [[2.85, 3.75], [1.55, 2.6]]) {
+        K.put(rbox(.03, .72, z1 - z0, .05, 1), GLASS, 'metal', {at: [s * (HW + .004), 2.4, (z0 + z1) / 2]});
+        if (!lite) K.put(rbox(.03, 1.9, .02, .005, 1), '#7d1a16', 'metal', {at: [s * (HW + .006), 1.95, z0 - .03]});
+        K.put(rbox(.04, .04, .16, .01, 1), '#c9cbcc', 'metal', {at: [s * (HW + .02), 1.85, z1 - .12]});
+        K.put(rbox(.3, .05, z1 - z0 - .1, .01, 1), '#9a9d9f', 'metal', {at: [s * (HW - .1), .82, (z0 + z1) / 2]});
+      }
+      K.put(tube(curve([[s * HW, 2.6, 3.7], [s * (HW + .35), 2.62, 3.75], [s * (HW + .42), 2.3, 3.75]], 4), .022, 6), '#2a2c2d', 'metal');
+      K.put(rbox(.06, .5, .22, .03, 1), '#1c1d1e', 'metal', {at: [s * (HW + .42), 2.1, 3.75]});
+      K.put(rbox(.36, .16, .04, .05, lite ? 1 : 2), '#f3f2e8', 'lamp', {at: [s * .78, 1.32, ZF + .01]});
+      K.put(rbox(.12, .1, .04, .03, 1), '#f0a03a', 'lamp', {at: [s * 1.02, 1.32, ZF + .005]});
+    }
+    K.put(rbox(1.2, .42, .03, .03, 1), '#1e1f20', 'metal', {at: [0, 1.5, ZF + .005]});
+    if (!lite) for (let k = 0; k < 5; k++) K.put(rbox(1.14, .02, .01, .004, 1), '#6a6d6f', 'metal', {at: [0, 1.34 + k * .08, ZF + .02]});
+    K.put(rbox(2.4, .3, .2, .06, lite ? 1 : 2), '#c9cbcc', 'metal', {at: [0, .9, ZF + .06]});
+    K.put(rbox(.34, .12, .01, .004, 1), '#f2f1ea', 'metal', {at: [0, .9, ZF + .17]});
+    // Light bar: red lamps with clear ends.
+    K.put(rbox(1.7, .16, .32, .06, lite ? 1 : 2), '#e3302a', 'lamp', {at: [0, 3.07, 3.25]});
+    for (const s of [-1, 1]) K.put(rbox(.2, .16, .32, .06, 1), '#f3f2e8', 'lamp', {at: [s * .95, 3.07, 3.25]});
+    // Body: lockers with roller shutters, frames and handle bars; the white stripe along cab and body.
+    K.put(rbox(2.36, 1.95, 5.15, .1, lite ? 2 : 3), TINT, 'metal', {at: [0, 1.98, -1.4]});
+    for (const s of [-1, 1]) {
+      K.put(rbox(.03, .16, 7.6, .01, 1), WHITE, 'metal', {at: [s * (HW + .006), 1.3, -.1]});
+      for (let k = 0; k < 3; k++) {
+        const zc = -3.25 + k * 1.72;
+        K.put(rbox(.03, 1.32, 1.5, .03, 1), '#d9d8d2', 'corrugated', {at: [s * (HW + .008), 2.18, zc]});
+        if (!lite) K.put(rbox(.04, .04, 1.3, .01, 1), '#a6a9ab', 'metal', {at: [s * (HW + .03), 1.58, zc]});
       }
     }
-    for (const s of [-1, 1]) for (const z of [2.6, -.4]) K.put(rbox(.04, 3.4, .04, .01, 1), '#c9cbcc', 'metal', {at: [s * .45, 2.95, -1.6], m: rx(Math.PI / 2)});
-    if (!lite) for (let k = 0; k < 12; k++) K.put(rbox(.9, .03, .03, .01, 1), '#c9cbcc', 'metal', {at: [0, 2.95, -3.2 + k * .3]});
-    K.put(rbox(1.6, .14, .3, .05, 1), '#e9302a', 'lamp', {at: [0, 2.62, 3.2]});
-    for (const s of [-1, 1]) K.put(blob(.14, .09, .03, s_(12), 6), '#f3f2e8', 'lamp', {at: [s * .85, .95, 3.91]});
+    // Rear: shutter, tail lamps, a ladder up to the roof, the step.
+    K.put(rbox(1.9, 1.5, .03, .03, 1), '#d9d8d2', 'corrugated', {at: [0, 2.05, -3.99]});
+    for (const s of [-1, 1]) {
+      K.put(rbox(.14, .42, .04, .03, 1), '#b51d1d', 'lamp', {at: [s * 1.05, 1.35, -3.99]});
+      K.put(rbox(.04, 2.1, .04, .01, 1), '#c9cbcc', 'metal', {at: [s * .25 + .75, 1.95, -4.05]});
+    }
+    if (!lite) for (let k = 0; k < 7; k++) K.put(rbox(.5, .03, .03, .01, 1), '#c9cbcc', 'metal', {at: [.75, 1.0 + k * .3, -4.05]});
+    K.put(rbox(2.2, .12, .4, .03, 1), '#9a9d9f', 'metal', {at: [0, .82, -4.05]});
+    // Roof: rails and the ladder.
+    for (const s of [-1, 1]) K.put(rbox(.04, .04, 5.0, .01, 1), '#c9cbcc', 'metal', {at: [s * 1.1, 3.05, -1.4]});
+    for (const s of [-1, 1]) K.put(rbox(.06, .08, 6.2, .02, 1), '#c9cbcc', 'metal', {at: [s * .42, 3.13, -.9]});
+    if (!lite) for (let k = 0; k < 20; k++) K.put(rbox(.84, .03, .03, .01, 1), '#c9cbcc', 'metal', {at: [0, 3.13, -3.9 + k * .31]});
+    // Wheels under black fenders.
+    for (const wz of AX) for (const s of [-1, 1]) {
+      heavyWheel(K, lite, [s * .98, .52, wz], s);
+      K.put(torus(.62, .05, s_(20), 4, {a0: 0, a1: Math.PI, sy: 4}), '#1f2021', 'fabric', {at: [s * .98, .52, wz], m: ry(Math.PI / 2)});
+    }
   }};
 
   // A clipped row of tea bushes, ten meters long: a rounded hedge with an uneven top.
