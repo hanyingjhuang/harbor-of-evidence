@@ -164,23 +164,8 @@ P('pyang','羊教授','退休教授',{form:'man',years:68,cut:'crop',role:'scien
 ];
 V.person=id=>V.people.find(p=>p.id===id);
 
-// Things the investigator can carry. Cases name them in conditions as tool:<id>.
-Object.assign(V.tools,{
-  'key.hall':{name:'書櫃鑰匙',text:'活動中心閱覽室玻璃書櫃的小鑰匙，掛著一個褪色的媽祖平安符。村長借你的。'},
-  'card.song':{name:'宋怡婷的名片',text:'醫院遺傳諮詢門診的名片，背面手寫了一支手機號碼。'},
-  'login.yijun':{name:'怡君的圖書館帳號',text:'怡君寫在便條紙上的帳號密碼，用她的筆電才能連進學校的期刊資料庫。'},
-  'flashlight':{name:'手電筒',text:'雜貨店買的黃色手電筒，電池是阿珠送的。'}
-});
 // Errands that belong to no single case.
 V.nodes.push(
-  {id:'gen.chief.key',npc:'chief',ask:'村長，閱覽室那個玻璃書櫃，可以打開來看嗎？',if:'!tool:key.hall',
-   say:'可以啊，本來就是給大家看的。之前有小孩把書拿回家就沒還，我才鎖起來。宋小姐放的資料也在裡面。鑰匙給你，看完記得鎖回去喔。',do:'tool:key.hall trust:chief+1'},
-  {id:'gen.song.card',npc:'song',ask:'宋小姐，之後可以再找你請教嗎？',if:'met:song trust:song>=1 !tool:card.song',
-   say:'可以啊，這是我的名片，背面是我的手機。下午三點以後比較好找我，早上都在跑家訪。',do:'tool:card.song'},
-  {id:'gen.yijun.login',npc:'yijun',ask:'你們學校的期刊，我可以借看嗎？',if:'trust:yijun>=1 !tool:login.yijun',
-   say:'噓，這個不能大聲講喔。帳號密碼我寫給你，用我那台筆電連，不要拿去別的地方登入，學校會鎖我帳號。',do:'tool:login.yijun'},
-  {id:'gen.zhu.light',npc:'zhu',ask:'阿珠姐，有手電筒嗎？',if:'!tool:flashlight',
-   say:'有啊，最上面那排。黃色那支比較耐摔。電池送你，反正快過期了。開玩笑的，還有兩年。',do:'tool:flashlight trust:zhu+1',mins:4},
   {id:'gen.yijun.chat',npc:'yijun',ask:'你的論文在寫什麼？',if:'!trust:yijun>=1',
    say:'講白話喔？細胞複製自己的時候會抄錯字，抄錯了會有人來改。我在看改錯的人偷懶的時候，錯字會集中在哪裡。……你眼睛已經放空了，對不對？沒關係，大家都這樣。',do:'trust:yijun+1'}
 );

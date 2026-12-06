@@ -31,18 +31,19 @@ Walk by clicking the ground or with WASD and the arrow keys. Click a person to t
 | File | Contents |
 | --- | --- |
 | `village-intern-data.js` | The twenty cases, read from the course script by `tools/internship/parse-scripts.py` |
+| `art/` | The course's own pictures: each case's field evidence, its two result charts and the client's object, and the village concept art, copied from the case-set archive by `tools/internship/import-materials.py` |
 | `village-intern.js` | The internship's rules (slots, data versions, records, prediction, closing) and the conversations built from each case |
 | `village-talk.js` | Conversation rules, shared by the browser and the checker |
 | `village-people.js` | Villagers, daily schedules and small talk |
 | `village-intern-world.js` | 汐尾研究所, the city hospital and the bus stops, and where each case's people wait |
 | `village-map.js`, `village-build.js`, `village-districts.js` | The village layout, its 3D construction, and the town and land beyond its old edges |
+| `village-rooms.js` | Furniture, wall paint and wall pieces (notice boards, posters, paintings, calendars, clocks, scrolls, menus) for every room the player can enter, placed around doors and posts |
 | `village-sky.js` | Daylight, night and daily weather from the village clock |
 | `world.js`, `harbor-*.js` | Renderer, surface patterns, detailed furniture and vehicles, people, boats, animals and software fallback |
 | `game.js` | Slots and clock, conversations, notebook, closing meeting, saving |
 | `tools/playthrough.js` | Offline checker for the twenty cases |
 | `models/people/`, `models/motion/`, `tools/people/` | The people who play every character and the motion-capture clips that move them (Microsoft Rocketbox, MIT License), and the scripts that fit both to the game's skeleton |
 | `models/textures/`, `tools/textures/` | Photo detail maps for walls, paving, roads, grass, soil and sand (Poly Haven, CC0; authors in `models/textures/CREDITS.txt`), and the script that builds them |
-| `models/fisherman/`, `models/monobloc-chair/`, `tools/build-villager.py`, `tools/pack-model.py`, `tools/fisherman.json` | Imported test models and the scripts that built them |
 
 ## Checking the stories
 
@@ -58,10 +59,3 @@ Walk by clicking the ground or with WASD and the arrow keys. Click a person to t
 ## People
 
 Every villager, passer-by and the intern is played by one of 69 people from the [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) avatar library, copyright 2020 Microsoft and released under the MIT License, whose notice ships in `models/people/LICENSE`. `models/people/cast.json` names the person behind each character, and most passers-by share a person with someone else. `tools/people/convert-people.sh` fetches each person from GitHub, fits it in Blender to the game's skeleton with `tools/people/export-avatar.py` so that walking, sitting, blinking and talking move it, and shrinks its textures to 512 pixels with `tools/people/pack-avatar.py`. A person whose name ends in `_gray` is a copy with the hair drawn toward silver by `tools/people/gray-variant.py`, worn by older villagers. They move on motion-capture clips from the same library: walking and running at six speeds, standing, glancing around, sitting, talking, listening, working with their hands and crouching. `tools/people/convert-motion.sh` fetches the clips and bakes them with `tools/people/bake-clips.py` into `models/motion/m.json` and `f.json`, one set for men and one for women. Each clip's step length is matched to the distance walked, so a planted foot barely slides. Reading, writing, typing and the microscope keep hand poses drawn for the props they hold, and climbing and jumping keep drawn poses. The people load in the background, and the drawn figures stand in until they arrive. Adding `?figures` to the address keeps the drawn figures, and so does a browser that draws WebGL in software.
-
-## Imported test models
-
-Adding `?imports` to the address (https://hanyingjhuang.github.io/harbor-of-evidence/?imports) sets two imported models down in front of you, to judge how textured models look in the village. They stand still and cannot be talked to. Without `?imports` the game neither loads nor draws them.
-
-- **A fisherman** built in Blender with MPFB from the MakeHuman system assets (body, Asian middle-aged male skin, eyes, brows, lashes, teeth, hair, work overalls and boots), all released as CC0. `tools/build-villager.py` builds him from `tools/fisherman.json` with a slight resting smile and the arms posed down, and `tools/pack-model.py` shrinks the textures for the browser.
-- **A plastic monobloc chair**: Plastic Monobloc Chair 01 by Kuutti Siitonen from Poly Haven, CC0, with its 1K color texture.

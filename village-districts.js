@@ -6,7 +6,7 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
   'use strict';
   const {box, cone, ellipsoid, mesh, slab, quad, rod, wall, sign, look, solid, rnd, pick, HP, BANK, lamps} = K;
   const TAU = Math.PI * 2, H1 = 3.9, HN = 3.1;
-  const ASPHALT = '#5b5e5b', WALK = '#a6a297', GRASS = '#8d8a6b';
+  const ASPHALT = '#5b5e5b', WALK = '#bf8f74', GRASS = '#8d8a6b';
 
   // ---------- Models made from the village's own builders ----------
   // The random sequence is rewound for the lighter copy, so both copies of a model match.
@@ -29,7 +29,7 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
   }
 
   // Town houses (透天厝) as copies. zf is the street-side face; front 's' means the street lies south.
-  const WALL = '#d7cbb6', TONES = ['#d6cab4', '#c9bba2', '#dcd3c2', '#cbbfa8', '#e0d8c6', '#bfb39c', '#d3c7b0', '#c7c1b3'];
+  const WALL = '#d7cbb6', TONES = ['#efe0c2', '#e9cf9c', '#e8bca4', '#cfe0c6', '#c9dbe3', '#f2ebdc', '#e0ae86', '#ead5b0'];
   const WIDTHS = [6.5, 7.5, 8.5, 10];
   const SIGN_COLORS = [['#b33a2e', '#f2ead8'], ['#f1ede2', '#2a4f7a'], ['#2f5f8a', '#f4efe2'], ['#d8a73b', '#6b2219'], ['#f4f1e8', '#b03228'], ['#2f6b4a', '#f4efe2']];
   function townHouse(x0, w, zf, front, o = {}) {
@@ -208,7 +208,7 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
     for (const x of [x0, x1]) wall('z', x, z0, zN, 0, top, .25, '#e9e4dc');
     wall('x', zN, x0, x1, 0, top, .25, '#e9e4dc', [0, 1, 2].map(k => ({a: x0 + .8 + k * 5.6, b: x0 + 5.6 + k * 5.6, lo: 0, hi: 4.6})));
     for (let k = 0; k < 3; k++) slab(x0 + .8 + k * 5.6, x0 + 5.6 + k * 5.6, 4.1, 4.6, zN - .3, zN - .1, '#b8302a', look('corrugated'));
-    slab(x0, x1, top, top + .25, z0, zN, '#9a978e', look('stone'));
+    slab(x0, x1, top, top + .25, z0, zN, '#b8664a', look('stone'));
     slab(x0, x1, 4.6, 4.8, z0, zN, '#d9d4ca', look('stone'));
     slab(x0, x1, .01, .03, z0, zN, '#b9b4a8', look('stone'));
     sign('x', zN, 1, x0 + 2, x1 - 2, 5.6, 6.6, '#b8302a', '#ffffff', undefined, ['汐尾消防分隊', 'XIWEI FIRE STATION']);
@@ -314,12 +314,11 @@ window.buildVillageDistricts = function buildVillageDistricts(api, K) {
     for (const x of [x0, x1]) wall('z', x, bz0, bz1, 0, top, .22, '#e9e2d0');
     api.block((x0 + x1) / 2, bz0 + 3.9, x1 - x0, 7.8, 0, 3);
     api.label?.({x: (x0 + x1) / 2, y: top - .7, z: bz1 + .06, ry: 0, w: 12, h: .9, lines: ['汐尾國民中學', 'XIWEI JUNIOR HIGH SCHOOL'], bg: '#e9e2d0', fg: '#1f4f7a'});
-    // The playing field: a red running track around a grass pitch.
-    const cx = (x0 + x1) / 2, cz = (bz1 + zg) / 2 + .5, rx = 26, rz = 6.6;
+    // The playing field: a red running track with four lanes around a grass pitch.
+    const cx = (x0 + x1) / 2, cz = (bz1 + zg) / 2 + .5, L = 19.6, ri = 5.2, ro = 8.4;
     slab(x0 + 1, x1 - 1, 0, .03, bz1 + 1, zg - .5, '#7f9a55', look('grass'));
-    const ring = (r0, r1, y, col) => { const v = [], idx = [], n = 64; for (let k = 0; k <= n; k++) { const t = k / n * TAU, c = Math.cos(t), s = Math.sin(t); v.push(cx + c * (rx + r0), y, cz + s * (rz + r0 * .3), cx + c * (rx + r1), y, cz + s * (rz + r1 * .3)); if (k < n) idx.push(2 * k, 2 * k + 1, 2 * k + 3, 2 * k, 2 * k + 3, 2 * k + 2, 2 * k, 2 * k + 3, 2 * k + 1, 2 * k, 2 * k + 2, 2 * k + 3); } K.mesh(v, idx, col, look('paving')); };
-    ring(0, 3.2, .04, '#b5523e');
-    for (const r of [.8, 1.6, 2.4]) ring(r - .03, r + .03, .045, '#eee9dc');
+    K.stadium(cx, cz, L, ri, ro, .04, '#b5523e');
+    for (let r = ri; r <= ro + .01; r += .8) K.stadium(cx, cz, L, r - .03, r + .03, .045, '#eee9dc');
     for (const x of [cx - 20, cx + 20]) { for (const dz of [-1.5, 1.5]) rod([x, 0, cz + dz], [x, 2.2, cz + dz], .05, .05, '#f1efe8', 'metal', 6); rod([x, 2.2, cz - 1.5], [x, 2.2, cz + 1.5], .05, .05, '#f1efe8', 'metal', 6); }
     rod([x1 - 3, 0, zg - 2], [x1 - 3, 9, zg - 2], .06, .05, '#c9cbcc', 'metal', 8); api.block(x1 - 3, zg - 2, .3, .3);
     // A school wall along the back street with a gate.

@@ -98,5 +98,5 @@ dialog.map .lead{margin:10px 0 0}
 @keyframes banner{0%{opacity:0;transform:translateY(12px)}12%{opacity:1;transform:none}80%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-10px)}}
 @media(prefers-reduced-motion:reduce){#banner.show{animation-name:bannerfade}}
 @keyframes bannerfade{0%,100%{opacity:0}10%,80%{opacity:1}}
-.ichart{margin:6px 0 10px}.ichart svg{width:100%;max-width:340px;display:block}.ichart rect{fill:#3c6f9a}.ichart text{font:12px system-ui;fill:#2a3b3a}.ichart text.cat{fill:#526a63}.ichart text.na{fill:#9a5a3e}.ichart line{stroke:#8a958f}.ichart figcaption{font-size:13px;color:#526a63}
+.ichart{margin:8px 0 10px}.ichart img{width:100%;max-width:520px;display:block;border-radius:4px;box-shadow:0 1px 4px #18262230}.iprop{float:right;margin:0 0 8px 12px}.iprop img{width:112px;height:112px;object-fit:cover;display:block;border-radius:4px;box-shadow:0 1px 4px #18262230}#arrival img.harbor{display:block;width:calc(100% + 56px);height:150px;object-fit:cover;object-position:50% 40%;margin:-14px -38px 10px -18px;border-radius:5px 5px 0 0}
 .pair{display:flex;gap:10px}.pair section{flex:1;border:1px solid #d9d4c4;border-radius:8px;padding:6px 9px;background:#fffef9}.pair p{margin:4px 0;font-size:14px}

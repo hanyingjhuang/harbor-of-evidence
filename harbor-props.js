@@ -919,13 +919,13 @@
   models.bins = {color: '#2f6ab0', foot: [1.45, .8, 1.15], build(K, lite) {
     const s_ = lod(lite);
     for (const [x, col, lidCol] of [[-.37, '#3f5148', '#2f3d36'], [.37, TINT, '#e7c54a']]) {
-      K.put(rbox(.6, .92, .62, .07, lite ? 1 : 3), col, 'prop', {at: [x, .55, 0]});
-      K.put(rbox(.66, .07, .7, .03, lite ? 1 : 2), lidCol, 'prop', {at: [x, 1.05, .02]});
-      K.put(rbox(.3, .03, .05, .01, 1), lidCol, 'prop', {at: [x, 1.02, .37]});
+      K.put(rbox(.6, .92, .62, .07, lite ? 1 : 3), col, 'paint', {at: [x, .55, 0]});
+      K.put(rbox(.66, .07, .7, .03, lite ? 1 : 2), lidCol, 'paint', {at: [x, 1.05, .02]});
+      K.put(rbox(.3, .03, .05, .01, 1), lidCol, 'paint', {at: [x, 1.02, .37]});
       K.put(tube([[x - .3, 1.0, -.36], [x + .3, 1.0, -.36]], .025, s_(8)), DARK, 'metal');
-      if (!lite) for (const dx of [-.22, 0, .22]) K.put(rbox(.04, .7, .02, .01, 1), col, 'prop', {at: [x + dx, .55, .315]});
-      K.put(rbox(.3, .22, .01, .01, 1), '#f2efe4', 'prop', {at: [x, .78, .32]});
-      K.put(torus(.07, .028, s_(14), 5), x > 0 ? '#2f8a4a' : '#6b6d6b', 'prop', {at: [x, .78, .328]});
+      if (!lite) for (const dx of [-.22, 0, .22]) K.put(rbox(.04, .7, .02, .01, 1), col, 'paint', {at: [x + dx, .55, .315]});
+      K.put(rbox(.3, .22, .01, .01, 1), '#f2efe4', 'paint', {at: [x, .78, .32]});
+      K.put(torus(.07, .028, s_(14), 5), x > 0 ? '#2f8a4a' : '#6b6d6b', 'paint', {at: [x, .78, .328]});
       for (const s of [-1, 1]) {
         K.put(torus(.08, .035, s_(16), 6), TIRE, 'fabric', {at: [x + s * .26, .1, -.3], m: ry(Math.PI / 2)});
         K.put(lathe([[0, -.03], [.06, -.03], [.06, .03], [0, .03]], s_(10)), '#7d807f', 'metal', {at: [x + s * .26, .1, -.3], m: rz(Math.PI / 2)});
@@ -1062,8 +1062,8 @@
     for (let k = 0; k < 3; k++) K.put(rbox(2.2, .035, .09, .01, 1), '#b48a5a', 'grain', {at: [0, .46, -.06 - k * .1]});
     for (const x of [-.95, .95]) K.put(rbox(.05, .44, .3, .01, 1), '#6e7272', 'metal', {at: [x, .22, -.15]});
     K.put(rbox(.05, 1.7, .95, .02, 1), '#9aa0a0', 'metal', {at: [1.42, 1.22, .22]});
-    K.put(rbox(.06, 1.4, .8, .01, 1), '#efe7d6', 'prop', {at: [1.42, 1.25, .22]});
-    K.put(rbox(.065, .5, .62, .01, 1), '#e0a43a', 'prop', {at: [1.42, 1.5, .22]});
+    K.put(rbox(.06, 1.4, .8, .01, 1), '#efe7d6', 'paint', {at: [1.42, 1.25, .22]});
+    K.put(rbox(.065, .5, .62, .01, 1), '#e0a43a', 'paint', {at: [1.42, 1.5, .22]});
     K.put(tube([[1.75, 0, .6], [1.75, 2.75, .6]], .035, s_(8)), '#9aa0a0', 'metal');
     K.put(rbox(.6, .34, .03, .01, 1), TINT, 'metal', {at: [1.75, 2.45, .6]});
     K.put(rbox(.34, .5, .025, .01, 1), '#f2efe4', 'metal', {at: [1.75, 1.6, .6]});
@@ -1073,22 +1073,22 @@
   // and bottles, a selection button under each, a coin panel and a pick-up flap.
   models.vendingMachine = {color: '#c7342b', foot: [1.0, .75, 1.85], block: true, build(K, lite) {
     const s_ = lod(lite), DRINK = ['#e9e6dc', '#2f6ab0', '#d9862a', '#3f8a5a', '#c7342b', '#f2d36b', '#7a4a8a', '#2b2d2c'];
-    K.put(rbox(.98, 1.82, .72, .03, lite ? 1 : 3), TINT, 'prop', {at: [0, .91, 0]});
+    K.put(rbox(.98, 1.82, .72, .03, lite ? 1 : 3), TINT, 'paint', {at: [0, .91, 0]});
     K.put(rbox(.68, .98, .02, .01, 1), '#f4f6f2', 'lamp', {at: [-.1, 1.2, .361]});
     for (let r = 0; r < 3; r++) {
       const y = .86 + r * .32;
       K.put(rbox(.66, .015, .03, .005, 1), '#9aa0a0', 'metal', {at: [-.1, y - .02, .37]});
       for (let k = 0; k < 8; k++) {
         const x = -.4 + k * .086, col = DRINK[(k * 3 + r * 5) % DRINK.length];
-        if (lite) K.put(rbox(.06, .18, .02, .01, 1), col, 'prop', {at: [x, y + .09, .372]});
-        else { K.put(lathe([[0, 0], [.028, 0], [.03, .02], [.03, .14], [.016, .19], [.012, .21], [0, .21]], 8), col, 'prop', {at: [x, y, .345]}); K.put(rbox(.04, .018, .012, .004, 1), '#f2d36b', 'lamp', {at: [x, y - .06, .372]}); }
+        if (lite) K.put(rbox(.06, .18, .02, .01, 1), col, 'paint', {at: [x, y + .09, .372]});
+        else { K.put(lathe([[0, 0], [.028, 0], [.03, .02], [.03, .14], [.016, .19], [.012, .21], [0, .21]], 8), col, 'paint', {at: [x, y, .345]}); K.put(rbox(.04, .018, .012, .004, 1), '#f2d36b', 'lamp', {at: [x, y - .06, .372]}); }
       }
     }
     K.put(rbox(.2, .6, .02, .01, 1), '#2b2d2c', 'metal', {at: [.36, 1.2, .361]});
     K.put(rbox(.06, .1, .012, .004, 1), '#c9ccce', 'metal', {at: [.36, 1.36, .372]});
     K.put(rbox(.12, .05, .012, .004, 1), '#3fbf6a', 'lamp', {at: [.36, 1.2, .372]});
     K.put(rbox(.7, .18, .03, .01, 1), '#2b2d2c', 'metal', {at: [-.05, .3, .37]});
-    K.put(rbox(.98, .18, .74, .02, 1), '#f2efe4', 'prop', {at: [0, 1.85, 0]});
+    K.put(rbox(.98, .18, .74, .02, 1), '#f2efe4', 'paint', {at: [0, 1.85, 0]});
     K.put(rbox(.98, .06, .74, .01, 1), '#5a5c5b', 'metal', {at: [0, .03, 0]});
   }};
 

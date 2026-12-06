@@ -801,7 +801,13 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
      protos.set(name,{full,lite,near:opt.near||26,far:opt.far||95})},
    instance:(name,x,y,z,heading=0,tint='#ffffff',roof='')=>{if(protos.has(name))instances.push({name,x,y,z,heading,tint:rgb(tint),roof:roof||''})},
    // Furniture that a body bumps into, cleared like drawn furniture where a seat or doorway needs room.
-   solid:(x,z,w,d,ry=0,h=.9)=>capture||furniture.push({x,z,objectId:-1,bottom:0,top:h,w:w/2,d:d/2,ca:Math.cos(ry),sa:Math.sin(ry),radius:Math.hypot(w,d)/2})});
+   solid:(x,z,w,d,ry=0,h=.9)=>capture||furniture.push({x,z,objectId:-1,bottom:0,top:h,w:w/2,d:d/2,ca:Math.cos(ry),sa:Math.sin(ry),radius:Math.hypot(w,d)/2}),
+   // For builders that fit things around what is already built: the rooms so far, and the solid pieces
+   // (walls, glass, furniture) that reach into a rectangle, as copies.
+   rooms:()=>rooms.map(r=>({...r})),
+   boxes:(x0,x1,z0,z1)=>[...colliders,...furniture].filter(c=>c.x+c.radius>x0&&c.x-c.radius<x1&&c.z+c.radius>z0&&c.z-c.radius<z1).map(c=>({...c})),
+   // Lettering (centered at y) and placed copies (standing at y) inside a rectangle, so later pieces can keep off them.
+   marks:(x0,x1,z0,z1)=>[...labels.map(l=>({x:l.x,y:l.y,z:l.z,ry:l.ry||0,w:l.w||0,h:l.h||0})),...instances.map(t=>({x:t.x,y:t.y,z:t.z,ry:t.heading,name:t.name}))].filter(m=>m.x>x0&&m.x<x1&&m.z>z0&&m.z<z1)});
  // Without instanced drawing (software renderer, old GPUs) every copy becomes ordinary geometry.
  const instancing=gl&&!softwareRenderer?gl.getExtension('ANGLE_instanced_arrays'):null;
  if(!instancing)for(const t of instances){const src=protos.get(t.name).lite,c=Math.cos(t.heading),s=Math.sin(t.heading),key=t.roof+'|solid|-1||'+Math.floor(t.x/32)+','+Math.floor(t.z/32);
@@ -841,17 +847,8 @@ window.startWorld=function startWorld(canvas,stations,visit,forceSoftware=false,
  }
  protos.clear();instances.length=0;
  const labelMeshes=makeLabels(labels);
- // Imported test models: a CC0 MakeHuman villager and a CC0 Poly Haven chair, loaded only when the page
- // address carries ?imports, and set down in front of the camera.
+ // Static textured models (glTF, loaded by loadGltf) drawn as they are. None is placed at present.
  const importMeshes=[];
- if(gl&&/[?&]imports\b/.test(location.search))setTimeout(()=>loadImports().catch(e=>console.warn('Imported models failed to load',e)),1500);
- async function loadImports(){
-   let fx=cameraAt[0]-eye[0],fz=cameraAt[2]-eye[2];const fl=Math.hypot(fx,fz)||1;fx/=fl;fz/=fl;
-   const ox=player.x+fx*2.6+fz*.8,oz=player.z+fz*2.6-fx*.8,face=Math.atan2(-fx,-fz);
-   const items=[{url:'models/fisherman/model.gltf',x:ox,z:oz,turn:face},{url:'models/monobloc-chair/model.gltf',x:ox-fz*1.9-fx*.3,z:oz+fx*1.9-fz*.3,turn:face+.5}];
-   for(const it of items){it.y=nav.support(it.x,it.z,.3);importMeshes.push(...await loadGltf(it))}
-   window.harborImports=items;
- }
  // Imported people (Microsoft Rocketbox avatars, MIT license): each villager's skinned body replaces the
  // drawn figure once it has loaded. The figure's own mesh still answers clicks, carries held props and
  // serves every software path, and it stands in while the bodies download.

@@ -169,7 +169,7 @@ function gen(c){
   add({id:X+'.01w',npc:who.client,force:true,if:NF('on')+' '+NF('done')+' flag:case.on',say:c.s01.ask,once:false,
     opts:[{t:o1[2].say,go:X+'.01c',keep:true}]});
   add({id:X+'.01a',npc:who.client,say:o1[0].reply,opts:[{t:c.s02.say,go:X+'.02'}]});
-  add({id:X+'.01b',npc:who.client,say:o1[1].reply+'\n'+stage('你記下了'+c.prop+'。')+'\n'+o1[0].reply,do:'flag:'+X+'.prop',opts:[{t:c.s02.say,go:X+'.02'}]});
+  add({id:X+'.01b',npc:who.client,prop:X,say:o1[1].reply+'\n'+stage('你記下了'+c.prop+'。')+'\n'+o1[0].reply,do:'flag:'+X+'.prop',opts:[{t:c.s02.say,go:X+'.02'}]});
   add({id:X+'.01c',npc:who.client,say:o1[2].reply,do:'flag:'+X+'.wait'});
   add({id:X+'.01n',npc:'nurse',ask:'可以先看'+c.client+'的資料嗎？',if:F('wait')+' '+NF('on')+' '+NF('done'),say:'我能解釋流程，不能給你看個人資料。'});
   // 02: the request and its limits.
@@ -185,8 +185,8 @@ function gen(c){
   const reading=[{t:c.s04.card,go:X+'.04ok'},{t:c.s05.wrong,go:X+'.05',keep:true}];
   add({id:X+'.04',npc:who.informant,force:true,if:F('r')+' '+NF('s04'),do:'slot:'+X+'.04=2 flag:'+X+'.s04',
     say:(c.s04.local?said(c.s04.local.who,c.s04.local.say)+'\n':'')+c.s04.say,opts:[{t:c.s04.ask,go:X+'.04p'}]});
-  add({id:X+'.04q',npc:who.informant,ask:c.s04.ask,once:false,if:F('s04')+' '+NF('c04'),say:stage('證詞與圖攤在桌上。請指出圖中對應的資料。'),opts:shuffle(reading)});
-  add({id:X+'.04p',npc:who.informant,say:stage('證詞與圖攤在桌上。請指出圖中對應的資料。'),opts:shuffle(reading)});
+  add({id:X+'.04q',npc:who.informant,ask:c.s04.ask,once:false,field:X,if:F('s04')+' '+NF('c04'),say:stage('證詞與圖攤在桌上。請指出圖中對應的資料。'),opts:shuffle(reading)});
+  add({id:X+'.04p',npc:who.informant,field:X,say:stage('證詞與圖攤在桌上。請指出圖中對應的資料。'),opts:shuffle(reading)});
   add({id:X+'.04ok',npc:who.informant,say:c.s04.after+'\n'+stage('收下翻面物證：'+c.s04.card),do:'cred:'+X+'=c04 card:'+X+'=field'});
   add({id:X+'.05',npc:who.informant,say:c.s05.reply,do:'slot:'+X+'.05=1 flag:'+X+'.w05 fix:'+X+'=w05',
     opts:[{t:c.s05.opts[0],go:X+'.04p'},{t:c.s05.opts[1],do:'flag:'+X+'.to09'}]});
