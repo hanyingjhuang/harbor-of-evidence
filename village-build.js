@@ -97,11 +97,6 @@ window.buildVillage = function buildVillage(api) {
     bikes: ['阿財腳踏車', 'BICYCLE RENTAL', 'レンタサイクル'],
     seafood: ['海口海產', 'SEAFOOD RESTAURANT', '海鮮料理']
   };
-  const internship = new URLSearchParams(location.search).has('intern');
-  if(internship){
-    signText.clinic=['汐尾醫院 · 社區門診','XIWEI HOSPITAL','病歷室'];
-    signText.hall=['汐尾圖書館','XIWEI LIBRARY','社區閱覽室'];
-  }
   // A signboard; the face points along `out` from the wall and carries the given lettering.
   function sign(axis, c, out, a, b, lo, hi, base, ink, roof, text) {
     const o = look('metal', {roof}), z0 = c + out * .02, z1 = c + out * .16;
@@ -1251,7 +1246,6 @@ window.buildVillage = function buildVillage(api) {
     rod([12.4, 0, -11.6], [12.4, 1.2, -11.6], .04, .04, '#6b6d6a', 'metal', 6);
     slab(11.6, 13.2, 1.1, 2.0, -11.62, -11.56, '#7a2a22', look('metal'));
     api.label?.({x: 12.4, y: 1.55, z: -11.55, ry: 0, w: 1.56, h: .86, lines: ['汐尾天后宮', 'XIWEI MAZU TEMPLE', '媽祖廟'], bg: '#7a2a22', fg: '#f3e6c4', border: '#d6b25a', serif: true});
-    if(internship) api.label?.({x:-21.5,y:3.5,z:-33.8,ry:0,w:8,h:1,lines:['汐尾研究所 · 校園分部','RESEARCH INSTITUTE'],bg:'#1b554f',fg:'#fff6dc'});
     api.label?.({x: -21.5, y: 6.35, z: -33.86, ry: 0, w: 9, h: .7, lines: ['汐尾國民小學', 'XIWEI ELEMENTARY SCHOOL', '小学校'], bg: '#e1d9c8', fg: '#1f4f7a'});
     for (const x of [-25.8, -20.2]) rod([x, 4.4, 15.5], [x, 4.3, 15.5], .01, .01, '#444', 'metal', 4);
     sign('x', 15.6, -1, -26.6, -19.4, 3.5, 4.3, '#1f4f7a', '#f4f1e6', undefined, ['漁會拍賣場', 'FISH AUCTION HALL', '魚市場']);
